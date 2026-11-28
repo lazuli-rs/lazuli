@@ -1,29 +1,36 @@
-//! The site's data, as Rust: data/ecosystem.toml (the Ecosystem page's entries) and Limonite's crate survey (its
-//! survey/results and survey/expected.toml) become OUT_DIR/data.rs. Read here, so the browser's code carries no TOML parser;
+//! The site's data, as Rust: data/ecosystem.toml (Lazuli's crates), and from the limonite checkout beside this
+//! repository its ecosystem.toml (drop-ins and libraries) and its crate survey (survey/results, survey/expected.toml),
+//! become OUT_DIR/data.rs. Read here, so the browser's code carries no TOML parser;
 //! an entry with a missing or unknown field stops the build, saying which.
 use std::fmt::Write;
 
 fn main() {
     println!("cargo:rerun-if-changed=data");
     let mut out = String::new();
-    let ecosystem = table("data/ecosystem.toml");
+    // the limonite checkout beside this repository (LIMONITE_DIR overrides where it is)
+    let limonite = std::env::var("LIMONITE_DIR").unwrap_or_else(|_| "../../limonite".into());
+    println!("cargo:rerun-if-env-changed=LIMONITE_DIR");
+    // the ecosystem: Lazuli's crates (data/ecosystem.toml) and Limonite's drop-ins and libraries (its ecosystem.toml)
+    let limonite_eco = format!("{limonite}/ecosystem.toml");
+    println!("cargo:rerun-if-changed={limonite_eco}");
     out += "pub const ENTRIES: &[Entry] = &[\n";
-    for (i, e) in array(&ecosystem, "entry").iter().enumerate() {
-        let at = format!("data/ecosystem.toml, entry {}", i + 1);
-        let project = one_of(e, "project", &["limonite", "lazuli"], &at);
-        let kind = one_of(e, "kind", &["drop-in", "port", "library"], &at);
-        let replaces = e.get("replaces").and_then(|v| v.as_str()).map(|s| format!("Some({s:?})")).unwrap_or("None".into());
-        writeln!(out, "    Entry {{ project: {project:?}, kind: {kind:?}, name: {:?}, replaces: {replaces}, what: {:?}, link: {:?}, by: {:?} }},",
-            text(e, "name", &at), text(e, "what", &at), text(e, "link", &at), text(e, "by", &at)).unwrap();
+    for (project, path, kinds) in [("lazuli", "data/ecosystem.toml".to_string(), &["port", "library"][..]), ("limonite", limonite_eco, &["drop-in", "library"][..])] {
+        let t = table(&path);
+        for (i, e) in array(&t, "entry").iter().enumerate() {
+            let at = format!("{path}, entry {}", i + 1);
+            let kind = one_of(e, "kind", kinds, &at);
+            let replaces = e.get("replaces").and_then(|v| v.as_str()).map(|s| format!("Some({s:?})")).unwrap_or("None".into());
+            let on_port = e.get("on_port").map(|v| v.as_bool().unwrap_or_else(|| panic!("{at}: `on_port` is true or false"))).unwrap_or(false);
+            writeln!(out, "    Entry {{ project: {project:?}, kind: {kind:?}, name: {:?}, replaces: {replaces}, what: {:?}, link: {:?}, by: {:?}, on_port: {on_port} }},",
+                text(e, "name", &at), text(e, "what", &at), text(e, "link", &at), text(e, "by", &at)).unwrap();
+        }
     }
     out += "];\n";
     // the crate survey: Limonite's survey/results and survey/expected.toml, from the limonite checkout beside this
     // repository (LIMONITE overrides where it is)
-    let limonite = std::env::var("LIMONITE_DIR").unwrap_or_else(|_| "../../limonite".into());
     let survey = std::path::Path::new(&limonite).join("survey");
     println!("cargo:rerun-if-changed={}", survey.join("results").display());
     println!("cargo:rerun-if-changed={}", survey.join("expected.toml").display());
-    println!("cargo:rerun-if-env-changed=LIMONITE_DIR");
     let expected = std::fs::read_to_string(survey.join("expected.toml")).unwrap_or_else(|e| panic!("{}: {e} (the limonite checkout beside this repository, or LIMONITE_DIR)", survey.join("expected.toml").display()));
     let expected: toml::Table = expected.parse().unwrap_or_else(|e| panic!("limonite's survey/expected.toml: {e}"));
     let entries = array(&expected, "difference");

@@ -6,11 +6,12 @@ use lazuli::{component, flow::fragment, view, Children, Show, Value, R};
 use lazuli_router::{location, use_param, Route, Router, Routes, A};
 
 const REPO: &str = "https://github.com/lazuli-rs/lazuli";
-/// The Ecosystem page's "Suggest a port": the issue form (.github/ISSUE_TEMPLATE/ecosystem.yml)
-const SUGGEST: &str = "https://github.com/lazuli-rs/lazuli/issues/new?template=ecosystem.yml";
+/// "Suggest a crate" (Lazuli's Ecosystem page) and "Suggest one" (Limonite's drop-ins): each project's issue form
+const SUGGEST_LAZULI: &str = "https://github.com/lazuli-rs/lazuli/issues/new?template=ecosystem.yml";
+const SUGGEST_LIMONITE: &str = "https://github.com/lazuli-rs/limonite/issues/new?template=suggest.yml";
 
-/// An entry of data/ecosystem.toml (build.rs checks each)
-pub struct Entry { pub project: &'static str, pub kind: &'static str, pub name: &'static str, pub replaces: Option<&'static str>, pub what: &'static str, pub link: &'static str, pub by: &'static str }
+/// An entry of data/ecosystem.toml (Lazuli's) or limonite's ecosystem.toml (build.rs checks each)
+pub struct Entry { pub project: &'static str, pub kind: &'static str, pub name: &'static str, pub replaces: Option<&'static str>, pub what: &'static str, pub link: &'static str, pub by: &'static str, pub on_port: bool }
 /// A crate of Limonite's survey (build.rs, from limonite's survey/results and survey/expected.toml): its differing
 /// tests grouped by category, each group with its reason
 pub struct SurveyCrate { pub name: &'static str, pub version: &'static str, pub native: u32, pub same: u32, pub problem: Option<&'static str>, pub groups: &'static [(&'static str, &'static str, &'static [&'static str])] }
@@ -320,6 +321,7 @@ fn entries(project: &str) -> R<Value> {
                     <div class="flex flex-wrap items-center gap-2">
                         <h3 class="card-title font-mono text-base">{e.name}</h3>
                         <span class={kind}>{e.kind}</span>
+                        <span class={if e.on_port { "badge badge-accent badge-outline" } else { "hidden" }}>"on limonite-port"</span>
                     </div>
                     <p class="text-sm opacity-60">{replaces}</p>
                     <p class="opacity-80">{e.what}</p>
@@ -340,7 +342,7 @@ fn Ecosystem() -> R<Value> {
         <Page>
             <h1 class="text-4xl font-bold">"Ecosystem"</h1>
             <p class="mt-4 opacity-80">"Crates made for Lazuli, and ported to it, the best way: on " <A href={"/limonite/drop-ins".to_string()} class={"link link-primary".to_string()}>"limonite-port"</A> "'s types, so they compile to lean JavaScript in the browser and to plain Rust on the desktop and mobile. Made one, or know of one?"</p>
-            <a href={SUGGEST} class="btn btn-primary mt-6">"Suggest a crate"</a>
+            <a href={SUGGEST_LAZULI} class="btn btn-primary mt-6">"Suggest a crate"</a>
             <div class="mt-10 grid gap-4 md:grid-cols-2">{lazuli.clone()}</div>
             <p class="mt-10 text-sm opacity-70">"Any crate that compiles with Limonite runs in a Lazuli app: " <A href={"/limonite/crates".to_string()} class={"link".to_string()}>"which popular crates do, test for test"</A> "."</p>
         </Page>
@@ -382,7 +384,7 @@ fn DropIns() -> R<Value> {
         <Page>
             <h1 class="text-4xl font-bold">"Drop-ins and libraries"</h1>
             <p class="mt-4 opacity-80">"Drop-ins have the same name and API as a crates.io crate and stand in for it in JavaScript builds (Limonite patches them in); the libraries are Limonite's own. Made one, or know of one?"</p>
-            <a href={SUGGEST} class="btn btn-primary mt-6">"Suggest one"</a>
+            <a href={SUGGEST_LIMONITE} class="btn btn-primary mt-6">"Suggest one"</a>
             <div class="mt-10 grid gap-4 md:grid-cols-2">{limonite.clone()}</div>
         </Page>
     }

@@ -1,18 +1,18 @@
-name: Suggest a port
-description: A crate or library for Limonite or Lazuli, for the Ecosystem page (lazuli-rs.github.io/ecosystem)
+name: Suggest a crate
+description: A crate made for Lazuli, or ported to it, for the Ecosystem page (lazuli-rs.github.io/ecosystem)
 title: "Ecosystem: "
 labels: ["ecosystem"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks! What you fill in here becomes an entry in `site/data/ecosystem.toml`. A pull request that adds it there directly is welcome too.
+        Thanks! What you fill in here becomes an entry in `site/data/ecosystem.toml`; a pull request that adds it there directly is welcome too. The Ecosystem page is for crates that work well with Lazuli, ideally built on `limonite-port`'s types, so they compile to lean JavaScript in the browser and to plain Rust natively. (For Limonite's drop-ins and libraries, use the limonite repository's form.)
   - type: input
     id: name
     attributes:
       label: Name
-      description: The crate or library, as people would look for it
-      placeholder: wasm-bindgen
+      description: The crate, as people would look for it
+      placeholder: lazuli-signals
     validations:
       required: true
   - type: input
@@ -24,30 +24,31 @@ body:
     validations:
       required: true
   - type: dropdown
-    id: project
-    attributes:
-      label: For
-      options:
-        - Limonite (Rust compiled to JavaScript)
-        - Lazuli (the UI framework)
-    validations:
-      required: true
-  - type: dropdown
     id: kind
     attributes:
       label: Kind
       options:
-        - "drop-in: the same name and API as a crates.io crate, patched in for JS builds"
         - "port: a library from another language, brought over close to its source"
-        - "library: something new built for Limonite or Lazuli"
+        - "library: made for Lazuli"
+    validations:
+      required: true
+  - type: dropdown
+    id: port
+    attributes:
+      label: Built on limonite-port?
+      description: limonite-port's types are the JS built-ins on the web and Rust natively; crates built on them get the best of both
+      options:
+        - "Yes"
+        - "Partly"
+        - "No"
     validations:
       required: true
   - type: input
     id: replaces
     attributes:
-      label: Stands in for, or comes from
-      description: For a drop-in or a port (with its version)
-      placeholder: wasm-bindgen 0.2
+      label: Comes from
+      description: For a port, what it is ported from (with its version)
+      placeholder: "@solidjs/signals (Solid 2.0)"
   - type: textarea
     id: what
     attributes:
@@ -67,5 +68,5 @@ body:
     attributes:
       label: Checked
       options:
-        - label: It builds and works with the current Limonite or Lazuli
+        - label: It works with the current Lazuli, in the browser and natively
           required: true

@@ -1,97 +1,27 @@
-# The site's Ecosystem page (/ecosystem): crates and libraries for Limonite and Lazuli. Suggest one with the "Suggest
-# a port" button on that page (a GitHub issue form), or add it here in a pull request.
+# Crates for Lazuli, shown on the site's Ecosystem page (lazuli-rs.github.io/ecosystem): made for Lazuli or ported
+# to it, ideally on limonite-port's types (lean JS in the browser, plain Rust natively). Suggest one with the page's
+# "Suggest a crate" button (this repository's issue form), or add it here in a pull request. Limonite's drop-ins and
+# libraries are in its own repository (limonite/ecosystem.toml).
 #
-#   project   which project it's for: "limonite" or "lazuli"
-#   kind      "drop-in": a crate with the same name and API as a crates.io one, patched in for JS builds;
-#             "port": a library from another language, brought over close to its source;
-#             "library": something new built for the project
+#   kind      "port": a library from another language, brought over close to its source; "library": made for Lazuli
+#   on_port   true when it is built on limonite-port (so it is shown as such)
 #   name, what, link, by: what it is called, one line on what it gives, where it lives, who maintains it
-#   replaces  (drop-ins and ports) what it stands in for or comes from
+#   replaces  (ports) what it comes from, with its version
 
 [[entry]]
-project = "limonite"
-kind = "drop-in"
-name = "wasm-bindgen"
-replaces = "wasm-bindgen 0.2"
-what = "JsValue is the JS value itself, with no handle table: JsCast, Closure, #[wasm_bindgen] exports and extern blocks."
-link = "https://github.com/lazuli-rs/limonite/tree/main/crates/wasm-bindgen"
-by = "lazuli-rs"
-
-[[entry]]
-project = "limonite"
-kind = "drop-in"
-name = "js-sys"
-replaces = "js-sys 0.3"
-what = "JS built-ins as JS values, with the original's names."
-link = "https://github.com/lazuli-rs/limonite/tree/main/crates/js-sys"
-by = "lazuli-rs"
-
-[[entry]]
-project = "limonite"
-kind = "drop-in"
-name = "wasm-bindgen-futures"
-replaces = "wasm-bindgen-futures 0.4"
-what = "Rust futures on the JS event loop (spawn_local), and JS Promises as futures (JsFuture)."
-link = "https://github.com/lazuli-rs/limonite/tree/main/crates/wasm-bindgen-futures"
-by = "lazuli-rs"
-
-[[entry]]
-project = "limonite"
-kind = "drop-in"
-name = "wasm-bindgen-test"
-replaces = "wasm-bindgen-test 0.3"
-what = "#[wasm_bindgen_test] tests run as ordinary tests, with limonite test."
-link = "https://github.com/lazuli-rs/limonite/tree/main/crates/wasm-bindgen-test"
-by = "lazuli-rs"
-
-[[entry]]
-project = "limonite"
-kind = "drop-in"
-name = "getrandom"
-replaces = "getrandom 0.2.17"
-what = "Random bytes from the browser's crypto.getRandomValues, through Limonite's runtime."
-link = "https://github.com/lazuli-rs/limonite/tree/main/crates/getrandom02"
-by = "lazuli-rs"
-
-[[entry]]
-project = "limonite"
-kind = "drop-in"
-name = "os_pipe, rusty-fork, wait-timeout"
-replaces = "os_pipe 1.2.2, rusty-fork 0.3.1, wait-timeout 0.2.1"
-what = "Build and report Unsupported where there are no processes, so the crates whose tests use them compile for JS."
-link = "https://github.com/lazuli-rs/limonite/tree/main/crates"
-by = "lazuli-rs"
-
-[[entry]]
-project = "limonite"
-kind = "library"
-name = "limonite-port"
-what = "Portable types: the real JS built-ins (Map, fetch, promises, timers) on the web, Rust implementations natively."
-link = "https://github.com/lazuli-rs/limonite/tree/main/port"
-by = "lazuli-rs"
-
-[[entry]]
-project = "limonite"
-kind = "library"
-name = "limonite-wasm"
-what = "#[wasm]: a function of an ordinary crate that runs as WebAssembly on the web, and as itself natively."
-link = "https://github.com/lazuli-rs/limonite/tree/main/crates/limonite-wasm"
-by = "lazuli-rs"
-
-[[entry]]
-project = "lazuli"
 kind = "port"
 name = "lazuli-signals"
 replaces = "@solidjs/signals (Solid 2.0)"
 what = "Solid's reactive core in Rust: signals, memos, effects, stores and async, close to Solid's source."
 link = "https://github.com/lazuli-rs/lazuli/tree/main/signals"
 by = "lazuli-rs"
+on_port = true
 
 [[entry]]
-project = "lazuli"
 kind = "port"
 name = "lazuli-universal"
 replaces = "@solidjs/universal (Solid 2.0)"
 what = "Solid's universal renderer (createRenderer), which Lazuli's DOM, Blitz, webview and HTML renderers build on."
 link = "https://github.com/lazuli-rs/lazuli/tree/main/universal"
 by = "lazuli-rs"
+on_port = true

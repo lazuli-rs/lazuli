@@ -73,7 +73,7 @@ name = "lazuli-signals"
 version = "0.1.0"
 dependencies = [
  "gcmodule",
- "port",
+ "limonite-port",
 ]
 
 [[package]]
@@ -82,8 +82,25 @@ version = "0.1.0"
 dependencies = [
  "js-sys",
  "lazuli-signals",
- "port",
+ "lazuli-universal",
+ "limonite-port",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "lazuli-universal"
+version = "0.1.0"
+dependencies = [
+ "gcmodule",
+ "lazuli-signals",
+ "limonite-port",
+]
+
+[[package]]
+name = "limonite-port"
+version = "0.1.0"
+dependencies = [
+ "gcmodule",
 ]
 
 [[package]]
@@ -91,13 +108,6 @@ name = "pin-project-lite"
 version = "0.2.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c938015719552d665fd0553b90d96cd7ff58e83e4c061ca99e6bb78865a72752"
-
-[[package]]
-name = "port"
-version = "0.1.0"
-dependencies = [
- "gcmodule",
-]
 
 [[package]]
 name = "proc-macro2"

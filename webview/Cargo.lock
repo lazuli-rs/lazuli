@@ -1077,7 +1077,7 @@ name = "lazuli-signals"
 version = "0.1.0"
 dependencies = [
  "gcmodule",
- "port",
+ "limonite-port",
 ]
 
 [[package]]
@@ -1086,7 +1086,7 @@ version = "0.1.0"
 dependencies = [
  "gcmodule",
  "lazuli-signals",
- "port",
+ "limonite-port",
 ]
 
 [[package]]
@@ -1095,7 +1095,7 @@ version = "0.1.0"
 dependencies = [
  "lazuli-signals",
  "lazuli-universal",
- "port",
+ "limonite-port",
  "serde_json",
  "tao",
  "wry",
@@ -1123,6 +1123,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "61ff90caf6077a803a240f62fdbe88645a890bbca49ef8174c3cb0404362171d"
 dependencies = [
  "libc",
+]
+
+[[package]]
+name = "limonite-port"
+version = "0.1.0"
+dependencies = [
+ "gcmodule",
 ]
 
 [[package]]
@@ -1564,13 +1571,6 @@ name = "pkg-config"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
-
-[[package]]
-name = "port"
-version = "0.1.0"
-dependencies = [
- "gcmodule",
-]
 
 [[package]]
 name = "potential_utf"

@@ -2,7 +2,7 @@
 //! (`lazuli build --static`), and hydrated in the browser.
 #![allow(non_snake_case)]
 use lazuli::{component, flow::fragment, view, Children, Value, R};
-use lazuli_router::{Route, Router, Routes, A};
+use lazuli_router::{use_param, Route, Router, Routes, A};
 
 const REPO: &str = "https://github.com/lazuli-rs/lazuli";
 /// The Ecosystem page's "Suggest a port": the issue form (.github/ISSUE_TEMPLATE/ecosystem.yml)
@@ -10,7 +10,11 @@ const SUGGEST: &str = "https://github.com/lazuli-rs/lazuli/issues/new?template=e
 
 /// An entry of data/ecosystem.toml (build.rs checks each)
 pub struct Entry { pub project: &'static str, pub kind: &'static str, pub name: &'static str, pub replaces: Option<&'static str>, pub what: &'static str, pub link: &'static str, pub by: &'static str }
+/// A crate of Limonite's survey (build.rs, from limonite's survey/results and survey/expected.toml): its differing
+/// tests grouped by category, each group with its reason
+pub struct SurveyCrate { pub name: &'static str, pub version: &'static str, pub native: u32, pub same: u32, pub problem: Option<&'static str>, pub groups: &'static [(&'static str, &'static str, &'static [&'static str])] }
 include!(concat!(env!("OUT_DIR"), "/data.rs"));
+const SURVEY_REPORT: &str = "https://github.com/lazuli-rs/limonite/blob/main/survey/REPORT.md";
 const LIMONITE_REPO: &str = "https://github.com/lazuli-rs/limonite";
 
 pub fn app() -> R<Value> {
@@ -25,6 +29,7 @@ pub fn app() -> R<Value> {
                         <Route path="/examples" view={Examples}/>
                         <Route path="/limonite" view={Limonite}/>
                         <Route path="/ecosystem" view={Ecosystem}/>
+                        <Route path="/ecosystem/:crate" view={SurveyPage}/>
                         <Route path="/*rest" view={NotFound} not_found/>
                     </Routes>
                 </main>
@@ -186,6 +191,14 @@ fn Examples() -> R<Value> {
     }
 }
 
+/// The survey in one line, from its data
+fn survey_line() -> String {
+    let (same, total) = SURVEY.iter().fold((0u32, 0u32), |(s, t), c| (s + c.same, t + c.native));
+    let unexplained: usize = SURVEY.iter().flat_map(|c| c.groups).filter(|g| g.0 == "unexplained").map(|g| g.2.len()).sum();
+    let rest = if unexplained == 0 { "every difference is explained".to_string() } else { format!("{} differences aren't explained yet", thousands(unexplained as u32)) };
+    format!("Popular crates' own test suites, compiled to JavaScript: {} of {} tests ({:.1}%) over {} crates have the same outcome as native, and {rest} ({SURVEY_DATE}).", thousands(same), thousands(total), same as f64 * 100.0 / total as f64, SURVEY.len())
+}
+
 fn Limonite() -> R<Value> {
     view! {
         <Page>
@@ -194,7 +207,7 @@ fn Limonite() -> R<Value> {
             <p class="mt-6">"Limonite compiles Rust to readable ES modules. Existing crates run unchanged and pass their own tests. Code that must be fast goes to WebAssembly in the same build, and browser features come as explicit, portable types rather than changes to std."</p>
             <ul class="mt-6 list-disc space-y-2 pl-6">
                 <li>"std behaves as documented: a HashMap is Rust's HashMap, a u64 is 64 bits, values drop when Rust says."</li>
-                <li>"Popular crates' own test suites, compiled to JavaScript: 98.7% of 13,854 tests over 47 crates match native (November 27, 2026)."</li>
+                <li>{survey_line()} " " <A href={"/ecosystem".to_string()} class={"link".to_string()}>"Per crate"</A> "."</li>
                 <li>"#[wasm] functions are compiled to WebAssembly in the same build, for code that has to be fast."</li>
                 <li>"Source maps back to your Rust, and DevTools formatters that show Rust values as Rust."</li>
             </ul>
@@ -239,12 +252,17 @@ fn entries(project: &str) -> R<Value> {
 fn Ecosystem() -> R<Value> {
     let limonite = entries("limonite")?;
     let lazuli = entries("lazuli")?;
-    let (same, total) = SURVEY.iter().fold((0u32, 0u32), |(s, t), c| (s + c.2, t + c.3));
-    let summary = format!("Popular crates' own test suites, compiled to JavaScript by Limonite and compared test by test with the same tests run natively: {same} of {total} tests ({pct:.1}%) have the same outcome, over {crates} crates. From the run of {SURVEY_DATE}.", same = thousands(same), total = thousands(total), pct = same as f64 * 100.0 / total as f64, crates = SURVEY.len());
-    let rows = fragment(SURVEY.iter().map(|(name, version, same, total)| {
-        let pct = format!("{:.1}%", *same as f64 * 100.0 / *total as f64);
-        let link = format!("https://crates.io/crates/{name}");
-        view! { <tr><td><a class="link font-mono" href={link}>{*name}</a></td><td class="opacity-60">{*version}</td><td class="text-right tabular-nums">{format!("{} of {}", thousands(*same), thousands(*total))}</td><td class="text-right tabular-nums">{pct}</td></tr> }
+    let (same, total) = SURVEY.iter().fold((0u32, 0u32), |(s, t), c| (s + c.same, t + c.native));
+    let differ = total - same;
+    let unexplained: usize = SURVEY.iter().flat_map(|c| c.groups).filter(|g| g.0 == "unexplained").map(|g| g.2.len()).sum();
+    let summary = format!("Popular crates' own test suites, compiled to JavaScript by Limonite and compared test by test with the same tests run natively: {same} of {total} tests ({pct:.1}%) have the same outcome, over {crates} crates. {explained} of the {differ} that differ are explained: threads and unwinding Limonite doesn't emulate, tests that exist only on 64-bit or Unix, a test dependency that doesn't build for the web. Each crate's page lists its own. From the run of {SURVEY_DATE}.", same = thousands(same), total = thousands(total), pct = same as f64 * 100.0 / total as f64, crates = SURVEY.len(), explained = if unexplained == 0 { "All".to_string() } else { thousands(differ - unexplained as u32) }, differ = thousands(differ));
+    let rows = fragment(SURVEY.iter().map(|c| {
+        let page = format!("/ecosystem/{}", c.name);
+        let (outcome, pct) = match c.problem {
+            Some(p) => (p.split(':').next().unwrap_or(p).to_string(), String::new()),
+            None => (format!("{} of {}", thousands(c.same), thousands(c.native)), format!("{:.1}%", c.same as f64 * 100.0 / c.native as f64)),
+        };
+        view! { <tr><td><A href={page} class={"link font-mono".to_string()}><span>{c.name}</span></A></td><td class="opacity-60">{c.version}</td><td class="text-right tabular-nums">{outcome}</td><td class="text-right tabular-nums">{pct}</td></tr> }
     }).collect::<R<Vec<_>>>()?);
     view! {
         <Page>
@@ -256,7 +274,7 @@ fn Ecosystem() -> R<Value> {
             <h2 class="mt-12 text-2xl font-bold">"For Lazuli"</h2>
             <div class="mt-4 grid gap-4 md:grid-cols-2">{lazuli.clone()}</div>
             <h2 class="mt-12 text-2xl font-bold">"Crates that work unchanged"</h2>
-            <p class="mt-2 opacity-80">{summary.clone()}</p>
+            <p class="mt-2 opacity-80">{summary.clone()} " " <a class="link link-primary" href={SURVEY_REPORT}>"The full report"</a> "."</p>
             <div class="mt-4 overflow-x-auto">
                 <table class="table table-sm">
                     <thead><tr><th>"Crate"</th><th>"Version"</th><th class="text-right">"Same as native"</th><th class="text-right">"Share"</th></tr></thead>
@@ -268,6 +286,46 @@ fn Ecosystem() -> R<Value> {
                 <p class="mt-2 opacity-80">"Limonite isn't tied to Lazuli. The reactivity of React or Vue could be ported to Rust the way Solid's was, and run in the browser and natively. If you'd like to see that, or to do it, say so in an issue."</p>
             </div>
         </Page>
+    }
+}
+
+/// One crate of the survey: its outcome, and each differing test, grouped, with why
+fn SurveyPage() -> R<Value> {
+    view! { <Page>{move || survey_crate(&use_param("crate").unwrap_or_default())}</Page> }
+}
+
+fn survey_crate(name: &str) -> R<Value> {
+    let Some(c) = SURVEY.iter().find(|c| c.name == name) else {
+        return view! { <div><h1 class="text-4xl font-bold">"No such crate"</h1><p class="mt-4 opacity-80">"It isn't one of the survey's."</p><A href={"/ecosystem".to_string()} class={"btn btn-primary mt-6".to_string()}>"The survey"</A></div> };
+    };
+    let crates_io = format!("https://crates.io/crates/{}", c.name);
+    let headline = match c.problem {
+        Some(p) => p.to_string(),
+        None => format!("{} of {} tests ({:.1}%) have the same outcome compiled to JavaScript by Limonite as natively.", thousands(c.same), thousands(c.native), c.same as f64 * 100.0 / c.native.max(1) as f64),
+    };
+    let groups = fragment(c.groups.iter().map(|(category, reason, tests)| {
+        let badge = if *category == "unexplained" { "badge badge-error" } else { "badge badge-ghost" };
+        let count = format!("{} test{}", tests.len(), if tests.len() == 1 { "" } else { "s" });
+        let names = fragment(tests.iter().map(|t| view! { <li class="font-mono text-sm">{*t}</li> }).collect::<R<Vec<_>>>()?);
+        view! {
+            <div class="mt-4 rounded-box border border-base-300 p-5">
+                <div class="flex flex-wrap items-center gap-2"><span class={badge}>{*category}</span><span class="text-sm opacity-60">{count}</span></div>
+                <p class="mt-2">{*reason}</p>
+                <details class="mt-2"><summary class="cursor-pointer text-sm opacity-70">"The tests"</summary><ul class="mt-2 list-disc space-y-1 pl-6">{names.clone()}</ul></details>
+            </div>
+        }
+    }).collect::<R<Vec<_>>>()?);
+    let none = if c.groups.is_empty() && c.problem.is_none() { "Every test has the same outcome." } else { "" };
+    view! {
+        <div>
+            <A href={"/ecosystem".to_string()} class={"link text-sm opacity-70".to_string()}>"← Ecosystem"</A>
+            <h1 class="mt-4 font-mono text-4xl font-bold">{c.name}</h1>
+            <p class="mt-1 opacity-60">{format!("version {} · ", c.version)}<a class="link" href={crates_io}>"crates.io"</a></p>
+            <p class="mt-6 text-lg">{headline}</p>
+            <p class="mt-2 opacity-80">{none}</p>
+            {groups}
+            <p class="mt-8 text-sm opacity-60">{format!("From the run of {SURVEY_DATE}. ")}<a class="link" href={SURVEY_REPORT}>"The full report"</a></p>
+        </div>
     }
 }
 

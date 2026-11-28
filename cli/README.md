@@ -6,6 +6,7 @@
 lazuli build [--release] [--static]   # the client, its #[wasm] functions, the server; --static: a static site
 lazuli serve [--release] [--port N] [--open] [--watch]   # build, then run it on 127.0.0.1:N (8080)
 lazuli run --platform macos|ios|android [--renderer webview|blitz] [--release]   # natively
+lazuli css --platform P [--release]   # only the stylesheet a native build compiles in (native tests read it)
 ```
 
 Install from this repository: `cargo install --path cli` (it finds `bin/limonite.mjs` in the limonite checkout beside
@@ -91,6 +92,8 @@ plugins = { daisyui = "5.8.3" }     # Tailwind plugins lazuli fetches, exact ver
   app's own `index.html`, or a server's page, links `/<client>.css` itself). A native build compiles it in (lazuli's
   build.rs reads `LAZULI_CSS`): the webview has it in the page's head, Blitz as the document's stylesheet. A release
   build minifies it.
+* `lazuli css --platform P` writes only that stylesheet, `target/lazuli/css/P/app.css`, on any machine: native tests
+  that style Blitz with it (`examples/styled`, `examples/daisy`) read it from there.
 * Blitz drops a whole selector list when one selector in it has `:has(..)`, which daisyUI's themes use (for its
   CSS-only theme controller). lazuli-blitz takes those selectors out of their lists before Blitz reads the sheet, so
   the rules hold for the rest (`[data-theme=..]`); browsers and webviews get the sheet as it is.

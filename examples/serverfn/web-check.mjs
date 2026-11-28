@@ -10,7 +10,7 @@ import readline from "node:readline";
 import { spawn, spawnSync } from "node:child_process";
 const here = import.meta.dirname;
 const out = path.resolve(here, "target/js");
-const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 if (!fs.existsSync(path.join(out, "serverfn.js"))) { console.error("web: no target/js/serverfn.js; run `node ../../../limonite/bin/limonite.mjs build` first"); process.exit(1); }
 const built = spawnSync("cargo", ["build", "--no-default-features", "--features", "server", "--bin", "server"], { cwd: here, stdio: "inherit", env: { ...process.env, CARGO_TARGET_DIR: path.join(here, "target/server-build") } });
 if (built.status !== 0) process.exit(1);

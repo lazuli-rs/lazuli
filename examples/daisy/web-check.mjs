@@ -9,7 +9,7 @@ const dir = import.meta.dirname;
 const lazuli = process.env.LAZULI ?? path.resolve(dir, "../../cli/target/debug/lazuli");
 execFileSync(lazuli, ["build"], { cwd: dir, stdio: ["ignore", "ignore", "inherit"] });
 const out = path.resolve(dir, "target/lazuli/public");
-const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const probe = `const report = (t) => fetch("/result", { method: "POST", body: t });\n` + fs.readFileSync(path.join(dir, "probe.js"), "utf8");
 const types = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html; charset=utf-8" };
 const result = await new Promise((resolve, reject) => {

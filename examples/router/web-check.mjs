@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
 const out = path.resolve(import.meta.dirname, "target/js");
-const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const steps = `
 const w = (ms) => new Promise((r) => setTimeout(r, ms));
 for (let i = 0; i < 100 && !document.querySelector("h2"); i++) await w(30);

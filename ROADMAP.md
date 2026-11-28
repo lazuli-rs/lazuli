@@ -5,8 +5,8 @@ behind the framework; Limonite's own roadmap is in the limonite repository.
 
 ## Infrastructure
 
-* **CI.** A `check.yml` like Limonite's: check out limonite beside this repository, build the CLI, run every example's
-  `web-check.mjs` in headless Chrome and the native tests (`cargo test`), on Linux.
+* **CI on macOS.** `check.yml` runs on Linux (the crates, every example in headless Chrome and in Blitz, the site,
+  Solid's suite); a macOS job would add the native webview runs (`LAZULI_WEBVIEW_TEST`) and the iOS simulator.
 * **Deploying the site on its own.** A workflow that rebuilds `site/` (`lazuli build --static --release`) and
   publishes it to lazuli-rs.github.io when this repository's or limonite's `main` changes, so the crate survey's pages
   follow each weekly survey. Today it's built and pushed by hand.

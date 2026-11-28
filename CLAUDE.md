@@ -7,17 +7,20 @@ on its `port/` (published as `limonite-port`), and the CLI uses its `bin/limonit
 
 ## Checks
 
-Run what a change could affect before calling it done, and say what you ran:
+Run what a change could affect before calling it done, and say what you ran. `node harness/check.mjs` runs the
+crates', the examples' and the site's checks in one go (`crates`, `examples`, `site` or `suite` for one part; CI runs it
+on Linux, `.github/workflows/check.yml`):
 
 * `cargo test` in the crates you changed (`signals/`, `universal/`, `facade/`, `router/`, `server/`, `blitz/`...). Lazuli
   builds on stable Rust; only Limonite uses its pinned nightly, which it picks itself;
 * every example's browser check: `node web-check.mjs` in `examples/<name>` (most need
   `node ../../../limonite/bin/limonite.mjs build` first; `install`, `data`, `styled` and `daisy` build themselves),
-  and its native tests (`cargo test`);
+  and its native tests (`cargo test`; `styled` and `daisy` read the stylesheet `lazuli css --platform macos` writes);
 * the CLI: `cargo build` and `cargo test` in `cli/`. `lazuli run --platform macos|ios|android` with
   `LAZULI_WEBVIEW_TEST` checks an app natively without a screen (cli/README.md);
-* Solid's own suite, for changes to the reactive core: `harness/solid-suite/README.md` (6,666 of 7,218 on
-  2026-11-27; it must not drop);
+* Solid's own suite, for changes to the reactive core: `harness/solid-suite/README.md`, or
+  `SOLID_WORK=<folder outside the repository> node harness/check.mjs suite` (6,666 of 7,218 on 2026-11-27; it must
+  not drop, and the check fails if it does);
 * the site: `lazuli build --static` in `site/`, then open its pages.
 
 ## Rules

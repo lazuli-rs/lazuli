@@ -1,0 +1,109 @@
+# On every push and pull request: Lazuli's checks (harness/check.mjs, the ones CLAUDE.md lists) on Linux, with
+# Limonite's main checked out beside this repository, as at home:
+#   crates    each crate's tests and the CLI's
+#   examples  each example in headless Chrome and natively (Blitz offscreen), then the site's static build
+#   suite     Solid's own tests against Lazuli's JS build of lazuli-signals: no fewer may pass
+# Native webviews (`LAZULI_WEBVIEW_TEST`) and the simulators need macOS: not run here.
+name: check
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+  CHECK_TARGET_DIR: ${{ github.workspace }}/target-tests
+
+jobs:
+  crates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with: { path: lazuli }
+      - uses: actions/checkout@v7
+        with: { repository: lazuli-rs/limonite, path: limonite }
+      - name: Vulkan in software (Blitz renders offscreen with it) and fontconfig (Blitz links it)
+        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends mesa-vulkan-drivers libfontconfig-dev
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target-tests
+            lazuli/cli/target
+          key: crates-${{ runner.os }}-${{ hashFiles('lazuli/**/Cargo.lock', 'limonite/port/**') }}
+          restore-keys: crates-${{ runner.os }}-
+      - run: node lazuli/harness/check.mjs crates
+
+  examples:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with: { path: lazuli }
+      - uses: actions/checkout@v7
+        with: { repository: lazuli-rs/limonite, path: limonite }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - name: Limonite's pinned nightly
+        run: |
+          rustup toolchain install nightly-2026-11-24 --profile minimal \
+            --component rust-src,rustc-dev,llvm-tools --target wasm32-unknown-unknown,wasm32-wasip1
+      - uses: actions/cache@v6
+        with:
+          # (as Limonite's own CI caches them)
+          path: |
+            limonite/compiler/target
+            limonite/build/sysroot
+            limonite/build/rust-src
+          key: limonite-${{ runner.os }}-${{ hashFiles('limonite/rust-toolchain.toml', 'limonite/compiler/**', 'limonite/patch-std.py', 'limonite/build-sysroot.sh') }}
+      - name: Limonite's backend and sysroot
+        run: ./build-sysroot.sh
+        working-directory: limonite
+      - name: Vulkan in software and fontconfig (for Blitz), and Chrome without its sandbox
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends mesa-vulkan-drivers libfontconfig-dev
+          printf '#!/bin/sh\nexec google-chrome --no-sandbox "$@"\n' > "$RUNNER_TEMP/chrome" && chmod +x "$RUNNER_TEMP/chrome"
+          echo "CHROME=$RUNNER_TEMP/chrome" >> "$GITHUB_ENV"
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            ~/.cache/lazuli
+            target-tests
+            lazuli/cli/target
+          key: examples-${{ runner.os }}-${{ hashFiles('lazuli/**/Cargo.lock', 'limonite/port/**') }}
+          restore-keys: examples-${{ runner.os }}-
+      - run: node lazuli/harness/check.mjs examples site
+
+  suite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with: { path: lazuli }
+      - uses: actions/checkout@v7
+        with: { repository: lazuli-rs/limonite, path: limonite }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - name: Limonite's pinned nightly
+        run: |
+          rustup toolchain install nightly-2026-11-24 --profile minimal \
+            --component rust-src,rustc-dev,llvm-tools --target wasm32-unknown-unknown,wasm32-wasip1
+      - uses: actions/cache@v6
+        with:
+          path: |
+            limonite/compiler/target
+            limonite/build/sysroot
+            limonite/build/rust-src
+          key: limonite-${{ runner.os }}-${{ hashFiles('limonite/rust-toolchain.toml', 'limonite/compiler/**', 'limonite/patch-std.py', 'limonite/build-sysroot.sh') }}
+      - name: Limonite's backend and sysroot
+        run: ./build-sysroot.sh
+        working-directory: limonite
+      - name: Solid's suite
+        run: node lazuli/harness/check.mjs suite
+        env: { SOLID_WORK: "${{ runner.temp }}/solid-work" }

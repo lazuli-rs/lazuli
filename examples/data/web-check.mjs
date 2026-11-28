@@ -12,7 +12,7 @@ import path from "node:path";
 import readline from "node:readline";
 import { spawn, spawnSync } from "node:child_process";
 const here = import.meta.dirname;
-const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const built = spawnSync(path.join(here, "../../cli/target/debug/lazuli"), ["build"], { cwd: here, stdio: ["ignore", "ignore", "inherit"] });
 if (built.status !== 0) { console.error("web: lazuli build failed"); process.exit(1); }
 const check = (collector) => `

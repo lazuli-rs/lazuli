@@ -32,7 +32,10 @@ const USAGE: &str = "usage: lazuli build [--release] [--static]
                       server, and reload the page; a build that fails keeps the last one running
        lazuli run --platform macos|ios|android [--renderer webview|blitz] [--release]
   run     the app built natively for the platform and started there (this Mac, the iOS simulator, the
-          Android emulator), drawn by the platform's webview (the default) or by Blitz";
+          Android emulator), drawn by the platform's webview (the default) or by Blitz
+       lazuli css --platform P [--release]
+  css     only the app's stylesheet for platform P, what `run` compiles in: target/lazuli/css/P/app.css (native
+          tests read it; any platform's, on any machine)";
 
 /// Limonite's script: `LIMONITE`, or `bin/limonite.mjs` of the limonite checkout beside this repository
 fn limonite() -> PathBuf { std::env::var_os("LIMONITE").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../limonite/bin/limonite.mjs"))) }
@@ -59,16 +62,30 @@ fn main() {
             let p = project::load(&dir).unwrap_or_else(|e| fail(&e));
             let renderer = args.iter().position(|a| a == "--renderer").and_then(|i| args.get(i + 1)).cloned().unwrap_or_else(|| "webview".into());
             // the app's stylesheet for this platform (css.rs), compiled into the build
-            let css = p.css.as_ref().map(|c| {
-                let out = p.target.join("lazuli/css").join(&platform).join("app.css");
-                css::build(c, &platform, &p.target, &out, release).map(|_| out).unwrap_or_else(|e| fail(&e))
-            });
+            let css = platform_css(&p, &platform, release);
             let t = platforms::Target { dir: &p.dir, name: &p.name, bin: &p.client_bin, target: &p.target, release, renderer: &renderer, css: css.as_deref() };
             platforms::run(&platform, &t).unwrap_or_else(|e| fail(&e))
+        }
+        "css" => {
+            let platform = args.iter().position(|a| a == "--platform").and_then(|i| args.get(i + 1)).cloned().unwrap_or_else(|| fail("css needs --platform P"));
+            let dir = std::env::current_dir().unwrap_or_else(|_| fail("no current folder"));
+            let p = project::load(&dir).unwrap_or_else(|e| fail(&e));
+            match platform_css(&p, &platform, release) {
+                Some(out) => println!("\n  {} {}", paint(&theme, theme.lazuli_light, "stylesheet"), paint(&theme, theme.dim, &rel(&out, &p.dir))),
+                None => fail("this app has no stylesheet ([package.metadata.lazuli.css] in its Cargo.toml)"),
+            }
         }
         "help" | "--help" | "-h" => println!("{USAGE}"),
         _ => { eprintln!("lazuli: unknown command {cmd}\n{USAGE}"); std::process::exit(2) }
     }
+}
+
+/// The app's stylesheet for `platform` (css.rs), when it has one: target/lazuli/css/<platform>/app.css
+fn platform_css(p: &project::Project, platform: &str, release: bool) -> Option<PathBuf> {
+    p.css.as_ref().map(|c| {
+        let out = p.target.join("lazuli/css").join(platform).join("app.css");
+        css::build(c, platform, &p.target, &out, release).map(|_| out).unwrap_or_else(|e| fail(&e))
+    })
 }
 
 /// `lazuli build --static` (statics.rs)

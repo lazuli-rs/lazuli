@@ -1,12 +1,12 @@
 //! (natively) The styled example in Blitz, headless, with the stylesheet lazuli-cli built for macOS
-//! (`lazuli run --platform macos` writes it: target/lazuli/css/macos/app.css). Picture: target/styled-native/.
+//! (`lazuli css --platform macos` writes it, as `lazuli run --platform macos` does: target/lazuli/css/macos/app.css). Picture: target/styled-native/.
 #![cfg(not(limonite))]
 use lazuli::blitz::{headless, Host};
 
 #[test]
 fn styled_in_blitz() {
     let sheet = concat!(env!("CARGO_MANIFEST_DIR"), "/target/lazuli/css/macos/app.css");
-    let css = std::fs::read_to_string(sheet).unwrap_or_else(|_| panic!("no {sheet}: build it first (`lazuli run --platform macos`)"));
+    let css = std::fs::read_to_string(sheet).unwrap_or_else(|_| panic!("no {sheet}: build it first (`lazuli css --platform macos`)"));
     let host = Host::new();
     host.add_style(&css);
     let dispose = lazuli::render_into(&host, styled::app).unwrap();

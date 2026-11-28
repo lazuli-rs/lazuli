@@ -1,5 +1,5 @@
 //! (natively) The daisy example in Blitz, headless, with the stylesheet lazuli-cli built for macOS (`lazuli run
-//! --platform macos` writes it: target/lazuli/css/macos/app.css): the app's theme, a click, then daisyUI's dark.
+//! --platform macos` or `lazuli css --platform macos` writes it: target/lazuli/css/macos/app.css): the app's theme, a click, then daisyUI's dark.
 //! Pictures: target/daisy-native/.
 #![cfg(not(limonite))]
 use lazuli::blitz::{headless, Host};
@@ -7,7 +7,7 @@ use lazuli::blitz::{headless, Host};
 #[test]
 fn daisy_in_blitz() {
     let sheet = concat!(env!("CARGO_MANIFEST_DIR"), "/target/lazuli/css/macos/app.css");
-    let css = std::fs::read_to_string(sheet).unwrap_or_else(|_| panic!("no {sheet}: build it first (`lazuli run --platform macos`)"));
+    let css = std::fs::read_to_string(sheet).unwrap_or_else(|_| panic!("no {sheet}: build it first (`lazuli css --platform macos`)"));
     let host = Host::new();
     host.add_style(&css);
     // (no time passes headless: a transition would stay at its first frame, the old colours)

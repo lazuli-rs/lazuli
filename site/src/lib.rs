@@ -5,6 +5,12 @@ use lazuli::{component, flow::fragment, view, Children, Value, R};
 use lazuli_router::{Route, Router, Routes, A};
 
 const REPO: &str = "https://github.com/lazuli-rs/lazuli";
+/// The Ecosystem page's "Suggest a port": the issue form (.github/ISSUE_TEMPLATE/ecosystem.yml)
+const SUGGEST: &str = "https://github.com/lazuli-rs/lazuli/issues/new?template=ecosystem.yml";
+
+/// An entry of data/ecosystem.toml (build.rs checks each)
+pub struct Entry { pub project: &'static str, pub kind: &'static str, pub name: &'static str, pub replaces: Option<&'static str>, pub what: &'static str, pub link: &'static str, pub by: &'static str }
+include!(concat!(env!("OUT_DIR"), "/data.rs"));
 const LIMONITE_REPO: &str = "https://github.com/lazuli-rs/limonite";
 
 pub fn app() -> R<Value> {
@@ -18,6 +24,7 @@ pub fn app() -> R<Value> {
                         <Route path="/start" view={Start}/>
                         <Route path="/examples" view={Examples}/>
                         <Route path="/limonite" view={Limonite}/>
+                        <Route path="/ecosystem" view={Ecosystem}/>
                         <Route path="/*rest" view={NotFound} not_found/>
                     </Routes>
                 </main>
@@ -37,6 +44,7 @@ fn Nav() -> R<Value> {
             <nav class="flex flex-wrap items-center gap-1">
                 <A href={"/start".to_string()} class={"btn btn-ghost btn-sm".to_string()}>"Get started"</A>
                 <A href={"/examples".to_string()} class={"btn btn-ghost btn-sm".to_string()}>"Examples"</A>
+                <A href={"/ecosystem".to_string()} class={"btn btn-ghost btn-sm".to_string()}>"Ecosystem"</A>
                 <A href={"/limonite".to_string()} class={"btn btn-ghost btn-sm".to_string()}>"Limonite"</A>
                 <a href={REPO} class="btn btn-ghost btn-sm">"GitHub"</a>
             </nav>
@@ -186,11 +194,79 @@ fn Limonite() -> R<Value> {
             <p class="mt-6">"Limonite compiles Rust to readable ES modules. Existing crates run unchanged and pass their own tests. Code that must be fast goes to WebAssembly in the same build, and browser features come as explicit, portable types rather than changes to std."</p>
             <ul class="mt-6 list-disc space-y-2 pl-6">
                 <li>"std behaves as documented: a HashMap is Rust's HashMap, a u64 is 64 bits, values drop when Rust says."</li>
-                <li>"Popular crates' own test suites, compiled to JavaScript: 98.2% of 6,274 tests over 43 crates match native (November 2026)."</li>
+                <li>"Popular crates' own test suites, compiled to JavaScript: 98.7% of 13,854 tests over 47 crates match native (November 27, 2026)."</li>
                 <li>"#[wasm] functions are compiled to WebAssembly in the same build, for code that has to be fast."</li>
                 <li>"Source maps back to your Rust, and DevTools formatters that show Rust values as Rust."</li>
             </ul>
             <a href={LIMONITE_REPO} class="btn btn-primary mt-8">"Limonite on GitHub"</a>
+        </Page>
+    }
+}
+
+/// 13671 -> "13,671"
+fn thousands(n: u32) -> String {
+    let s = n.to_string();
+    let mut out = String::new();
+    for (i, c) in s.chars().enumerate() { if i > 0 && (s.len() - i) % 3 == 0 { out.push(',') } out.push(c) }
+    out
+}
+
+/// The entries for one project, as cards
+fn entries(project: &str) -> R<Value> {
+    let cards = ENTRIES.iter().filter(|e| e.project == project).map(|e| {
+        let kind = match e.kind { "drop-in" => "badge badge-primary badge-outline", "port" => "badge badge-secondary", _ => "badge badge-ghost" };
+        let replaces = e.replaces.map(|r| format!("{} {r}", if e.kind == "port" { "From" } else { "Stands in for" })).unwrap_or_default();
+        view! {
+            <div class="card border border-base-300 bg-base-100">
+                <div class="card-body gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h3 class="card-title font-mono text-base">{e.name}</h3>
+                        <span class={kind}>{e.kind}</span>
+                    </div>
+                    <p class="text-sm opacity-60">{replaces}</p>
+                    <p class="opacity-80">{e.what}</p>
+                    <div class="card-actions items-center justify-between text-sm">
+                        <span class="opacity-60">"by " {e.by}</span>
+                        <a class="link link-primary" href={e.link}>"Source"</a>
+                    </div>
+                </div>
+            </div>
+        }
+    }).collect::<R<Vec<_>>>()?;
+    Ok(fragment(cards))
+}
+
+fn Ecosystem() -> R<Value> {
+    let limonite = entries("limonite")?;
+    let lazuli = entries("lazuli")?;
+    let (same, total) = SURVEY.iter().fold((0u32, 0u32), |(s, t), c| (s + c.2, t + c.3));
+    let summary = format!("Popular crates' own test suites, compiled to JavaScript by Limonite and compared test by test with the same tests run natively: {same} of {total} tests ({pct:.1}%) have the same outcome, over {crates} crates. From the run of {SURVEY_DATE}.", same = thousands(same), total = thousands(total), pct = same as f64 * 100.0 / total as f64, crates = SURVEY.len());
+    let rows = fragment(SURVEY.iter().map(|(name, version, same, total)| {
+        let pct = format!("{:.1}%", *same as f64 * 100.0 / *total as f64);
+        let link = format!("https://crates.io/crates/{name}");
+        view! { <tr><td><a class="link font-mono" href={link}>{*name}</a></td><td class="opacity-60">{*version}</td><td class="text-right tabular-nums">{format!("{} of {}", thousands(*same), thousands(*total))}</td><td class="text-right tabular-nums">{pct}</td></tr> }
+    }).collect::<R<Vec<_>>>()?);
+    view! {
+        <Page>
+            <h1 class="text-4xl font-bold">"Ecosystem"</h1>
+            <p class="mt-4 opacity-80">"Crates and libraries for Limonite and Lazuli: drop-ins that stand in for a crates.io crate in JavaScript builds, ports of libraries from other languages, and libraries made for the projects. Made one, or know of one?"</p>
+            <a href={SUGGEST} class="btn btn-primary mt-6">"Suggest a port"</a>
+            <h2 class="mt-12 text-2xl font-bold">"For Limonite"</h2>
+            <div class="mt-4 grid gap-4 md:grid-cols-2">{limonite.clone()}</div>
+            <h2 class="mt-12 text-2xl font-bold">"For Lazuli"</h2>
+            <div class="mt-4 grid gap-4 md:grid-cols-2">{lazuli.clone()}</div>
+            <h2 class="mt-12 text-2xl font-bold">"Crates that work unchanged"</h2>
+            <p class="mt-2 opacity-80">{summary.clone()}</p>
+            <div class="mt-4 overflow-x-auto">
+                <table class="table table-sm">
+                    <thead><tr><th>"Crate"</th><th>"Version"</th><th class="text-right">"Same as native"</th><th class="text-right">"Share"</th></tr></thead>
+                    <tbody>{rows.clone()}</tbody>
+                </table>
+            </div>
+            <div class="mt-12 rounded-box border border-base-300 p-6">
+                <h2 class="text-xl font-bold">"Another framework?"</h2>
+                <p class="mt-2 opacity-80">"Limonite isn't tied to Lazuli. The reactivity of React or Vue could be ported to Rust the way Solid's was, and run in the browser and natively. If you'd like to see that, or to do it, say so in an issue."</p>
+            </div>
         </Page>
     }
 }
@@ -214,6 +290,7 @@ pub fn page(path: &str) -> (u16, String) {
         "/start" => "Get started · Lazuli",
         "/examples" => "Examples · Lazuli",
         "/limonite" => "Limonite · Lazuli",
+        "/ecosystem" => "Ecosystem · Lazuli",
         _ => "Lazuli: a Rust UI framework based on Solid",
     };
     (lazuli_router::status(), format!(

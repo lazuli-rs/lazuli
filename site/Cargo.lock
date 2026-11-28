@@ -3650,6 +3650,7 @@ dependencies = [
  "lazuli",
  "lazuli-router",
  "tokio",
+ "toml 0.8.23",
 ]
 
 [[package]]

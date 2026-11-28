@@ -1,0 +1,71 @@
+name: Suggest a port
+description: A crate or library for Limonite or Lazuli, for the Ecosystem page (lazuli-rs.github.io/ecosystem)
+title: "Ecosystem: "
+labels: ["ecosystem"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! What you fill in here becomes an entry in `site/data/ecosystem.toml`. A pull request that adds it there directly is welcome too.
+  - type: input
+    id: name
+    attributes:
+      label: Name
+      description: The crate or library, as people would look for it
+      placeholder: wasm-bindgen
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: Link
+      description: Where it lives (a repository, or its crates.io page)
+      placeholder: https://github.com/...
+    validations:
+      required: true
+  - type: dropdown
+    id: project
+    attributes:
+      label: For
+      options:
+        - Limonite (Rust compiled to JavaScript)
+        - Lazuli (the UI framework)
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options:
+        - "drop-in: the same name and API as a crates.io crate, patched in for JS builds"
+        - "port: a library from another language, brought over close to its source"
+        - "library: something new built for Limonite or Lazuli"
+    validations:
+      required: true
+  - type: input
+    id: replaces
+    attributes:
+      label: Stands in for, or comes from
+      description: For a drop-in or a port (with its version)
+      placeholder: wasm-bindgen 0.2
+  - type: textarea
+    id: what
+    attributes:
+      label: What it gives
+      description: One or two lines, as they'd read on the page
+    validations:
+      required: true
+  - type: input
+    id: by
+    attributes:
+      label: Maintained by
+      placeholder: your GitHub name, or the project's
+    validations:
+      required: true
+  - type: checkboxes
+    id: works
+    attributes:
+      label: Checked
+      options:
+        - label: It builds and works with the current Limonite or Lazuli
+          required: true

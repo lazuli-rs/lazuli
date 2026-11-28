@@ -19,6 +19,9 @@ lazuli-router = { path = "../router" }
 axum = { version = "0.8", optional = true }
 tokio = { version = "1", features = ["rt-multi-thread", "net", "macros"], optional = true }
 
+[build-dependencies]
+toml = { version = "0.8", default-features = false, features = ["parse"] }
+
 [[bin]]
 name = "site"
 path = "src/main.rs"

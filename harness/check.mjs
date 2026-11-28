@@ -57,13 +57,15 @@ function step(name, cmd, args, cwd, env = {}) {
 
 function crates() {
   for (const c of CRATES) step(`${c}: cargo test`, "cargo", ["test"], path.join(root, c), testEnv);
-  if (step("cli: cargo build", "cargo", ["build"], path.join(root, "cli"))) step("cli: cargo test", "cargo", ["test"], path.join(root, "cli"));
+  if (cli()) step("cli: cargo test", "cargo", ["test"], path.join(root, "cli"));
 }
 
+// The lazuli command the examples and the site use: built once per run, always (a binary left from an earlier
+// build, as CI's cache restores, may be of older sources; cargo rebuilds only what changed)
+let cliBuilt;
 function cli() {
-  // the examples and the site need the lazuli command
-  if (!fs.existsSync(lazuli) && !step("cli: cargo build", "cargo", ["build"], path.join(root, "cli"))) return false;
-  return true;
+  if (cliBuilt === undefined) cliBuilt = step("cli: cargo build", "cargo", ["build"], path.join(root, "cli"));
+  return cliBuilt;
 }
 
 function examples() {

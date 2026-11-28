@@ -6,8 +6,10 @@
 //             (headless Chrome: `CHROME`, else macOS's), then its native tests (`cargo test`, Blitz offscreen;
 //             first `lazuli css --platform macos` for an app with a stylesheet)
 //   site      `lazuli build --static` in site/
-//   suite     Solid's own tests (harness/solid-suite): must pass at least as many as SUITE_MIN says. Needs
-//             `SOLID_WORK`, a work folder outside the repository; set up there (Solid cloned beside it) if empty.
+//   suite     Solid's own tests (harness/solid-suite): must pass at least as many as SUITE_MIN says, else the
+//             failing tests are listed. Needs `SOLID_WORK`, a work folder outside the repository; set up there (Solid
+//             cloned beside it) if empty. Each part's report is kept there (results-signals.json, ..);
+//             `check.mjs failing <report>` lists a report's failing tests, to compare two runs.
 //
 // Limonite is `LIMONITE` (a checkout's bin/limonite.mjs), else the installed `limonite` command's (`cargo install
 // limonite-cli`; `limonite home` installs it on first use, as lazuli does). `CHECK_TARGET_DIR` puts every
@@ -102,12 +104,28 @@ function suite() {
     const m = r.stdout.match(/(\d+) of (\d+) pass/);
     const ok = r.status === 0 && m && +m[1] >= min;
     times.push(`${ok ? "ok  " : "FAIL"} ${name}: ${m ? m[0] : "no count"}`);
-    if (!ok) { failed.push(name); if (ci) console.log(`::error::${name}: ${m ? m[0] : "no count"}`); }
+    // (each part's results kept: results-signals.json, results-universal.json)
+    const res = path.join(work, "results.json"), kept = path.join(work, `results-${which}.json`);
+    if (fs.existsSync(res)) fs.copyFileSync(res, kept);
+    if (!ok) {
+      failed.push(name);
+      if (ci) console.log(`::error::${name}: ${m ? m[0] : "no count"}`);
+      // which tests fail, to compare with a run that passed (`node harness/check.mjs failing <results.json>`)
+      if (fs.existsSync(kept)) { if (ci) console.log(`::group::${which}: the failing tests`); console.log(failing(kept).join("\n")); if (ci) console.log("::endgroup::"); }
+    }
   }
+}
+
+// The failing tests in a vitest JSON report, as `file > test`, sorted
+function failing(file) {
+  const r = JSON.parse(fs.readFileSync(file, "utf8"));
+  return r.testResults.flatMap((f) => f.assertionResults.filter((a) => a.status === "failed")
+    .map((a) => `${path.basename(f.name)} > ${a.fullName}`)).sort();
 }
 
 const all = { crates, examples, site, suite };
 const asked = process.argv.slice(2);
+if (asked[0] === "failing") { for (const f of asked.slice(1)) console.log(failing(f).join("\n")); process.exit(0); }
 for (const a of asked) if (!all[a]) { console.error(`check.mjs: no check named ${a} (${Object.keys(all).join(", ")})`); process.exit(2); }
 for (const a of asked.length ? asked : ["crates", "examples", "site"]) all[a]();
 

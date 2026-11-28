@@ -18,11 +18,15 @@ import fs from "node:fs";
 import path from "node:path";
 
 const root = path.resolve(import.meta.dirname, "..");
-const limonite = process.env.LIMONITE ?? (() => {
+// (looked up only when a check needs it: `crates` runs without Limonite)
+let limoniteJs;
+function limonite() {
+  if (limoniteJs) return limoniteJs;
+  if (process.env.LIMONITE) return (limoniteJs = process.env.LIMONITE);
   const h = spawnSync("limonite", ["home"], { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
-  if (h.error || h.status !== 0) { console.error("check: no Limonite: `cargo install limonite-cli` (or set LIMONITE to a checkout's bin/limonite.mjs)"); process.exit(1); }
-  return path.join(h.stdout.trim(), "bin/limonite.mjs");
-})();
+  if (h.error || h.status !== 0) { console.error("check: no Limonite: `cargo install limonite-cli --version '^0.1'` (or set LIMONITE to a checkout's bin/limonite.mjs)"); process.exit(1); }
+  return (limoniteJs = path.join(h.stdout.trim(), "bin/limonite.mjs"));
+}
 const lazuli = path.join(root, "cli/target/debug/lazuli");
 const ci = !!process.env.GITHUB_ACTIONS;
 const testEnv = process.env.CHECK_TARGET_DIR ? { CARGO_TARGET_DIR: path.resolve(process.env.CHECK_TARGET_DIR) } : {};
@@ -66,7 +70,7 @@ function examples() {
   for (const e of fs.readdirSync(dir).sort()) {
     const ex = path.join(dir, e);
     if (!fs.existsSync(path.join(ex, "web-check.mjs"))) continue;
-    if (SELF_BUILT.has(e) || step(`${e}: limonite build`, "node", [limonite, "build"], ex))
+    if (SELF_BUILT.has(e) || step(`${e}: limonite build`, "node", [limonite(), "build"], ex))
       step(`${e}: web-check`, "node", ["web-check.mjs"], ex, { LAZULI: lazuli });
     // (an app with a stylesheet: its native tests style Blitz with the one built for macOS)
     const styled = fs.readFileSync(path.join(ex, "Cargo.toml"), "utf8").includes("[package.metadata.lazuli.css]");
@@ -92,7 +96,7 @@ function suite() {
   for (const [which, min] of Object.entries(SUITE_MIN)) {
     const name = `suite: Solid's ${which} tests (at least ${min})`;
     if (ci) console.log(`::group::${name}`); else console.log(`\n== ${name}`);
-    const r = spawnSync("sh", [path.join(here, "run.sh"), work], { cwd: root, encoding: "utf8", env: { ...process.env, LIMONITE: limonite, ...(which === "universal" ? { UNIVERSAL: "1" } : {}) } });
+    const r = spawnSync("sh", [path.join(here, "run.sh"), work], { cwd: root, encoding: "utf8", env: { ...process.env, LIMONITE: limonite(), ...(which === "universal" ? { UNIVERSAL: "1" } : {}) } });
     process.stdout.write(r.stdout); process.stderr.write(r.stderr);
     if (ci) console.log("::endgroup::");
     const m = r.stdout.match(/(\d+) of (\d+) pass/);

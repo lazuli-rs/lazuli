@@ -59,6 +59,36 @@ in the emulator) but does not get taps yet. Each platform and renderer has its o
 the script calls `__lazuliTestDone(text)`, and `lazuli-test: <text>` is printed. The window stays hidden; the iOS
 simulator and the Android emulator start headless.
 
+## Permissions
+
+What the app may ask the user for goes in its Cargo.toml, with the keys and fields of Dioxus's `[permissions]`:
+
+```toml
+[package.metadata.lazuli.permissions]
+camera = { description = "Scan a receipt" }
+location = { precision = "coarse", description = "Find the stores near you" }   # precision: fine (default), coarse
+photos = { access = "read", description = "Attach a photo" }    # access: read, write, read-write (default)
+```
+
+Keys: `location`, `camera`, `microphone`, `notifications`, `photos`, `bluetooth`, `background-location`, `contacts`,
+`calendar`, `biometrics`, `nfc`, `motion`, `health`, `speech`, `media-library`, `siri`, `homekit`, `local-network`,
+`nearby-wifi`. `photos`, `contacts`, `calendar` and `health` take `access`; `location` takes `precision`.
+
+* `lazuli run --platform android` writes them into AndroidManifest.xml as `<uses-permission>` (`location` fine is
+  `ACCESS_FINE_LOCATION` and `ACCESS_COARSE_LOCATION`, `bluetooth` is `BLUETOOTH_CONNECT` and `BLUETOOTH_SCAN`, ...),
+  each once. A permission that newer Android versions split up comes with the one older versions use, capped with
+  `maxSdkVersion` (the APK runs from Android 9): `READ_EXTERNAL_STORAGE` up to 32 for `photos` and `media-library`,
+  `WRITE_EXTERNAL_STORAGE` up to 28 for writing photos, `BLUETOOTH`, `BLUETOOTH_ADMIN` and `ACCESS_FINE_LOCATION` up to
+  30 for `bluetooth`.
+* `--platform ios` writes the descriptions into Info.plist as usage descriptions (`NSCameraUsageDescription`, ...): what
+  the user reads when iOS asks. `notifications` has none (iOS asks at runtime).
+* `--platform macos` runs the binary unbundled, with no Info.plist: macOS asks on behalf of the terminal, and lazuli
+  says so.
+* An unknown key or field, or an empty description, is an error (Dioxus ignores the first two).
+
+The names are the ones `lazuli::platform::Capability` uses (`supports(Capability::Bluetooth)`), so a permission and the
+capability it's for read the same. `src/permissions.rs` has the whole mapping. `examples/install` asks for Bluetooth.
+
 ## Styles: Tailwind CSS
 
 An app asks for Tailwind in its Cargo.toml (or its workspace's, `[workspace.metadata.lazuli.css]`, for all its apps):

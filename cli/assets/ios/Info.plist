@@ -28,7 +28,7 @@
 	<string>{{min_os}}</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
-	<!-- an empty launch screen: the app gets the whole screen (without one iOS letterboxes it) and needs no storyboard -->
+{{permissions}}	<!-- an empty launch screen: the app gets the whole screen (without one iOS letterboxes it) and needs no storyboard -->
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UIDeviceFamily</key>

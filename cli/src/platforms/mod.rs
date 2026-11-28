@@ -28,6 +28,8 @@ pub struct Target<'a> {
     pub renderer: &'a str,
     /// the app's stylesheet for the platform (css.rs), when it has one: the build compiles it in (`LAZULI_CSS`)
     pub css: Option<&'a Path>,
+    /// what the app may ask the user for (permissions.rs): written into the package's manifest
+    pub permissions: &'a crate::permissions::Permissions,
 }
 
 /// The environment of the app's native build: its stylesheet (lazuli's build.rs reads `LAZULI_CSS`; empty: none)

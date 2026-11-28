@@ -37,9 +37,11 @@ platforms, runtime capabilities, page data. Next:
 
 ## Platforms and plugins
 
-* **Permissions** like Dioxus's `[permissions]` (location, camera, microphone, notifications, bluetooth...), each with
-  a description, mapped at packaging time to AndroidManifest.xml and Info.plist, with the same names as Lazuli's
-  runtime capabilities (`supports(..)`, permission states).
+* **Permissions, the rest:** `[package.metadata.lazuli.permissions]` is written into AndroidManifest.xml and the iOS
+  Info.plist (cli/README.md). Not yet: Dioxus's `[background]` modes, entitlements, a macOS bundle's Info.plist
+  (`lazuli run --platform macos` runs the binary unbundled), and asking for a permission at runtime natively (plugins).
+* **Deep links:** URL schemes and app-link hosts (Dioxus's `[deep_links]`) into the manifests, and an opened link into
+  the router (`router/PORTING.md`, phase 4).
 * **Plugins** for capabilities (Bluetooth, geolocation...): plain crates, a seam crate per capability with an
   implementation per platform, an optional Lazuli adapter (signals, `supports()` answers, permission keys collected by
   the CLI), and the platform's own API always reachable directly. A plugin must never force a pattern on an app.

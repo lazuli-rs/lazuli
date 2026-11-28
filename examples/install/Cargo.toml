@@ -36,6 +36,10 @@ required-features = ["server"]
 [package.metadata.lazuli.platforms]
 handheld = "mobile"
 
+# what the app may ask for (written into AndroidManifest.xml and Info.plist): /devices uses Bluetooth
+[package.metadata.lazuli.permissions]
+bluetooth = { description = "Find the devices near you" }
+
 [lints.rust]
 unexpected_cfgs = { level = "allow", check-cfg = ["cfg(limonite)"] }
 

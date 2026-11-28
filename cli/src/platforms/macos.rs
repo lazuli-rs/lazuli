@@ -14,6 +14,10 @@ use std::process::Command;
 pub fn run(t: &Target) -> Result<(), String> {
     if !cfg!(target_os = "macos") { return Err("macos: runs on a Mac".into()) }
     let exe = build(t)?;
+    // (no bundle, so no Info.plist: macOS asks on behalf of the app that started it, as for any program run from it)
+    if !t.permissions.is_empty() {
+        println!("macos: the app runs unbundled, so its permissions' descriptions are not used: macOS asks the user on behalf of this terminal");
+    }
     println!("running {} ({})", t.name, exe.display());
     let status = Command::new(&exe).current_dir(t.dir).status().map_err(|e| format!("macos: cannot run {}: {e}", exe.display()))?;
     if status.success() { Ok(()) } else { Err(format!("macos: {} ended with {status}", t.name)) }

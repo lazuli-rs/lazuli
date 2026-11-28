@@ -26,6 +26,8 @@ pub struct Project {
     pub css: Option<crate::css::Config>,
     /// the pages a static build fetches besides those linked from `/` (`[package.metadata.lazuli.static] routes`)
     pub static_routes: Vec<String>,
+    /// what the app may ask the user for (`[package.metadata.lazuli.permissions]`, permissions.rs)
+    pub permissions: crate::permissions::Permissions,
 }
 
 pub fn load(dir: &Path) -> Result<Project, String> {
@@ -50,8 +52,9 @@ pub fn load(dir: &Path) -> Result<Project, String> {
     let sources = pkgs.iter().filter(|p| p["source"].is_null() && p["id"].as_str().is_some_and(|id| used.iter().any(|u| u == id)))
         .filter_map(|p| p["manifest_path"].as_str().and_then(|m| Path::new(m).parent().map(Path::to_path_buf))).collect();
     let css = crate::css::config(&meta, pkg)?;
+    let permissions = crate::permissions::Permissions::from_metadata(pkg)?;
     let static_routes = pkg["metadata"]["lazuli"]["static"]["routes"].as_array().map(|a| a.iter().filter_map(|r| r.as_str().map(String::from)).collect()).unwrap_or_default();
-    Ok(Project { name, dir: dir.to_path_buf(), target: PathBuf::from(meta["target_directory"].as_str().unwrap_or("target")), client_bin, server_bin, wasm, hydrates, sources, css, static_routes })
+    Ok(Project { name, dir: dir.to_path_buf(), target: PathBuf::from(meta["target_directory"].as_str().unwrap_or("target")), client_bin, server_bin, wasm, hydrates, sources, css, static_routes, permissions })
 }
 
 /// what a feature turns on, all the way down (`default` -> `app` -> `lazuli/hydrate`)

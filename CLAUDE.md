@@ -2,8 +2,11 @@
 
 Lazuli is a Rust UI framework based on Solid 2.0: one app for the browser (compiled to JavaScript by Limonite), the
 desktop and mobile (Blitz, or the platform's webview). Read `README.md` first, then `docs/DESIGN.md`; `ROADMAP.md` has
-what's planned. Limonite is a separate repository, checked out beside this one as `../limonite`: Lazuli's crates depend
-on its `port/` (published as `limonite-port`), and the CLI uses its `bin/limonite.mjs`.
+what's planned. Limonite is a separate repository (often checked out beside this one as `../limonite`). Lazuli uses
+its releases: the crates depend on `limonite-port` from crates.io, and the CLI and the checks use the installed
+`limonite` command (`cargo install limonite-cli`; its first use installs the pinned nightly and the prebuilt backend).
+To try Lazuli against an unreleased Limonite: `LIMONITE=../limonite/bin/limonite.mjs`, and port by a `[patch.crates-io]`
+in an uncommitted `.cargo/config.toml`, never in the manifests.
 
 ## Checks
 
@@ -13,8 +16,8 @@ on Linux, `.github/workflows/check.yml`):
 
 * `cargo test` in the crates you changed (`signals/`, `universal/`, `facade/`, `router/`, `server/`, `blitz/`...). Lazuli
   builds on stable Rust; only Limonite uses its pinned nightly, which it picks itself;
-* every example's browser check: `node web-check.mjs` in `examples/<name>` (most need
-  `node ../../../limonite/bin/limonite.mjs build` first; `install`, `data`, `styled` and `daisy` build themselves),
+* every example's browser check: `node web-check.mjs` in `examples/<name>` (most need `limonite build` first;
+  `install`, `data`, `styled` and `daisy` build themselves),
   and its native tests (`cargo test`; `styled` and `daisy` read the stylesheet `lazuli css --platform macos` writes);
 * the CLI: `cargo build` and `cargo test` in `cli/`. `lazuli run --platform macos|ios|android` with
   `LAZULI_WEBVIEW_TEST` checks an app natively without a screen (cli/README.md);
@@ -30,7 +33,8 @@ on Linux, `.github/workflows/check.yml`):
   must differ per target goes behind an indirection, not duplicated across the codebase.
 * **No unstable features:** no `specialization` or `min_specialization`, here or in `port/`.
 * **`port/` and the compiler are Limonite's.** When Lazuli needs a change there, make it in `../limonite` as its own
-  change (with Limonite's checks), or ask for it; don't patch around it here.
+  change (with Limonite's checks), or ask for it; don't patch around it here. Lazuli gets it with Limonite's next
+  release (limonite-port's version here, `LIMONITE_SERIES` in cli/src/main.rs).
 * Fail fast: a platform feature that can't work says so clearly where it's used, rather than doing something else.
 * Programs with a window (Blitz, the webview) run only after a successful build, under a watchdog
   (`perl -e 'alarm 60; exec @ARGV' ...`), headless where possible: Blitz renders offscreen to PNG in tests, the

@@ -15,7 +15,7 @@ server = ["dep:axum", "dep:inventory"]
 lazuli-server-macros = { path = "macros" }
 # (resource: views that load data, kept by the facade so a server render and its client see the same)
 lazuli = { path = "../facade", default-features = false }
-limonite-port = { path = "../../limonite/port", features = ["fetch"] }
+limonite-port = { version = "0.1", features = ["fetch"] }
 serde = { version = "1", features = ["derive"] }
 # `raw_value`: ErrorDetails is its JSON text (serde_json's RawValue protocol). `float_roundtrip`: floats read
 # exactly (the nearest double), as JS's `Number` reads them on the web, so both targets read the same values

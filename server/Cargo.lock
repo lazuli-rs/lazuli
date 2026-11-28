@@ -1345,6 +1345,8 @@ dependencies = [
 [[package]]
 name = "limonite-port"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "65704fd2bfe3a2f8f266893c7eb8f8ea742d6abd8d248a58ab1c752e95284f45"
 dependencies = [
  "gcmodule",
  "ureq",

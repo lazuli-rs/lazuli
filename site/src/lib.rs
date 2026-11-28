@@ -179,13 +179,13 @@ fn Start() -> R<Value> {
     view! {
         <Page>
             <h1 class="text-4xl font-bold">"Get started"</h1>
-            <p class="mt-4 opacity-80">"Lazuli isn't on crates.io yet: you build it from its repositories. You need rustup, Node 20 or later, and macOS; Xcode for iOS, and Android Studio's SDK and NDK for Android."</p>
+            <p class="mt-4 opacity-80">"Lazuli isn't on crates.io yet: you install its command from its repository. You need rustup, Node 22 or later, and macOS; Xcode for iOS, and Android Studio's SDK and NDK for Android."</p>
             <h2 class="mt-10 text-2xl font-bold">"1. Limonite"</h2>
-            <p class="mt-2 opacity-80">"Lazuli's web builds use Limonite, which needs a pinned nightly toolchain of its own. Your apps stay on stable Rust."</p>
-            <div class="mt-4"><Code text={"git clone https://github.com/lazuli-rs/limonite\ncd limonite\nrustup toolchain install nightly-2026-11-24 --component rust-src rustc-dev llvm-tools\n./build-sysroot.sh".to_string()}/></div>
+            <p class="mt-2 opacity-80">"Lazuli's web builds use Limonite. Its first build installs the pinned nightly it compiles with and its prebuilt backend; your apps stay on stable Rust."</p>
+            <div class="mt-4"><Code text={"cargo install limonite-cli".to_string()}/></div>
             <h2 class="mt-10 text-2xl font-bold">"2. Lazuli and its command"</h2>
-            <p class="mt-2 opacity-80">"Clone it beside Limonite, then install the lazuli command."</p>
-            <div class="mt-4"><Code text={"cd ..\ngit clone https://github.com/lazuli-rs/lazuli\ncd lazuli\ncargo install --path cli".to_string()}/></div>
+            <p class="mt-2 opacity-80">"Clone it, then install the lazuli command."</p>
+            <div class="mt-4"><Code text={"git clone https://github.com/lazuli-rs/lazuli\ncd lazuli\ncargo install --path cli".to_string()}/></div>
             <h2 class="mt-10 text-2xl font-bold">"3. An app"</h2>
             <p class="mt-2 opacity-80">"Run an example in the browser, rebuilt and reloaded when you edit it, then natively."</p>
             <div class="mt-4"><Code text={"cd examples/todomvc\nlazuli serve --watch          # http://127.0.0.1:8080\nlazuli run --platform macos   # a window\nlazuli run --platform ios     # the iOS simulator".to_string()}/></div>
@@ -287,16 +287,17 @@ fn LimoniteStart() -> R<Value> {
     view! {
         <Page>
             <h1 class="text-4xl font-bold">"Get started"</h1>
-            <p class="mt-4 opacity-80">"Limonite isn't on crates.io yet: you build it from its repository. You need rustup and Node 20 or later, on macOS or Linux."</p>
-            <h2 class="mt-10 text-2xl font-bold">"1. The compiler"</h2>
-            <p class="mt-2 opacity-80">"Limonite plugs into rustc, so it needs a pinned nightly toolchain of its own. The projects it compiles stay on stable Rust: it picks its toolchain itself."</p>
-            <div class="mt-4"><Code text={"git clone https://github.com/lazuli-rs/limonite\ncd limonite\nrustup toolchain install nightly-2026-11-24 --component rust-src rustc-dev llvm-tools\n./build-sysroot.sh            # the backend, then std for it".to_string()}/></div>
+            <p class="mt-4 opacity-80">"You need rustup and Node 22 or later. Limonite is prebuilt for macOS on Apple silicon and for Linux (x86-64, arm64)."</p>
+            <h2 class="mt-10 text-2xl font-bold">"1. The command"</h2>
+            <p class="mt-2 opacity-80">"Limonite plugs into rustc, so it needs a pinned nightly of its own. Its first use installs that nightly through rustup and downloads the prebuilt backend, checked against the checksum built into the command. The projects it compiles stay on stable Rust: it picks its toolchain itself."</p>
+            <div class="mt-4"><Code text={"cargo install limonite-cli".to_string()}/></div>
             <h2 class="mt-10 text-2xl font-bold">"2. A program"</h2>
-            <p class="mt-2 opacity-80">"A small app using anyhow and semver, run under Node. It ends with an error on purpose: an anyhow error returned from main, cause and all."</p>
-            <div class="mt-4"><Code text={"cd examples/app\nnode ../../bin/limonite.mjs run".to_string()}/></div>
+            <p class="mt-2 opacity-80">"Any crate: here a new one, run under Node."</p>
+            <div class="mt-4"><Code text={"cargo new hello && cd hello\nlimonite run".to_string()}/></div>
             <h2 class="mt-10 text-2xl font-bold">"3. Your crate"</h2>
-            <p class="mt-2 opacity-80">"In a crate of your own:"</p>
-            <div class="mt-4"><Code text={"node <limonite>/bin/limonite.mjs build    # target/js/<bin>.js\nnode <limonite>/bin/limonite.mjs run      # under Node\nnode <limonite>/bin/limonite.mjs test     # its tests, compiled to JS\nnode <limonite>/bin/limonite.mjs size     # what the output is made of".to_string()}/></div>
+            <p class="mt-2 opacity-80">"In a crate of your own (cargo options pass through):"</p>
+            <div class="mt-4"><Code text={"limonite build    # target/js/<bin>.js\nlimonite run      # under Node\nlimonite test     # its tests, compiled to JS\nlimonite size     # what the output is made of".to_string()}/></div>
+            <p class="mt-4 opacity-80">"For JS's built-ins as portable Rust types, depend on " <code>"limonite-port"</code> "; for functions that run as WebAssembly, on " <code>"limonite-wasm"</code> ". To work on Limonite itself, build it from its repository (its README)."</p>
             <p class="mt-8 opacity-80">"For a UI, " <A href={"/".to_string()} class={"link link-primary".to_string()}>"Lazuli"</A> " builds on Limonite: one app for the browser, the desktop and mobile."</p>
         </Page>
     }

@@ -37,8 +37,30 @@ const USAGE: &str = "usage: lazuli build [--release] [--static]
   css     only the app's stylesheet for platform P, what `run` compiles in: target/lazuli/css/P/app.css (native
           tests read it; any platform's, on any machine)";
 
-/// Limonite's script: `LIMONITE`, or `bin/limonite.mjs` of the limonite checkout beside this repository
-fn limonite() -> PathBuf { std::env::var_os("LIMONITE").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../limonite/bin/limonite.mjs"))) }
+/// The Limonite release Lazuli is built for (its crates depend on limonite-port of the same series)
+const LIMONITE_SERIES: &str = "0.1";
+
+/// Limonite's script: `LIMONITE` (a checkout's `bin/limonite.mjs`, to work on both), else the installed `limonite`
+/// command's (`cargo install limonite-cli`), which installs its pinned nightly and its prebuilt backend on first use.
+/// Asked once per run (`serve --watch` builds again and again).
+fn limonite() -> Result<PathBuf, String> {
+    static FOUND: std::sync::OnceLock<Result<PathBuf, String>> = std::sync::OnceLock::new();
+    FOUND.get_or_init(|| {
+        if let Some(p) = std::env::var_os("LIMONITE") { return Ok(PathBuf::from(p)) }
+        let none = || format!("Lazuli builds the browser's client with Limonite, and there is no `limonite` command: `cargo install limonite-cli@{LIMONITE_SERIES}` (or set LIMONITE to a Limonite checkout's bin/limonite.mjs)");
+        let v = std::process::Command::new("limonite").arg("--version").output().map_err(|_| none())?;
+        // `limonite 0.1.0 (rustc nightly-..)`
+        let out = String::from_utf8_lossy(&v.stdout);
+        let ver = out.split_whitespace().nth(1).unwrap_or("").to_string();
+        if !(ver == LIMONITE_SERIES || ver.starts_with(&format!("{LIMONITE_SERIES}."))) {
+            return Err(format!("this Lazuli needs Limonite {LIMONITE_SERIES}, and `limonite` is {}: `cargo install limonite-cli@{LIMONITE_SERIES}`", if ver.is_empty() { "something else" } else { &ver }));
+        }
+        // (the first time, it installs: its messages go to the terminal)
+        let h = std::process::Command::new("limonite").arg("home").stderr(std::process::Stdio::inherit()).output().map_err(|_| none())?;
+        if !h.status.success() { return Err("limonite could not install itself (above)".into()) }
+        Ok(PathBuf::from(String::from_utf8_lossy(&h.stdout).trim()).join("bin/limonite.mjs"))
+    }).clone()
+}
 
 pub(crate) struct Built { project: project::Project, public: PathBuf, server: Option<PathBuf> }
 
@@ -120,7 +142,7 @@ pub(crate) fn try_build(release: bool, theme: &ui::Theme) -> Result<Built, Strin
     let server = p.server_bin.as_ref().map(|_| { list.push(Job::new("server")); list.len() - 1 });
     let jobs: Jobs = Arc::new(Mutex::new(list));
     let server_target = p.target.join("lazuli/server-build");
-    let mut threads = vec![jobs::client(&limonite(), &p.dir, release, jobs.clone(), 0, wasm, tx.clone())];
+    let mut threads = vec![jobs::client(&limonite()?, &p.dir, release, jobs.clone(), 0, wasm, tx.clone())];
     if let (Some(i), Some(bin)) = (server, &p.server_bin) { threads.push(jobs::server(&p.dir, bin, &server_target, release, jobs.clone(), i, tx.clone())) }
     drop(tx);
     let title = format!("building {} · {}", p.name, if release { "release" } else { "debug" });

@@ -39,10 +39,11 @@ pub fn app() -> R<Value> {
 
 ## Trying it
 
-You need [Limonite](https://github.com/lazuli-rs/limonite) checked out beside this repository (`../limonite`, built as
-its README says), Node 20+, and stable Rust. For mobile: Xcode for iOS, Android Studio's SDK and NDK for Android.
+You need stable Rust (with rustup), Node 22 or later, and [Limonite](https://github.com/lazuli-rs/limonite)'s command,
+which compiles the browser's side. For mobile: Xcode for iOS, Android Studio's SDK and NDK for Android.
 
 ```sh
+cargo install limonite-cli                  # `limonite`: its first use installs its own nightly and backend
 cargo install --path cli                    # the `lazuli` command
 cd examples/todomvc && lazuli serve --open  # http://127.0.0.1:8080
 lazuli run --platform macos                 # the same app in a window

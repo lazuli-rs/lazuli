@@ -2128,6 +2128,8 @@ dependencies = [
 [[package]]
 name = "limonite-port"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "65704fd2bfe3a2f8f266893c7eb8f8ea742d6abd8d248a58ab1c752e95284f45"
 dependencies = [
  "gcmodule",
 ]
@@ -2135,6 +2137,8 @@ dependencies = [
 [[package]]
 name = "limonite-wasm"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fef25f6c639c50ca2a8ac1de479668b156beb84831dbdfe8a4af478c9a1d7fef"
 dependencies = [
  "limonite-port",
  "limonite-wasm-macro",
@@ -2143,6 +2147,8 @@ dependencies = [
 [[package]]
 name = "limonite-wasm-macro"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d363af25ad1f0c0e60b9dc3e911eb0f95eeca105e4a96ecf5cb38f7320f0eb13"
 dependencies = [
  "proc-macro2",
  "quote",

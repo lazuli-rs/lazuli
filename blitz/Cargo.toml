@@ -9,7 +9,7 @@ publish = false
 # Native only: on the web Lazuli renders into the browser's DOM. Blitz is pinned to one version at a time
 # (lazuli/README.md, "Native on a real platform").
 [dependencies]
-limonite-port = { path = "../../limonite/port" }
+limonite-port = "0.1"
 lazuli-signals = { path = "../signals" }
 lazuli-universal = { path = "../universal" }
 gcmodule = { version = "0.3", default-features = false, features = ["derive"] }

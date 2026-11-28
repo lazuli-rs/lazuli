@@ -18,7 +18,7 @@ const dir = path.resolve(args[0] ?? ".");
 const solidAt = args.indexOf("--solid") >= 0 ? path.resolve(args[args.indexOf("--solid") + 1]) : null;
 const name = path.basename(dir);
 const js = path.join(dir, "target/js", name + ".js"), graphFile = path.join(dir, "target/js-size", name + ".graph.json");
-if (!fs.existsSync(js) || !fs.existsSync(graphFile)) { console.error(`size: run \`node ../../../limonite/bin/limonite.mjs size\` in ${dir} first`); process.exit(1); }
+if (!fs.existsSync(js) || !fs.existsSync(graphFile)) { console.error(`size: run \`limonite size\` in ${dir} first`); process.exit(1); }
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "lazuli-size-"));
 const esbuild = (a, cwd) => { const r = spawnSync("npx", ["--yes", "esbuild", ...a, "--log-level=error"], { cwd, encoding: "utf8" }); if (r.status !== 0) { console.error(r.stderr); process.exit(1); } };
 const kb = (n) => (n / 1024).toFixed(1) + " KB";

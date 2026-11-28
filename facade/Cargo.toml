@@ -7,7 +7,7 @@ license = "MIT OR Apache-2.0"
 publish = false
 
 [dependencies]
-limonite-port = { path = "../../limonite/port" }
+limonite-port = "0.1"
 lazuli-signals = { path = "../signals" }
 lazuli-universal = { path = "../universal" }
 lazuli-macros = { path = "../macros" }

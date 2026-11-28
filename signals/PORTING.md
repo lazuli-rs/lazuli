@@ -59,9 +59,9 @@ something.
 2. **Bodies**: the statements, in the TypeScript's order. Comments that explain why are kept (shortened); issue
    numbers (`#3024`) are kept.
 
-Checks, in `signals/`: `cargo build` natively, and `node ../../limonite/bin/limonite.mjs test`, which
+Checks, in `signals/`: `cargo build` natively, and `limonite test`, which
 compiles the crate and its tests to JS and runs them (a library alone has no JS output to build). Tests in `tests/`
-run on both: `cargo +nightly-2026-11-24 test` and `node ../../limonite/bin/limonite.mjs test`.
+run on both: `cargo +nightly-2026-11-24 test` and `limonite test`.
 
 ## Decisions after phase 1 (apply them in phase 2, to your own signatures too)
 

@@ -9,7 +9,8 @@
 //   suite     Solid's own tests (harness/solid-suite): must pass at least as many as SUITE_MIN says. Needs
 //             `SOLID_WORK`, a work folder outside the repository; set up there (Solid cloned beside it) if empty.
 //
-// Limonite is `LIMONITE` (its bin/limonite.mjs), else ../limonite beside this repository. `CHECK_TARGET_DIR` puts every
+// Limonite is `LIMONITE` (a checkout's bin/limonite.mjs), else the installed `limonite` command's (`cargo install
+// limonite-cli`; `limonite home` installs it on first use, as lazuli does). `CHECK_TARGET_DIR` puts every
 // `cargo test` in one target folder, so the crates they share are built once (CI caches it); builds whose output a
 // check looks for in the crate's own target/ (the CLI, `limonite build`, `lazuli build`) keep it.
 import { spawnSync } from "node:child_process";
@@ -17,7 +18,11 @@ import fs from "node:fs";
 import path from "node:path";
 
 const root = path.resolve(import.meta.dirname, "..");
-const limonite = process.env.LIMONITE ?? path.resolve(root, "../limonite/bin/limonite.mjs");
+const limonite = process.env.LIMONITE ?? (() => {
+  const h = spawnSync("limonite", ["home"], { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
+  if (h.error || h.status !== 0) { console.error("check: no Limonite: `cargo install limonite-cli` (or set LIMONITE to a checkout's bin/limonite.mjs)"); process.exit(1); }
+  return path.join(h.stdout.trim(), "bin/limonite.mjs");
+})();
 const lazuli = path.join(root, "cli/target/debug/lazuli");
 const ci = !!process.env.GITHUB_ACTIONS;
 const testEnv = process.env.CHECK_TARGET_DIR ? { CARGO_TARGET_DIR: path.resolve(process.env.CHECK_TARGET_DIR) } : {};

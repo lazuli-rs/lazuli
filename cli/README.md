@@ -9,9 +9,10 @@ lazuli run --platform macos|ios|android [--renderer webview|blitz] [--release]  
 lazuli css --platform P [--release]   # only the stylesheet a native build compiles in (native tests read it)
 ```
 
-Install from this repository: `cargo install --path cli` (it finds `bin/limonite.mjs` in the limonite checkout beside
-this repository; `LIMONITE=<path>` points it
-at another). Run it in the app's folder.
+Install from this repository: `cargo install --path cli`. It builds the browser's side with the installed `limonite`
+command (`cargo install limonite-cli`, of the series `LIMONITE_SERIES` in src/main.rs says; its first use installs the
+pinned nightly and the prebuilt backend). `LIMONITE=<path>` uses a Limonite checkout's `bin/limonite.mjs` instead. Run
+it in the app's folder.
 
 ## What it builds
 

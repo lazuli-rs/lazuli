@@ -8,9 +8,9 @@ Each folder is an app. Run it in your browser with `lazuli serve` in its folder.
 cargo install --path cli               # from the repository's root; puts `lazuli` in ~/.cargo/bin
 ```
 
-It needs [Limonite](https://github.com/lazuli-rs/limonite) checked out beside this repository (`../limonite`), set up
-as its README says (the pinned nightly, then `./build-sysroot.sh`), and Node. Lazuli itself builds on stable Rust.
-Rebuild Limonite's backend after pulling changes to its `compiler/`.
+It needs [Limonite](https://github.com/lazuli-rs/limonite)'s command, `cargo install limonite-cli` (the first build
+installs the nightly it compiles with and its prebuilt backend; your projects stay on stable Rust), and Node 22 or
+later. Lazuli itself builds on stable Rust.
 
 ## Running one
 

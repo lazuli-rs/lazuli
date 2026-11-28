@@ -8,7 +8,7 @@ publish = false
 
 [dependencies]
 lazuli-signals = { path = "../signals" }
-limonite-port = { path = "../../limonite/port" }
+limonite-port = "0.1"
 
 [target.'cfg(not(limonite))'.dependencies]
 gcmodule = { version = "0.3", default-features = false, features = ["derive"] }

@@ -51,7 +51,7 @@ server started on a free port, every function called through the native client, 
 headless Chrome (`web-check.mjs`: the limonite-built client served by the axum server itself).
 
 Tests: `cargo test` (the client against a scripted server, tests/client.rs), `cargo test --features server` (the
-handlers over HTTP, tests/server.rs), and tests/json.rs on both targets (`cargo test`, `node ../../limonite/bin/limonite.mjs
+handlers over HTTP, tests/server.rs), and tests/json.rs on both targets (`cargo test`, `limonite
 test`): the web codec against serde_json, written text and values read (nested structs, enums in each serde form,
 `Option`, `Vec`, maps with number and `bool` keys, integers to 128 bits, thousands of random `f64`/`f32` bit
 patterns, strings with escapes and non-ASCII text), the inputs both refuse, and the error payloads against

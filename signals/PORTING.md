@@ -108,3 +108,9 @@ run on both: `cargo +nightly-2026-11-24 test` and `limonite test`.
   natively it is never reached because such data cannot exist.
 * Per-key node dictionaries (`Object.create(null)` keyed by property key) are `port::Map<PropertyKey, N>`.
 * `WeakMap<object, StoreTarget>` is `port::WeakMap<Object, ..>`.
+* **Speed on the web (2026-11-28, Limonite 0.1.0):** store writes are linear, as Solid's, and as fast once warm
+  (2,000 `setStore` + `flush` rounds: about 15 ms), but slower cold (40 ms the first time; 56–152 ms inside vitest,
+  where Solid takes 16). Most of it is the crossing between port values and JS, which Limonite's output makes costly:
+  `value_to_js` copies the type id for each type it tests, and each fallible JS call builds a closure and looks up a
+  global. Both are Limonite's (reported; the fix comes with limonite-port/limonite-cli 0.1.1); nothing to change
+  here. Until then Solid's overlay test with a 250 ms limit is in `harness/solid-suite/timing.txt`.

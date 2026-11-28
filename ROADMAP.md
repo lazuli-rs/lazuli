@@ -75,7 +75,8 @@ platforms, runtime capabilities, page data. Next:
   COMPILER-SIZE.md): a **parity** agent comparing the Rust with Solid's TypeScript and the generated JS with Solid's,
   function by function, keeping a ledger of necessary differences in `signals/PORTING.md`; and a **native** agent
   writing and retiring the patches above.
-* Solid's own suite: 6,666 of 7,218 pass (2026-11-27); the failures are known (DESIGN.md, `signals/PORTING.md`).
+* Solid's own suite: 6,666 of 7,218 pass (2026-11-27); the failures are known (DESIGN.md, `signals/PORTING.md`,
+  `harness/solid-suite/known-failures-*.txt`).
 
 ## The site
 

@@ -1,0 +1,8 @@
+universal/diagnostic-names.spec.js > renderer effect diagnostic names (#3063) effect accepts options and names the created render effect
+universal/diagnostic-names.spec.js > renderer effect diagnostic names (#3063) insert falls back to a stable renderer-owned name
+universal/diagnostic-names.spec.js > renderer effect diagnostic names (#3063) insert forwards a caller-supplied name to its render effect
+universal/diagnostic-names.spec.js > renderer effect diagnostic names (#3063) render names its mount insertion
+universal/diagnostic-names.spec.js > renderer effect diagnostic names (#3063) spread falls back to distinct renderer-owned names
+universal/diagnostic-names.spec.js > renderer effect diagnostic names (#3063) spread forwards one shared name to its props effect and child insertion
+universal/runtime-insert.spec.js > universal insert under a held action mounts a born-held branch only at the commit, sibling
+universal/runtime-insert.spec.js > universal insert under a held action mounts a born-held branch only at the commit, sole child

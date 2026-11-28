@@ -1,0 +1,542 @@
+tests/attribution-benchmark-eval.test.ts > JSFB derived-list shapes UNSTABLE_MEMO_OUTPUT catches the rebuilt-but-equivalent visible-rows memo
+tests/attribution-benchmark-eval.test.ts > JSFB select-row (naive: every row reads the selected signal) HUGE_FAN_OUT identifies the selection fan-out at the engine's default threshold
+tests/attribution-benchmark-eval.test.ts > JSFB select-row (naive: every row reads the selected signal) rapid selection: hot rows fold into one culprit-keyed HOT_SCOPE_FANOUT
+tests/attribution-benchmark-eval.test.ts > JSFB select-row (naive: every row reads the selected signal) stays quiet on the selector-inverted version (the correct fix)
+tests/attribution-benchmark-eval.test.ts > healthy fine-grained benchmark implementation (false-positive control) update-every-10th-row over a store emits zero perf diagnostics
+tests/attribution-current-origin.test.ts > currentOrigin a node created inside a handler: the ambient interaction (a create run has no cause of its own)
+tests/attribution-current-origin.test.ts > currentOrigin a recompute whose causes are external, pulled inside a handler: the ambient interaction
+tests/attribution-current-origin.test.ts > currentOrigin inside a handler: the interaction — the same object the interaction record carries
+tests/attribution-current-origin.test.ts > currentOrigin inside a navigation's write: the navigation frame, under its click — the navigation record's origin
+tests/attribution-current-origin.test.ts > currentOrigin inside a recompute caused by a derived change: walks the derived link to the root write's origin
+tests/attribution-current-origin.test.ts > currentOrigin inside a recompute: the origin of the change that caused the run — a page's fetch on a navigation is the navigation's
+tests/attribution-current-origin.test.ts > currentOrigin inside an effect callback: the effect frame, under the interaction whose write caused the run
+tests/attribution-current-origin.test.ts > currentOrigin is undefined with no engine installed, and outside any frame with one
+tests/attribution-current-origin.test.ts > currentOrigin registers the installed engine on globalThis for a reach without an import, and clears it
+tests/attribution-derived-store-flights.test.ts > derived store flight finalize (#3947) a plain async memo of the same sequence lands both flights
+tests/attribution-derived-store-flights.test.ts > derived store flight finalize (#3947) a reload that commits both answers lands both flights
+tests/attribution-effect-cycle.test.ts > EFFECT_WRITES_OWN_SOURCE catches a write from the effect's create run feeding back
+tests/attribution-effect-cycle.test.ts > EFFECT_WRITES_OWN_SOURCE follows the write through memos to the effect's inputs
+tests/attribution-effect-cycle.test.ts > EFFECT_WRITES_OWN_SOURCE reports a write cycle relayed across two effects, as advisory
+tests/attribution-effect-cycle.test.ts > EFFECT_WRITES_OWN_SOURCE reports an effect that clamps a signal it reads (converging, not looping)
+tests/attribution-effect-cycle.test.ts > EFFECT_WRITES_OWN_SOURCE reports each cycle once
+tests/attribution-effect-cycle.test.ts > EFFECT_WRITES_OWN_SOURCE stamps effect-origin writes with the run whose effect phase made them
+tests/attribution-fan-out.test.ts > HUGE_FAN_OUT from the attribution engine's fanOut threshold fires for refresh() invalidations of wide memos
+tests/attribution-fan-out.test.ts > HUGE_FAN_OUT from the attribution engine's fanOut threshold hands over to the always-on check at GRAPH_SIZE_WARN_AT — one finding per write
+tests/attribution-fan-out.test.ts > HUGE_FAN_OUT from the attribution engine's fanOut threshold re-warns only once the subscriber count has grown by GRAPH_SIZE_WARN_EVERY
+tests/attribution-fan-out.test.ts > HUGE_FAN_OUT from the attribution engine's fanOut threshold warns once when a write reaches the subscriber threshold
+tests/attribution-feedback-findings.test.ts > ABANDONED_FLIGHTS a node superseding its own flights by design (_supersedes) is not judged; its flights are still recorded
+tests/attribution-feedback-findings.test.ts > ABANDONED_FLIGHTS fires once when a source abandons `count` flights within the window
+tests/attribution-feedback-findings.test.ts > FALLBACK_FLASH a fallback shown under the flash window is a finding, located at the boundary
+tests/attribution-feedback-findings.test.ts > STACKED_HOLDS fires when `count` interactions wait in one hold, naming the blocker and the pile
+tests/attribution-feedback-findings.test.ts > STACKED_HOLDS two waiters are below the default; `false` disables
+tests/attribution-feedback.test.ts > feedback() counts a hold answered only by latest() separately — the input showed, nothing said loading
+tests/attribution-feedback.test.ts > feedback() counts each source's flights and the ones abandoned before landing
+tests/attribution-feedback.test.ts > feedback() counts holds whose tail ran past the long-hold threshold as long, acknowledged or not
+tests/attribution-feedback.test.ts > feedback() does not count a hold as long when longHolds is off
+tests/attribution-feedback.test.ts > feedback() groups holds by the set of sources they waited on, and counts action holds
+tests/attribution-feedback.test.ts > feedback() keys the interactions that were held, on the source row and in the interactions table
+tests/attribution-feedback.test.ts > feedback() measures how long each loading boundary showed its fallback, and counts flashes
+tests/attribution-feedback.test.ts > feedback() ranks interactions by what they cost — re-run work counts even when nothing was held
+tests/attribution-feedback.test.ts > feedback() resets with the engine
+tests/attribution-feedback.test.ts > feedback() shows a source that is sometimes acknowledged as exactly that
+tests/attribution-feedback.test.ts > feedback() starts empty and counts every hold, not only the ones past the verdict thresholds
+tests/attribution-flush-changes.test.ts > FlushEvent.changes carries the values before and after only for a listener that asked for bodies
+tests/attribution-flush-changes.test.ts > FlushEvent.changes gives one record per drain: two synchronous flushes are two
+tests/attribution-flush-changes.test.ts > FlushEvent.changes is empty for a drain that changed nothing on screen
+tests/attribution-flush-changes.test.ts > FlushEvent.changes lists a held write in the drain that lands it, naming the action that wrote it
+tests/attribution-flush-changes.test.ts > FlushEvent.changes lists an optimistic value when it appears and again when it lifts
+tests/attribution-flush-changes.test.ts > FlushEvent.changes lists the drain's changed signals and memos, with the origin that staged them
+tests/attribution-flush-changes.test.ts > FlushEvent.changes names a store property by its key
+tests/attribution-graph-growth.test.ts > GRAPH_GROWTH `false` disables the check, and without a listener no walk is made
+tests/attribution-graph-growth.test.ts > GRAPH_GROWTH a long-lived source the page just left also read is not what a visit left behind
+tests/attribution-graph-growth.test.ts > GRAPH_GROWTH a navigation held for its data counts the graph after the landing disposes the page left (#3989, leak: false)
+tests/attribution-graph-growth.test.ts > GRAPH_GROWTH a navigation held for its data counts the graph after the landing disposes the page left (#3989, leak: true)
+tests/attribution-graph-growth.test.ts > GRAPH_GROWTH a page kept across navigations within its route, growing a row per query, does not report
+tests/attribution-graph-growth.test.ts > GRAPH_GROWTH a root each visit leaves behind still reports (B: a root per visit)
+tests/attribution-graph-growth.test.ts > GRAPH_GROWTH a root each visit leaves behind still reports (E: a root per visit while the intervening content shrinks)
+tests/attribution-graph-growth.test.ts > GRAPH_GROWTH a root each visit leaves behind still reports (F: a root per visit while its own content shrinks)
+tests/attribution-graph-growth.test.ts > GRAPH_GROWTH a route whose visits clean up after themselves stays quiet
+tests/attribution-graph-growth.test.ts > GRAPH_GROWTH a signal kept per visit and read by a long-lived computation reports signals and edges
+tests/attribution-graph-growth.test.ts > GRAPH_GROWTH an ownerless effect per visit grows computations and edges while owners stay flat
+tests/attribution-graph-growth.test.ts > GRAPH_GROWTH components shared with the page just left, through HMR plumbing, do not report (#4101)
+tests/attribution-graph-growth.test.ts > GRAPH_GROWTH content that differs per visit but is disposed on leaving does not report (A: growing content, a fixed route between visits)
+tests/attribution-graph-growth.test.ts > GRAPH_GROWTH content that differs per visit but is disposed on leaving does not report (C: growing content, consecutive parameter changes)
+tests/attribution-graph-growth.test.ts > GRAPH_GROWTH content that differs per visit but is disposed on leaving does not report (D: both routes' content grows)
+tests/attribution-graph-growth.test.ts > GRAPH_GROWTH emits a graph record per settled navigation, with the route and the counts
+tests/attribution-graph-growth.test.ts > GRAPH_GROWTH keeps initial declarations out of visit comparisons (retained roots: false)
+tests/attribution-graph-growth.test.ts > GRAPH_GROWTH keeps initial declarations out of visit comparisons (retained roots: true)
+tests/attribution-graph-growth.test.ts > GRAPH_GROWTH warns when the count at the same route climbs on consecutive visits
+tests/attribution-graph-growth.test.ts > graphSize() counts the owner tree, then the computations, signals and edges it reaches
+tests/attribution-graph-growth.test.ts > graphSize() finds a computation no owner holds, through the source that keeps it alive
+tests/attribution-holds.test.ts > LONG_HOLD a silent SHORT hold does not carry the boundary repair
+tests/attribution-holds.test.ts > LONG_HOLD a silent long hold is one SILENT_HOLD carrying the boundary repair, not two reports
+tests/attribution-holds.test.ts > LONG_HOLD longHolds: false records the tail but never judges it
+tests/attribution-holds.test.ts > LONG_HOLD measures the tail from the LAST write to join, not the first
+tests/attribution-holds.test.ts > LONG_HOLD reports an acknowledged hold whose tail outlasts the threshold, with the boundary repair
+tests/attribution-holds.test.ts > LONG_HOLD tiers: below infoMs nothing, between info and warn an advisory
+tests/attribution-holds.test.ts > SILENT_HOLD an action's optimistic write clears the verdict
+tests/attribution-holds.test.ts > SILENT_HOLD is cleared by a latest() reader on the held write
+tests/attribution-holds.test.ts > SILENT_HOLD is cleared by an isPending() reader on a memo DERIVED from the blocker
+tests/attribution-holds.test.ts > SILENT_HOLD is cleared by an isPending() reader on the blocker
+tests/attribution-holds.test.ts > SILENT_HOLD is cleared by an optimistic value written alongside
+tests/attribution-holds.test.ts > SILENT_HOLD names the held write, the blocker, and the missing affordances
+tests/attribution-holds.test.ts > SILENT_HOLD names the reader of an optimistic value
+tests/attribution-holds.test.ts > SILENT_HOLD reports an action's plain writes with the optimistic repair
+tests/attribution-holds.test.ts > SILENT_HOLD tiers by duration: below infoMs nothing, between info and warn an advisory
+tests/attribution-holds.test.ts > what can paint while held a plain write in the same handler is held too — it cannot stand in for feedback
+tests/attribution-holds.test.ts > what can paint while held an unrelated mainline write landing in the parked flush is held with it, not painted
+tests/attribution-immutable-update.test.ts > IMMUTABLE_UPDATE_IN_STORE names nested paths
+tests/attribution-immutable-update.test.ts > IMMUTABLE_UPDATE_IN_STORE reports a spread-copy object replacement once per path
+tests/attribution-immutable-update.test.ts > IMMUTABLE_UPDATE_IN_STORE reports array push / filter copies
+tests/attribution-immutable-update.test.ts > IMMUTABLE_UPDATE_IN_STORE still reports a spread copy assigned to an array index
+tests/attribution-interactions.test.ts > InteractionEvent attaches the navigation it performed and settles with it
+tests/attribution-interactions.test.ts > InteractionEvent charges computations created in its runs to the interaction
+tests/attribution-interactions.test.ts > InteractionEvent dates itself from the runtime's `at` and reports the gap to handler entry as input delay
+tests/attribution-interactions.test.ts > InteractionEvent keeps one record per dispatch where feedback() folds by name
+tests/attribution-interactions.test.ts > InteractionEvent settles idle when the handler wrote nothing, as the frame closes
+tests/attribution-interactions.test.ts > InteractionEvent stays open until the drain that committed its writes, counting the re-runs it caused
+tests/attribution-interactions.test.ts > InteractionEvent still settles held when hold tracking is off
+tests/attribution-interactions.test.ts > InteractionEvent waits for the hold its writes landed in, and attaches it
+tests/attribution-interactions.test.ts > OBSERVE.records.subscribe(type, listener) unsubscribe stops delivery; disable() uninstalls the engine but keeps the subscription
+tests/attribution-interactions.test.ts > a handler that returns a promise a rejected handler promise ends the wait too
+tests/attribution-interactions.test.ts > a handler that returns a promise a write before the await is the acknowledgement: no finding
+tests/attribution-interactions.test.ts > a handler that returns a promise an action started in the handler is tracked work: no finding
+tests/attribution-interactions.test.ts > a handler that returns a promise finds a handler that awaited with nothing on screen able to show it
+tests/attribution-interactions.test.ts > a handler that returns a promise keeps the record open until the promise settles and reports the continuation
+tests/attribution-interactions.test.ts > a handler that returns a promise stays quiet below the hold threshold, and info between the two
+tests/attribution-interactions.test.ts > a handler that returns a promise with hold tracking off, the record still waits but nothing is judged
+tests/attribution-interactions.test.ts > frames for one event (`InteractionRef.event`) are one record, joinable until the next task
+tests/attribution-interactions.test.ts > frames for one event (`InteractionRef.event`) leave a frame without one settling as it closes
+tests/attribution-interactions.test.ts > frames for one event (`InteractionRef.event`) open a fresh record once the event's frame was finalized
+tests/attribution-interactions.test.ts > frames for one event (`InteractionRef.event`) wait for every listener's returned promise
+tests/attribution-lean-gate.test.ts > attribution engine: lean gate a registered fold wants the record
+tests/attribution-lean-gate.test.ts > attribution engine: lean gate a rerun listener turns the record on — and off again when it leaves
+tests/attribution-lean-gate.test.ts > attribution engine: lean gate enabled with nobody wanting records, a run builds no RerunEvent
+tests/attribution-lean-gate.test.ts > attribution engine: lean gate the checks run without a record: a hot scope still warns
+tests/attribution-lean-gate.test.ts > attribution engine: lean gate the checks run without a record: wasted recompute still warns, from the frame's facts
+tests/attribution-lean-gate.test.ts > attribution engine: lean gate the console log wants the record
+tests/attribution-lean-gate.test.ts > attribution engine: lean gate the gate is read at run start: a listener arriving mid-run gets the next record
+tests/attribution-lean-gate.test.ts > attribution engine: lean gate why() is a view of the gated buffer; subscriptions() reads the graph
+tests/attribution-list-identity.test.ts > UNSTABLE_LIST_IDENTITY blames the key function when keyed rows still churn for equivalent records
+tests/attribution-list-identity.test.ts > UNSTABLE_LIST_IDENTITY pairs exited and entered rows by an own data `id`
+tests/attribution-list-identity.test.ts > UNSTABLE_LIST_IDENTITY reports a re-fetch that hands back equivalent objects under identity keying
+tests/attribution-navigation.test.ts > at — a router whose request predates the write it wraps spans from the router's request time, not the write
+tests/attribution-navigation.test.ts > history("navigation") — one settled record per frame clears its records on disable() and enable()
+tests/attribution-navigation.test.ts > history("navigation") — one settled record per frame folds settled navigations into feedback().navigations by route
+tests/attribution-navigation.test.ts > history("navigation") — one settled record per frame marks a navigation superseded when a later one replaces its write before it lands
+tests/attribution-navigation.test.ts > history("navigation") — one settled record per frame names a redirect's hold by the navigation alone when no interaction is known
+tests/attribution-navigation.test.ts > history("navigation") — one settled record per frame re-reads the ref at settle, so a coarse lazy match refined during the hold is what lands
+tests/attribution-navigation.test.ts > history("navigation") — one settled record per frame settles a held navigation with the hold attached, and names the hold by route
+tests/attribution-navigation.test.ts > history("navigation") — one settled record per frame settles a navigation no transition held as committed at the end of the drain
+tests/attribution-navigation.test.ts > history("navigation") — one settled record per frame settles a navigation performed inside an effect (a redirect during a drain)
+tests/attribution-navigation.test.ts > history("navigation") — one settled record per frame settles at frame close when a drain inside the frame already committed the writes
+tests/attribution-navigation.test.ts > history("navigation") — one settled record per frame settles immediately when no write survived the equality gate
+tests/attribution-navigation.test.ts > history("navigation") — one settled record per frame still settles a held navigation when hold tracking is off
+tests/attribution-navigation.test.ts > hold census — a router's own reads are not acknowledgement is acknowledged once the app renders the router's pending state
+tests/attribution-navigation.test.ts > hold census — a router's own reads are not acknowledgement reads SILENT_HOLD, not latestOnly, when nothing renders the router's pending state
+tests/attribution-navigation.test.ts > initial — the route the document arrived on is a plain call when no engine is installed
+tests/attribution-navigation.test.ts > initial — the route the document arrived on is a regular navigation for the records and history, but not for the feedback tables
+tests/attribution-navigation.test.ts > initial — the route the document arrived on re-reads the ref at settle, so a lazy match resolved while building lands on the record
+tests/attribution-navigation.test.ts > initial — the route the document arrived on settles a no-write declaration as committed at frame close, from the time origin
+tests/attribution-navigation.test.ts > initial — the route the document arrived on takes the router's own start when it passes one, and ignores from
+tests/attribution-navigation.test.ts > interaction — a router that awaited before writing hands the click back a request that ran under no interaction declares none, even when the write lands inside one
+tests/attribution-navigation.test.ts > interaction — a router that awaited before writing hands the click back declared beats ambient: an unrelated interaction on the stack does not claim the write
+tests/attribution-navigation.test.ts > interaction — a router that awaited before writing hands the click back joins the write to the interaction captured in the request, not what is on the stack
+tests/attribution-navigation.test.ts > redirects — one navigation, several destinations chains successive hops in order
+tests/attribution-navigation.test.ts > redirects — one navigation, several destinations folds a redirect hop onto the pending navigation instead of superseding it
+tests/attribution-navigation.test.ts > redirects — one navigation, several destinations handles a synchronous redirect nested inside the opening frame
+tests/attribution-navigation.test.ts > redirects — one navigation, several destinations opens a navigation of its own when nothing is pending to fold onto
+tests/attribution-navigation.test.ts > withOrigin — navigation provenance inherits the interaction of an action step it runs in, after the click is long gone
+tests/attribution-navigation.test.ts > withOrigin — navigation provenance is a plain call when no engine is installed
+tests/attribution-navigation.test.ts > withOrigin — navigation provenance stamps the writes inside the frame as the navigation, under the enclosing interaction
+tests/attribution-navigation.test.ts > withOrigin — navigation provenance stands alone when nothing user-dispatched encloses it (a redirect)
+tests/attribution-optimistic-revert.test.ts > OPTIMISTIC_REVERTED a store's optimistic write reverts with the engine on (#3687)
+tests/attribution-optimistic-revert.test.ts > OPTIMISTIC_REVERTED reverted: the action ends without the guess coming true, and the value snaps back
+tests/attribution-optimistic-revert.test.ts > OPTIMISTIC_REVERTED superseded: the source answers with a different value while the guess is showing
+tests/attribution-projection-owner-4035.test.ts > a projection's property nodes carry the owner it was created under (#4035) as a store's do
+tests/attribution-provenance.test.ts > holds carry their interaction measures the hold from the interaction and names it in SILENT_HOLD
+tests/attribution-provenance.test.ts > write provenance marks writes after an await (not a yield) as external — the documented escape
+tests/attribution-provenance.test.ts > write provenance stamps an async landing with the flight, under the interaction whose write launched it
+tests/attribution-provenance.test.ts > write provenance stamps an effect's writes with the effect, under the interaction that caused its run
+tests/attribution-provenance.test.ts > write provenance stamps every step of an action with the action, under the interaction that started it
+tests/attribution-provenance.test.ts > write provenance stamps writes inside withInteraction with the interaction
+tests/attribution-provenance.test.ts > write provenance stamps writes outside any frame as external, and says nothing about them
+tests/attribution-relay-tear.test.ts > EFFECT_RELAY_TEAR is advisory for a non-derivable write, escalating once the relay has torn repeatedly
+tests/attribution-relay-tear.test.ts > EFFECT_RELAY_TEAR names the source when the relayed value is the source itself
+tests/attribution-relay-tear.test.ts > EFFECT_RELAY_TEAR never escalates a relay whose same input wrote different values
+tests/attribution-relay-tear.test.ts > EFFECT_RELAY_TEAR offers the measurement fork when the relayed signal has other writers
+tests/attribution-relay-tear.test.ts > EFFECT_RELAY_TEAR reports a reader that ran twice for one write; a written compute output warns as derivable
+tests/attribution-relay-tear.test.ts > EFFECT_RELAY_TEAR stays advisory for a layout measurement keyed on a boolean (no copy, no escalation)
+tests/attribution-relay-tear.test.ts > EFFECT_RELAY_TEAR still flags a boolean mirror and a boolean-keyed derivation (the apply half takes its value)
+tests/attribution-relay-tear.test.ts > EFFECT_RELAY_TEAR treats a copy into a signal with other writers as a reset, advisory
+tests/attribution-relay-tear.test.ts > EFFECT_RELAY_TEAR warns on a repeated identity copy even with no reader of both
+tests/attribution-retention.test.ts > a new window releases the rows of the window before it
+tests/attribution-retention.test.ts > costs() folds the rows of collected scopes into one row per name
+tests/attribution-retention.test.ts > costs() keeps the row of a disposed scope and releases the scope
+tests/attribution-retention.test.ts > feedback() keeps the rows of a disposed async source and boundary and releases both
+tests/attribution-retention.test.ts > history() keeps the rerun caused by a disposed effect's write and releases the effect
+tests/attribution-timeline.test.ts > create records delivers one record per creation run with the interaction that built the node
+tests/attribution-timeline.test.ts > create records is listener-gated and never enters history("rerun")
+tests/attribution-timeline.test.ts > effect records a listener arriving mid-callback gets no record for that callback
+tests/attribution-timeline.test.ts > effect records hands a creation's first callback the interaction that built the node
+tests/attribution-timeline.test.ts > effect records times each effect callback and joins a re-run's callback to its compute run
+tests/attribution-timeline.test.ts > fallback records a re-arm whose swap the frame committed (shell landed first) is one showing, from the commit
+tests/attribution-timeline.test.ts > fallback records a re-arm whose swap the frame never committed (content landed first) is not a showing
+tests/attribution-timeline.test.ts > fallback records delivers one record per showing, when the fallback hides
+tests/attribution-timeline.test.ts > fallback records is listener-gated: a show with no listener produces nothing at hide
+tests/attribution-timeline.test.ts > flight records delivers a landed record per flight with its wall time and interaction
+tests/attribution-timeline.test.ts > flight records delivers an abandoned record when the node's next flight supersedes one in the air
+tests/attribution-timeline.test.ts > flush records counts creations, and drops the interaction when runs for two share a drain
+tests/attribution-timeline.test.ts > flush records delivers one record per drain with its run counts and the one interaction it served
+tests/attribution-timeline.test.ts > flush records marks a drain that parked a transition as held
+tests/attribution-unstable-memo.test.ts > UNSTABLE_MEMO_OUTPUT compares null-prototype objects
+tests/attribution-unstable-memo.test.ts > UNSTABLE_MEMO_OUTPUT compares symbol-keyed properties
+tests/attribution-unstable-memo.test.ts > UNSTABLE_MEMO_OUTPUT does not evaluate inherited array-index accessors
+tests/attribution-unstable-memo.test.ts > UNSTABLE_MEMO_OUTPUT warns for equivalent fresh arrays
+tests/attribution-unstable-memo.test.ts > UNSTABLE_MEMO_OUTPUT warns when a memo produces new-but-equivalent objects on consecutive runs
+tests/attribution-values.test.ts > AttributionOptions.values "full" (the dev default) is the dev default: previews and element text, as dev output has always read
+tests/attribution-values.test.ts > AttributionOptions.values "labels" drops value previews from every change record
+tests/attribution-values.test.ts > AttributionOptions.values "labels" keeps element text on a button or a link only
+tests/attribution-values.test.ts > AttributionOptions.values "none" drops previews and every element's text, buttons and links included
+tests/attribution-values.test.ts > AttributionOptions.values "none" never mutates the runtime's InteractionRef
+tests/attribution-values.test.ts > AttributionOptions.values across holds a holder that does not name a level asks for the tier's default (dev: full) — it never loosens another's
+tests/attribution-values.test.ts > AttributionOptions.values across holds applies from the moment the level is in effect: earlier records keep what they carried
+tests/attribution-values.test.ts > AttributionOptions.values across holds the least permissive level wins, and a release restores the others'
+tests/attribution-values.test.ts > AttributionOptions.values held writes and the sentences built from them "full": HeldWrite carries the previews; SILENT_HOLD quotes them and the element text
+tests/attribution-values.test.ts > AttributionOptions.values held writes and the sentences built from them "none": HeldWrite has no previews; SILENT_HOLD names the write and the element, nothing more
+tests/attribution-values.test.ts > AttributionOptions.values held writes and the sentences built from them OPTIMISTIC_REVERTED quotes the two values under "full" only
+tests/attribution-wasted-recompute.test.ts > WASTED_RECOMPUTE computeds whose value is undefined a memo that keeps returning the same defined value is still waste
+tests/attribution-wasted-recompute.test.ts > WASTED_RECOMPUTE computeds whose value is undefined a projection that mutates its draft is not waste
+tests/attribution-wasted-recompute.test.ts > WASTED_RECOMPUTE warns once when most of a scope's runs in the window changed nothing
+tests/attribution-waterfall-eval.test.ts > ASYNC_WATERFALL FINDING: one scope reading two async sources serializes them — and is caught
+tests/attribution-waterfall-eval.test.ts > ASYNC_WATERFALL catches the lazy dependent fetch (story -> author) at info severity
+tests/attribution-waterfall-eval.test.ts > ASYNC_WATERFALL chains flights started in CREATE runs nested under a caused recompute
+tests/attribution-waterfall-eval.test.ts > ASYNC_WATERFALL escalates a 3-deep chain to warn severity with the full path
+tests/attribution-waterfall-eval.test.ts > ASYNC_WATERFALL honors a mark made on the core slot (OBSERVE.attribution.markFlight)
+tests/attribution-waterfall-eval.test.ts > ASYNC_WATERFALL independently-pulled siblings never chain to each other
+tests/attribution-wide-scope.test.ts > HMR plumbing is not a source counts the real sources beside plumbing, and names only them
+tests/attribution-wide-scope.test.ts > WIDE_SCOPE_DEPS default threshold warns for a memo over 250 per-row memos at the default
+tests/attribution-wide-scope.test.ts > WIDE_SCOPE_DEPS default threshold warns for a memo over 600 per-row memos at the default
+tests/attribution-wide-scope.test.ts > `_wide` framework scopes an unmarked effect of the same shape still is (control)
+tests/attribution-wide-scope.test.ts > `_wide` framework scopes still fire HUGE_FAN_IN past GRAPH_SIZE_WARN_AT
+tests/attribution-wide-scope.test.ts > checks across holds another hold asking for checks turns them on beside it
+tests/attribution-wide-scope.test.ts > engine-side HUGE_FAN_OUT and HMR plumbing counts the non-plumbing subscribers beside them
+tests/attribution.test.ts > shared engine: holds, releases, layered options a check runs while any holder wants it, at the most sensitive threshold requested
+tests/attribution.test.ts > shared engine: holds, releases, layered options an explicit undefined is unsaid: the default stands
+tests/attribution.test.ts > shared engine: holds, releases, layered options checks defaults on: the same run warns
+tests/attribution.test.ts > shared engine: holds, releases, layered options checks: false folds every cost check out while records keep flowing
+tests/attribution.test.ts > shared engine: holds, releases, layered options disable without a matching enable is a full, idempotent reset
+tests/attribution.test.ts > shared engine: holds, releases, layered options disable() tears down whatever holds are outstanding
+tests/attribution.test.ts > shared engine: holds, releases, layered options opens a fresh window on every enable without uninstalling
+tests/attribution.test.ts > shared engine: holds, releases, layered options options combine by the most demanding request, whatever the order of the holds
+tests/attribution.test.ts > shared engine: holds, releases, layered options stays installed until the last hold is released
+tests/attribution.test.ts > why-did-this-run attribution a store declared with a name labels its property nodes by that name
+tests/attribution.test.ts > why-did-this-run attribution aggregates hot scopes sharing a root cause into HOT_SCOPE_FANOUT
+tests/attribution.test.ts > why-did-this-run attribution attributes an effect re-run to the triggering signal write
+tests/attribution.test.ts > why-did-this-run attribution attributes async landings distinctly from sync writes
+tests/attribution.test.ts > why-did-this-run attribution attributes refresh() re-runs to the self-invalidation
+tests/attribution.test.ts > why-did-this-run attribution chains attribution through a memo to the root write
+tests/attribution.test.ts > why-did-this-run attribution counts unchanged-value runs as wasted time
+tests/attribution.test.ts > why-did-this-run attribution derives honest changed for effects: identical compute output is waste
+tests/attribution.test.ts > why-did-this-run attribution diffs subscriptions across runs (conditional deps)
+tests/attribution.test.ts > why-did-this-run attribution does not attribute downstream re-runs past an equality cutoff
+tests/attribution.test.ts > why-did-this-run attribution exempts undefined-output effects from the waste derivation
+tests/attribution.test.ts > why-did-this-run attribution exposes per-node history via why()
+tests/attribution.test.ts > why-did-this-run attribution formats a readable cause chain
+tests/attribution.test.ts > why-did-this-run attribution is inert when disabled
+tests/attribution.test.ts > why-did-this-run attribution keeps plain runs untagged
+tests/attribution.test.ts > why-did-this-run attribution measures self-time and aggregates costs by scope and root write
+tests/attribution.test.ts > why-did-this-run attribution names store property nodes by path in attribution output
+tests/attribution.test.ts > why-did-this-run attribution re-run records are serializable: nodeId names the scope, the channel hands back the node
+tests/attribution.test.ts > why-did-this-run attribution tags optimistic runs with their phase and never blames them as waste
+tests/attribution.test.ts > why-did-this-run attribution warns on hot scopes, once per window
+tests/attribution.test.ts > why-did-this-run attribution warns on wide scopes and re-warns only on 50% growth
+tests/attribution.test.ts > why-did-this-run attribution warns on wide scopes at creation time
+tests/attribution.test.ts > why-did-this-run attribution warns when a scope exceeds its time budget in one window
+tests/caught-reactive-read-diagnostic.test.ts > CAUGHT_REACTIVE_READ (dev): a caught reactive read that completed (g) a body that became a flight is judged at the flight's settle a sync projection derive catching a pending read warns
+tests/caught-reactive-read-diagnostic.test.ts > CAUGHT_REACTIVE_READ (dev): a caught reactive read that completed (g) a body that became a flight is judged at the flight's settle an async projection catching before its first await warns when its flight lands
+tests/caught-reactive-read-diagnostic.test.ts > CAUGHT_REACTIVE_READ (dev): a caught reactive read that completed (g) a body that became a flight is judged at the flight's settle the #4342 query-cache shape: a derive swallowing a sibling key's untracked NotReady and returning a promise warns once
+tests/client-error-hook.test.ts > caught carries the owner path where owners are labelled
+tests/createRoot.test.ts > should not observe
+tests/derived-store-first-landing-verdict.test.ts > a derived store's first landing is not pending dev: a staged first-landing read of the leaf still reaches the read hook
+tests/dev.test.ts > Phase 1c: Graph traversal helpers setSignal (#4679) writes a store property slot and fires onStoreNodeUpdate
+tests/diagnostics.test.ts > diagnostics console footer every diagnostic code has a section in the repair skill (the footer's agent line anchors to it)
+tests/diagnostics.test.ts > diagnostics emits diagnostics before owned-scope refresh errors
+tests/diagnostics.test.ts > diagnostics emits diagnostics before owned-scope signal write errors
+tests/diagnostics.test.ts > diagnostics emits diagnostics for effects created without an owner
+tests/diagnostics.test.ts > diagnostics owner path defaults the subject to the ambient context and omits the path when there is none
+tests/diagnostics.test.ts > diagnostics owner path is public as OBSERVE.ownerPath, the same labelling the events carry
+tests/diagnostics.test.ts > diagnostics owner path locates a signal through its registering owner and stamps the path on the event
+tests/diagnostics.test.ts > diagnostics owner path reportDiagnostic prints the path as an `in` line under the message
+tests/diagnostics.test.ts > diagnostics source locations a finding inside a computation created with { loc } carries it as event.loc
+tests/diagnostics.test.ts > diagnostics source locations a signal subject resolves to its own loc, else its registering owner's
+tests/diagnostics.test.ts > diagnostics source locations reportDiagnostic prints an `at` line after the `in` line and before the footer
+tests/diagnostics.test.ts > diagnostics source locations the component root's loc wins when the scope has none
+tests/diagnostics.test.ts > diagnostics source locations the innermost located node wins: an effect's own loc over the component's
+tests/dist-artifacts.test.ts > @solidjs/signals artifacts dist/dev.js exports live OBSERVE and DEV
+tests/dist-artifacts.test.ts > @solidjs/signals artifacts dist/observe/index.js exports a live OBSERVE and no DEV
+tests/dist-artifacts.test.ts > @solidjs/signals artifacts dist/prod/index.js exports DEV and OBSERVE as undefined
+tests/dist-artifacts.test.ts > @solidjs/signals artifacts the dev build's engine is not in its core
+tests/dist-artifacts.test.ts > @solidjs/signals artifacts the three tiers export the same surface
+tests/dist-artifacts.test.ts > @solidjs/signals artifacts under require() dev: require() and import() of the core and engine yield one instance each
+tests/dist-artifacts.test.ts > @solidjs/signals artifacts under require() no shipped artifact contains a top-level await
+tests/dist-artifacts.test.ts > @solidjs/signals artifacts under require() observe: require() and import() of the core and engine yield one instance each
+tests/dist-artifacts.test.ts > @solidjs/signals artifacts under require() prod: require() and import() of the core and engine yield one instance each
+tests/dist-artifacts.test.ts > @solidjs/signals awaited refresh per tier dev: an action's yield refresh(x) finishes and the refetch renders
+tests/dist-artifacts.test.ts > @solidjs/signals awaited refresh per tier dev: await refresh(x) delivers the refetch
+tests/dist-artifacts.test.ts > @solidjs/signals awaited refresh per tier observe: an action's yield refresh(x) finishes and the refetch renders
+tests/dist-artifacts.test.ts > @solidjs/signals awaited refresh per tier observe: await refresh(x) delivers the refetch
+tests/dist-artifacts.test.ts > @solidjs/signals awaited refresh per tier prod: an action's yield refresh(x) finishes and the refetch renders
+tests/dist-artifacts.test.ts > @solidjs/signals awaited refresh per tier prod: await refresh(x) delivers the refetch
+tests/dist-artifacts.test.ts > @solidjs/signals bundled under `sideEffects: false` dev: a bundle calling affects() without stores runs
+tests/dist-artifacts.test.ts > @solidjs/signals bundled under `sideEffects: false` dev: a bundle calling affects(store) runs
+tests/dist-artifacts.test.ts > @solidjs/signals bundled under `sideEffects: false` observe: a bundle calling affects() without stores runs
+tests/dist-artifacts.test.ts > @solidjs/signals bundled under `sideEffects: false` observe: a bundle calling affects(store) runs
+tests/dist-artifacts.test.ts > @solidjs/signals bundled under `sideEffects: false` observe: the store half ships with affects(store) only
+tests/dist-artifacts.test.ts > @solidjs/signals bundled under `sideEffects: false` prod: a bundle calling affects() without stores runs
+tests/dist-artifacts.test.ts > @solidjs/signals bundled under `sideEffects: false` prod: a bundle calling affects(store) runs
+tests/dist-artifacts.test.ts > @solidjs/signals bundled under `sideEffects: false` prod: the store half ships with affects(store) only
+tests/dist-artifacts.test.ts > @solidjs/signals cleanup order per tier dev: children first, then the owner's cleanups later-registered first
+tests/dist-artifacts.test.ts > @solidjs/signals cleanup order per tier observe: children first, then the owner's cleanups later-registered first
+tests/dist-artifacts.test.ts > @solidjs/signals cleanup order per tier prod: children first, then the owner's cleanups later-registered first
+tests/dist-artifacts.test.ts > @solidjs/signals context read with no owner per tier dev: a bare read with no owner throws NoOwnerError
+tests/dist-artifacts.test.ts > @solidjs/signals context read with no owner per tier dev: under an owner, a provided value wins and the default fills the gap
+tests/dist-artifacts.test.ts > @solidjs/signals context read with no owner per tier observe: a component run with no owner reads the context default
+tests/dist-artifacts.test.ts > @solidjs/signals context read with no owner per tier observe: a provided null default is returned as null
+tests/dist-artifacts.test.ts > @solidjs/signals context read with no owner per tier observe: under an owner, a provided value wins and the default fills the gap
+tests/dist-artifacts.test.ts > @solidjs/signals context read with no owner per tier observe: with no owner and no default, the read throws ContextNotFoundError
+tests/dist-artifacts.test.ts > @solidjs/signals context read with no owner per tier prod: a component run with no owner reads the context default
+tests/dist-artifacts.test.ts > @solidjs/signals context read with no owner per tier prod: a provided null default is returned as null
+tests/dist-artifacts.test.ts > @solidjs/signals context read with no owner per tier prod: under an owner, a provided value wins and the default fills the gap
+tests/dist-artifacts.test.ts > @solidjs/signals context read with no owner per tier prod: with no owner and no default, the read throws ContextNotFoundError
+tests/dist-artifacts.test.ts > @solidjs/signals engine per tier ./attribution: dev.attribution.js drives dev.js
+tests/dist-artifacts.test.ts > @solidjs/signals engine per tier ./attribution: observe/attribution.js drives observe/index.js
+tests/dist-artifacts.test.ts > @solidjs/signals engine per tier ./attribution: prod/attribution.js is the inert engine and imports nothing
+tests/dist-artifacts.test.ts > @solidjs/signals engine per tier observe tier: a mangled owner still reads the cross-package `_name` label
+tests/dist-artifacts.test.ts > @solidjs/signals engine per tier the observe tree keeps the engine out of the core's module graph
+tests/dist-artifacts.test.ts > @solidjs/signals engine per tier values: the dev engine defaults to full
+tests/dist-artifacts.test.ts > @solidjs/signals engine per tier values: the observe engine defaults to none; an explicit full applies when alone
+tests/dist-artifacts.test.ts > @solidjs/signals node literals per tier observe defaults land in the slot, not as a later write
+tests/dist-artifacts.test.ts > @solidjs/signals node literals per tier observe literals are the prod literals plus their slots — never a write after
+tests/effect-error-phases.test.ts > createEffect error phases (#2839) compute-phase throw with no handler: logged, run skipped, system alive
+tests/effect-error-phases.test.ts > createEffect error phases (#2839) unhandled compute-phase error is logged unwrapped (#2840)
+tests/error-boundary-superseded-staged-error-4527.test.ts > #4527 optimistic effect: the commit shows the answer, not the superseded error
+tests/error-boundary-superseded-staged-error-4527.test.ts > #4527 optimistic render: the commit shows the answer, not the superseded error
+tests/error-boundary-superseded-staged-error-4527.test.ts > #4527 store effect: the commit shows the answer, not the superseded error
+tests/error-boundary-superseded-staged-error-4527.test.ts > #4527 store render: the commit shows the answer, not the superseded error
+tests/errorHalt.test.ts > uncaught effect errors halt the reactive system (A5) hands the cause to reportError where the platform provides one
+tests/fallback-born-creator-4428.test.ts > #4428: the fallback memo is the output's creation a Loading fallback built while a joined mount's output runs is not born held
+tests/falsy-error-identity.test.ts > createEffect bundle `error` arm receives the exact error value (#2840) no handler: console.error logs the raw undefined, not the wrapper
+tests/from.test.ts > from: AsyncIterable sources for await, async-generator source: return() is called at supersede, the generator finishes when its await settles
+tests/graph-size-diagnostics.test.ts > graph-size diagnostics a derived change counts its own fan-out
+tests/graph-size-diagnostics.test.ts > graph-size diagnostics a rebuilt graph warns from its live size — unlinked subscribers are not counted
+tests/graph-size-diagnostics.test.ts > graph-size diagnostics counts distinct sources per pass — repeat reads and nested pulls do not inflate
+tests/graph-size-diagnostics.test.ts > graph-size diagnostics re-warns once the count has grown by the repeat interval, not on every change
+tests/graph-size-diagnostics.test.ts > graph-size diagnostics warns HUGE_FAN_IN when a recompute tracks the source threshold
+tests/graph-size-diagnostics.test.ts > graph-size diagnostics warns HUGE_FAN_OUT when a change reaches the subscriber threshold
+tests/held-truth-lane-only.test.ts > held truth is masked from lane passes only (until()-stolen carrier) precondition: the stolen landing is held truth — committed 0, staged 1, armed
+tests/loading-fallback-in-flush-3540.test.ts > #3540: the boundary scope — committed content, held mounts, no catcher, verdicts flight, a fresh boundary from flush: isPending and latest
+tests/loading-fallback-in-flush-3540.test.ts > #3540: the boundary scope — committed content, held mounts, no catcher, verdicts flight, a fresh boundary from mainline: isPending and latest
+tests/loading-fallback-in-flush-3540.test.ts > #3540: the boundary scope — committed content, held mounts, no catcher, verdicts flight, committed content under a plain boundary, bound
+tests/loading-fallback-in-flush-3540.test.ts > #3540: the boundary scope — committed content, held mounts, no catcher, verdicts flight, committed content under a plain boundary, memo
+tests/loading-fallback-in-flush-3540.test.ts > #3540: the boundary scope — committed content, held mounts, no catcher, verdicts flight, committed content under a re-armed boundary, bound
+tests/loading-fallback-in-flush-3540.test.ts > #3540: the boundary scope — committed content, held mounts, no catcher, verdicts flight, committed content under a re-armed boundary, memo
+tests/loading-fallback-in-flush-3540.test.ts > #3540: the boundary scope — committed content, held mounts, no catcher, verdicts held, a fresh boundary from flush: isPending and latest
+tests/loading-fallback-in-flush-3540.test.ts > #3540: the boundary scope — committed content, held mounts, no catcher, verdicts held, a fresh boundary from mainline: isPending and latest
+tests/loading-fallback-in-flush-3540.test.ts > #3540: the boundary scope — committed content, held mounts, no catcher, verdicts held, committed content under a plain boundary, bound
+tests/loading-fallback-in-flush-3540.test.ts > #3540: the boundary scope — committed content, held mounts, no catcher, verdicts held, committed content under a plain boundary, memo
+tests/loading-fallback-in-flush-3540.test.ts > #3540: the boundary scope — committed content, held mounts, no catcher, verdicts held, committed content under a re-armed boundary, bound
+tests/loading-fallback-in-flush-3540.test.ts > #3540: the boundary scope — committed content, held mounts, no catcher, verdicts held, committed content under a re-armed boundary, memo
+tests/loading-fallback-in-flush-3540.test.ts > #3540: the catcher is whoever `catchStatus` would catch at — at any depth, unchanged outer revealed, inner unrevealed, flight: isPending and what the commit waits for
+tests/loading-fallback-in-flush-3540.test.ts > #3540: the catcher is whoever `catchStatus` would catch at — at any depth, unchanged outer revealed, inner unrevealed, held: isPending and what the commit waits for
+tests/loading-fallback-in-flush-3540.test.ts > #3540: the catcher is whoever `catchStatus` would catch at — at any depth, unchanged outer revealed, no inner, flight: isPending and what the commit waits for
+tests/loading-fallback-in-flush-3540.test.ts > #3540: the catcher is whoever `catchStatus` would catch at — at any depth, unchanged outer revealed, no inner, held: isPending and what the commit waits for
+tests/loading-fallback-in-flush-3540.test.ts > #3540: the catcher is whoever `catchStatus` would catch at — at any depth, unchanged plain, flight, content bound
+tests/loading-fallback-in-flush-3540.test.ts > #3540: the catcher is whoever `catchStatus` would catch at — at any depth, unchanged plain, flight, content memo
+tests/loading-fallback-in-flush-3540.test.ts > #3540: the catcher is whoever `catchStatus` would catch at — at any depth, unchanged plain, held, content bound
+tests/loading-fallback-in-flush-3540.test.ts > #3540: the catcher is whoever `catchStatus` would catch at — at any depth, unchanged plain, held, content memo
+tests/loading-fallback-in-flush-3540.test.ts > #3540: the catcher is whoever `catchStatus` would catch at — at any depth, unchanged rearmed outer, flight, content bound
+tests/loading-fallback-in-flush-3540.test.ts > #3540: the catcher is whoever `catchStatus` would catch at — at any depth, unchanged rearmed outer, flight, content memo
+tests/loading-fallback-in-flush-3540.test.ts > #3540: the catcher is whoever `catchStatus` would catch at — at any depth, unchanged rearmed outer, held, content bound
+tests/loading-fallback-in-flush-3540.test.ts > #3540: the catcher is whoever `catchStatus` would catch at — at any depth, unchanged rearmed outer, held, content memo
+tests/loading-fallback-in-flush-3540.test.ts > #3540: the catcher is whoever `catchStatus` would catch at — at any depth, unchanged rearmed, flight, content bound
+tests/loading-fallback-in-flush-3540.test.ts > #3540: the catcher is whoever `catchStatus` would catch at — at any depth, unchanged rearmed, flight, content memo
+tests/loading-fallback-in-flush-3540.test.ts > #3540: the catcher is whoever `catchStatus` would catch at — at any depth, unchanged rearmed, held, content bound
+tests/loading-fallback-in-flush-3540.test.ts > #3540: the catcher is whoever `catchStatus` would catch at — at any depth, unchanged rearmed, held, content memo
+tests/loading-fallback-in-flush-3540.test.ts > #3540: the catcher is whoever `catchStatus` would catch at — at any depth, unchanged revealed, flight, content bound
+tests/loading-fallback-in-flush-3540.test.ts > #3540: the catcher is whoever `catchStatus` would catch at — at any depth, unchanged revealed, flight, content memo
+tests/loading-fallback-in-flush-3540.test.ts > #3540: the catcher is whoever `catchStatus` would catch at — at any depth, unchanged revealed, held, content bound
+tests/loading-fallback-in-flush-3540.test.ts > #3540: the catcher is whoever `catchStatus` would catch at — at any depth, unchanged revealed, held, content memo
+tests/loading-fallback-in-flush-3540.test.ts > #3540: the catcher is whoever `catchStatus` would catch at — at any depth, unchanged unrevealed, flight, content bound
+tests/loading-fallback-in-flush-3540.test.ts > #3540: the catcher is whoever `catchStatus` would catch at — at any depth, unchanged unrevealed, flight, content memo
+tests/loading-fallback-in-flush-3540.test.ts > #3540: the catcher is whoever `catchStatus` would catch at — at any depth, unchanged unrevealed, held, content bound
+tests/loading-fallback-in-flush-3540.test.ts > #3540: the catcher is whoever `catchStatus` would catch at — at any depth, unchanged unrevealed, held, content memo
+tests/loading-on-accessor.test.ts > an accessor passed as `on` warns once
+tests/observe-exclude.test.ts > OBSERVE.exclude forgets an interaction whose only writes went to the panel's own store
+tests/observe-exclude.test.ts > OBSERVE.exclude records no runs for the panel's computations
+tests/observe-exclude.test.ts > OBSERVE.exclude silences an engine finding about the panel's own store wherever the write comes from
+tests/observe-exclude.test.ts > OBSERVE.include records the included app's runs and interaction writes under an excluded toolbar
+tests/optimistic-guess-over-staged-error-4751.test.ts > dev a failure staged under a guess waits with the hold; the list and the count agree
+tests/optimistic-guess-over-staged-error-4751.test.ts > dev a failure that is the answer when the hold commits shows on both readers
+tests/optimistic-guess-over-staged-error-4751.test.ts > observe a failure staged under a guess waits with the hold; the list and the count agree
+tests/optimistic-guess-over-staged-error-4751.test.ts > observe a failure that is the answer when the hold commits shows on both readers
+tests/optimistic-guess-over-staged-error-4751.test.ts > prod a failure staged under a guess waits with the hold; the list and the count agree
+tests/optimistic-guess-over-staged-error-4751.test.ts > prod a failure that is the answer when the hold commits shows on both readers
+tests/posture-store-parity.test.ts > S7 (structural) — optimistic add/delete survives the only structural observer gating away optimistic add: in / Object.keys / descriptor keep the optimistic structure while live; settle restores committed and releases the presence node
+tests/posture-store-parity.test.ts > S7 (structural) — optimistic add/delete survives the only structural observer gating away optimistic delete: in / Object.keys / descriptor keep the optimistic structure while live; settle restores committed and releases the presence node
+tests/posture-store-parity.test.ts > S7 — optimistic override, the only reader gated away: the override is still the value (A17) — signal vs store store: the node deferred for its override is released once the action settles
+tests/posture-store-parity.test.ts > S9 — a verdict memo only the screen reads is display: an inherited posture reads as the inline probe does (D-25 #4776, R2) — signal vs store inherited isPending: signal reads as own isPending on the signal
+tests/posture-store-parity.test.ts > S9 — a verdict memo only the screen reads is display: an inherited posture reads as the inline probe does (D-25 #4776, R2) — signal vs store inherited isPending: signal, untracked reads as own isPending on the signal
+tests/posture-store-parity.test.ts > S9 — a verdict memo only the screen reads is display: an inherited posture reads as the inline probe does (D-25 #4776, R2) — signal vs store inherited isPending: store, tracked reads as own isPending on the signal
+tests/posture-store-parity.test.ts > S9 — a verdict memo only the screen reads is display: an inherited posture reads as the inline probe does (D-25 #4776, R2) — signal vs store inherited isPending: store, untracked, container node reads as own isPending on the signal
+tests/posture-store-parity.test.ts > S9 — a verdict memo only the screen reads is display: an inherited posture reads as the inline probe does (D-25 #4776, R2) — signal vs store inherited isPending: store, untracked, leaf node only reads as own isPending on the signal
+tests/posture-store-parity.test.ts > S9 — a verdict memo only the screen reads is display: an inherited posture reads as the inline probe does (D-25 #4776, R2) — signal vs store inherited isPending: store, untracked, no node reads as own isPending on the signal
+tests/posture-store-parity.test.ts > S9 — a verdict memo only the screen reads is display: an inherited posture reads as the inline probe does (D-25 #4776, R2) — signal vs store inherited latest: signal reads as own latest on the signal
+tests/posture-store-parity.test.ts > S9 — a verdict memo only the screen reads is display: an inherited posture reads as the inline probe does (D-25 #4776, R2) — signal vs store inherited latest: signal, untracked reads as own latest on the signal
+tests/posture-store-parity.test.ts > S9 — a verdict memo only the screen reads is display: an inherited posture reads as the inline probe does (D-25 #4776, R2) — signal vs store inherited latest: store, tracked reads as own latest on the signal
+tests/posture-store-parity.test.ts > S9 — a verdict memo only the screen reads is display: an inherited posture reads as the inline probe does (D-25 #4776, R2) — signal vs store inherited latest: store, untracked, container node reads as own latest on the signal
+tests/posture-store-parity.test.ts > S9 — a verdict memo only the screen reads is display: an inherited posture reads as the inline probe does (D-25 #4776, R2) — signal vs store inherited latest: store, untracked, leaf node only reads as own latest on the signal
+tests/posture-store-parity.test.ts > S9 — a verdict memo only the screen reads is display: an inherited posture reads as the inline probe does (D-25 #4776, R2) — signal vs store inherited latest: store, untracked, no node reads as own latest on the signal
+tests/posture-store-parity.test.ts > S9 — a verdict memo only the screen reads is display: an inherited posture reads as the inline probe does (D-25 #4776, R2) — signal vs store latest of the same key, through a memo: signal reads as latest of the same key, inline on the signal
+tests/posture-store-parity.test.ts > S9 — a verdict memo only the screen reads is display: an inherited posture reads as the inline probe does (D-25 #4776, R2) — signal vs store latest of the same key, through a memo: signal, untracked reads as latest of the same key, inline on the signal
+tests/posture-store-parity.test.ts > S9 — a verdict memo only the screen reads is display: an inherited posture reads as the inline probe does (D-25 #4776, R2) — signal vs store latest of the same key, through a memo: store, tracked reads as latest of the same key, inline on the signal
+tests/posture-store-parity.test.ts > S9 — a verdict memo only the screen reads is display: an inherited posture reads as the inline probe does (D-25 #4776, R2) — signal vs store latest of the same key, through a memo: store, untracked, container node reads as latest of the same key, inline on the signal
+tests/posture-store-parity.test.ts > S9 — a verdict memo only the screen reads is display: an inherited posture reads as the inline probe does (D-25 #4776, R2) — signal vs store latest of the same key, through a memo: store, untracked, leaf node only reads as latest of the same key, inline on the signal
+tests/posture-store-parity.test.ts > S9 — a verdict memo only the screen reads is display: an inherited posture reads as the inline probe does (D-25 #4776, R2) — signal vs store latest of the same key, through a memo: store, untracked, no node reads as latest of the same key, inline on the signal
+tests/posture-store-parity.test.ts > S9 — a verdict memo only the screen reads is display: an inherited posture reads as the inline probe does (D-25 #4776, R2) — signal vs store own latest: signal
+tests/posture-store-parity.test.ts > S9 — a verdict memo only the screen reads is display: an inherited posture reads as the inline probe does (D-25 #4776, R2) — signal vs store own latest: signal, untracked
+tests/posture-store-parity.test.ts > S9 — a verdict memo only the screen reads is display: an inherited posture reads as the inline probe does (D-25 #4776, R2) — signal vs store own latest: store, tracked
+tests/posture-store-parity.test.ts > S9 — a verdict memo only the screen reads is display: an inherited posture reads as the inline probe does (D-25 #4776, R2) — signal vs store own latest: store, untracked, container node
+tests/posture-store-parity.test.ts > S9 — a verdict memo only the screen reads is display: an inherited posture reads as the inline probe does (D-25 #4776, R2) — signal vs store own latest: store, untracked, leaf node only
+tests/posture-store-parity.test.ts > S9 — a verdict memo only the screen reads is display: an inherited posture reads as the inline probe does (D-25 #4776, R2) — signal vs store own latest: store, untracked, no node
+tests/question-scoped-pending.test.ts > affects — captured proxies (#2882) multiple keys throw in dev — keys are not a path
+tests/recompute-preserves-disposed-3621.test.ts > #3621 a memo disposing its own root mid-recompute stays disposed a memo disposing a parent owner (not its root) mid-compute stays disposed; the root survives
+tests/root-dispose-pending-action-3561.test.ts > #3561 root disposal while an action is pending runs the parked frame's cleanups exactly once, at disposal
+tests/rules-index.test.ts > rules index docs/RULES-INDEX.md is current (regenerate with `node scripts/rules-index.mjs`)
+tests/rules-index.test.ts > rules index every executable ruling block in docs/SCENARIOS.md has its ruling file, and vice versa
+tests/rules-index.test.ts > rules index every live A-rule is cited by ID from at least one test
+tests/rules-index.test.ts > rules index every rule ID cited in src/ resolves to a documented definition
+tests/rules-index.test.ts > rules index files under the comment policy cite only standing rules
+tests/settle-walk-invariant.test.ts > settlePendingSource uninitialized-source invariant a dropped derived override (slot disarmed) no longer counts as truth
+tests/settle-walk-invariant.test.ts > settlePendingSource uninitialized-source invariant fires for a settle with no truth to reveal (uninitialized, unheld, unerrored)
+tests/settle-walk-invariant.test.ts > settlePendingSource uninitialized-source invariant fires when self is the only pending source
+tests/shallow-store-proxy-children.test.ts > #2932: derived chain through a shallow store each level serves its own proxies; upstream writes stay fresh through the chain
+tests/store/deep-chained-view.test.ts > deep() over a chained optimistic view (#3323) does not create a second view target for a row the walk reaches
+tests/store/delete-key-count.test.ts > the store's key count follows deletes delete and re-add in one draft leaves the count unchanged
+tests/store/delete-key-count.test.ts > the store's key count follows deletes delete-then-set selection keeps the count at the object's own keys and never drafts as an overlay
+tests/store/delete-key-count.test.ts > the store's key count follows deletes deleting a never-committed key of a draft does not go below the real count
+tests/store/delete-key-count.test.ts > the store's key count follows deletes under an overlay, an own add deleted again is uncounted and a committed key's delete counts at the rebuild
+tests/store/enumerator-presence-nodes.test.ts > a lone descriptor read keeps its per-key presence node (765a65665) births exactly one presence node and no key-set node
+tests/store/enumerator-presence-nodes.test.ts > store enumerators subscribe to the key-set node only (#3664) JSON.stringify inside a memo births no presence node; adds and deletes re-run it
+tests/store/enumerator-presence-nodes.test.ts > store enumerators subscribe to the key-set node only (#3664) JSON.stringify inside a render effect births no presence node
+tests/store/enumerator-presence-nodes.test.ts > store enumerators subscribe to the key-set node only (#3664) Object.entries inside a memo births no presence node; adds and deletes re-run it
+tests/store/enumerator-presence-nodes.test.ts > store enumerators subscribe to the key-set node only (#3664) Object.entries inside a render effect births no presence node
+tests/store/enumerator-presence-nodes.test.ts > store enumerators subscribe to the key-set node only (#3664) Object.keys inside a memo births no presence node; adds and deletes re-run it
+tests/store/enumerator-presence-nodes.test.ts > store enumerators subscribe to the key-set node only (#3664) Object.keys inside a render effect births no presence node
+tests/store/enumerator-presence-nodes.test.ts > store enumerators subscribe to the key-set node only (#3664) for...in inside a memo births no presence node; adds and deletes re-run it
+tests/store/enumerator-presence-nodes.test.ts > store enumerators subscribe to the key-set node only (#3664) for...in inside a render effect births no presence node
+tests/store/enumerator-presence-nodes.test.ts > store enumerators subscribe to the key-set node only (#3664) optimistic add and delete re-run an enumerator through the key-set node alone
+tests/store/enumerator-presence-nodes.test.ts > store enumerators subscribe to the key-set node only (#3664) spread inside a memo births no presence node; adds and deletes re-run it
+tests/store/enumerator-presence-nodes.test.ts > store enumerators subscribe to the key-set node only (#3664) spread inside a render effect births no presence node
+tests/store/enumerator-presence-nodes.test.ts > store enumerators subscribe to the key-set node only (#3664) value reads that ride the enumeration still get value nodes (spread, entries, stringify)
+tests/store/enumerator-presence-nodes.test.ts > the key-set check is scoped to the current pass a stale key-set link from a previous pass does not skip the presence read
+tests/store/enumerator-presence-nodes.test.ts > the key-set check is scoped to the current pass two readers of one row: each holds k; a third that reads a descriptor alone gets its presence node
+tests/store/fold-scheduling.test.ts > writes to an unobserved store inside an action hold until settle
+tests/store/next-smoke.test.ts > store-next increment 1 drafts are read-your-writes; sources are never mutated (CoW)
+tests/store/next-smoke.test.ts > store-next increment 1 unobserved writes leave no permanent node (transient sweep)
+tests/store/overlay-rebuild-3689.test.ts > wide overlay folds that change the key set rebuild the backing (#3689) a delete then re-add of the same key is a rewrite — in place
+tests/store/overlay-rebuild-3689.test.ts > wide overlay folds that change the key set rebuild the backing (#3689) a nested wide record re-points its parent slot on rebuild
+tests/store/overlay-rebuild-3689.test.ts > wide overlay folds that change the key set rebuild the backing (#3689) past the descriptor-limit gate deletes stay in place, and the count follows them back down
+tests/store/overlay-rebuild-3689.test.ts > wide overlay folds that change the key set rebuild the backing (#3689) post-await landings with deletes commit immediately from a rebuilt backing
+tests/store/overlay-rebuild-3689.test.ts > wide overlay folds that change the key set rebuild the backing (#3689) rewrites and a few adds flatten in place; deletes and many adds rebuild
+tests/store/overlay-rebuild-3689.test.ts > wide overlay folds that change the key set rebuild the backing (#3689) the reporter's shape: a keyed-record projection sliding a 400-key window
+tests/store/owner-stamp.test.ts > ownership stamp (#3360) a store's owned backing handed to a projection stays owned across families
+tests/store/owner-stamp.test.ts > ownership stamp (#3360) never acquires a node or a has-node
+tests/store/owner-stamp.test.ts > ownership stamp (#3360) stamps the committed backing after a write; the user's object stays clean
+tests/store/projection-slot-release.test.ts > projection leaf release (#3351) a keyed record releases every slot of a deleted key once its readers let go
+tests/store/projection-slot-release.test.ts > projection leaf release (#3351) a slot still read after its key was deleted stays linked until the reader releases
+tests/store/projection-slot-release.test.ts > projection leaf release (#3351) derived stores (createStore(fn, seed)) release slots the same way
+tests/store/projection-slot-release.test.ts > projection leaf release (#3351) js-framework-benchmark selection: rows read selected[id]; removed rows release their slot
+tests/store/projection-slot-release.test.ts > projection leaf release (#3351) presence, key-set and deep-witness nodes unlink like value nodes
+tests/store/projection-slot-release.test.ts > projection leaf release (#3351) rows projection: removed rows release their leaf nodes
+tests/store/released-has-nodes-5120.test.ts > #5120 a target keeps its presence dictionary until its last presence node is released
+tests/store/released-has-nodes-5120.test.ts > #5120 disposing a reader of a tracked array iteration scans no keys per release
+tests/store/released-node-dictionary-5024.test.ts > #5024 releasing the last node of a target drops its dictionaries
+tests/store/shallow.test.ts > createStore shallow markRaw values in DEEP stores reconcile by replacement
+tests/store/shallow.test.ts > markRaw raw values are tracked by reference at their slot
+tests/store/shallow.test.ts > markRaw raw values never wrap — served as-is through deep stores
+tests/store/utilities-no-proxy.test.ts > merge/omit without Proxy LIMITATION: a function source needs Proxy — the copy path does not read through it
+tests/store/utilities-no-proxy.test.ts > merge/omit without Proxy merge: a copy of a merge is a plain source; writes land on the copy
+tests/store/utilities-no-proxy.test.ts > merge/omit without Proxy merge: later sources win, getters stay live, data properties are snapshots
+tests/store/utilities-no-proxy.test.ts > merge/omit without Proxy the flag is off and nothing wears the proxy mark
+tests/store/utilities.test.ts > omit Props a defaults + omit + spread chain flattens to leaf objects with filters
+tests/store/utilities.test.ts > view descriptors a read through a merge or omit asks a store exactly what a direct read would
+tests/store/utilities.test.ts > view descriptors classifying a $PROXY-marked source is one `$RECORD` read: a view flattens, a store or a proxy that does not know the key is a leaf
+tests/store/utilities.test.ts > view descriptors kind survives omit → merge → omit → merge: one record per layer, nested
+tests/store/utilities.test.ts > view descriptors merge and omit record what each source is, once
+tests/store/utilities.test.ts > view descriptors sourceKeys reads a store's keys as its proxy reports them
+tests/store/utilities.test.ts > view descriptors the resolved table is built by an enumeration or paid for by reads, not on first read
+tests/strict-read-pending-store.test.ts > thenable probe on a store proxy in a strict-read scope Promise.resolve(store) in a component body neither warns nor rejects
+tests/superseded-flight-pending-source.test.ts > superseded flight pending-source ownership (#3226) keeps the synchronous settle and error paths free of stale entries
+tests/superseded-flight-pending-source.test.ts > superseded flight pending-source ownership (#3226) retires a replacement flight that rejects into another pending source
+tests/superseded-flight-pending-source.test.ts > superseded flight pending-source ownership (#3226) retires self and propagated entries before re-parking on another source
+tests/superseded-flight-pending-source.test.ts > superseded flight pending-source ownership (#3226) transfers the self entry to a replacement flight until that flight lands
+tests/switch-under-guess-holds.test.ts > a write under a guess holds on the flight its lane work needs (dev) effect reads the view only
+tests/switch-under-guess-holds.test.ts > a write under a guess holds on the flight its lane work needs (dev) effect reads the view only, through a projection
+tests/switch-under-guess-holds.test.ts > a write under a guess holds on the flight its lane work needs (dev) fetch read first
+tests/switch-under-guess-holds.test.ts > a write under a guess holds on the flight its lane work needs (dev) fetch read first, through a projection
+tests/switch-under-guess-holds.test.ts > a write under a guess holds on the flight its lane work needs (dev) guess read first
+tests/switch-under-guess-holds.test.ts > a write under a guess holds on the flight its lane work needs (dev) guess read first, through a projection
+tests/switch-under-guess-holds.test.ts > a write under a guess holds on the flight its lane work needs (dev) no guess
+tests/switch-under-guess-holds.test.ts > a write under a guess holds on the flight its lane work needs (dev) no guess, through a projection
+tests/switch-under-guess-holds.test.ts > a write under a guess holds on the flight its lane work needs (dev) ternary
+tests/switch-under-guess-holds.test.ts > a write under a guess holds on the flight its lane work needs (dev) ternary, through a projection
+tests/switch-under-guess-holds.test.ts > a write under a guess holds on the flight its lane work needs (observe) effect reads the view only
+tests/switch-under-guess-holds.test.ts > a write under a guess holds on the flight its lane work needs (observe) effect reads the view only, through a projection
+tests/switch-under-guess-holds.test.ts > a write under a guess holds on the flight its lane work needs (observe) fetch read first
+tests/switch-under-guess-holds.test.ts > a write under a guess holds on the flight its lane work needs (observe) fetch read first, through a projection
+tests/switch-under-guess-holds.test.ts > a write under a guess holds on the flight its lane work needs (observe) guess read first
+tests/switch-under-guess-holds.test.ts > a write under a guess holds on the flight its lane work needs (observe) guess read first, through a projection
+tests/switch-under-guess-holds.test.ts > a write under a guess holds on the flight its lane work needs (observe) no guess
+tests/switch-under-guess-holds.test.ts > a write under a guess holds on the flight its lane work needs (observe) no guess, through a projection
+tests/switch-under-guess-holds.test.ts > a write under a guess holds on the flight its lane work needs (observe) ternary
+tests/switch-under-guess-holds.test.ts > a write under a guess holds on the flight its lane work needs (observe) ternary, through a projection
+tests/switch-under-guess-holds.test.ts > a write under a guess holds on the flight its lane work needs (prod) effect reads the view only
+tests/switch-under-guess-holds.test.ts > a write under a guess holds on the flight its lane work needs (prod) effect reads the view only, through a projection
+tests/switch-under-guess-holds.test.ts > a write under a guess holds on the flight its lane work needs (prod) fetch read first
+tests/switch-under-guess-holds.test.ts > a write under a guess holds on the flight its lane work needs (prod) fetch read first, through a projection
+tests/switch-under-guess-holds.test.ts > a write under a guess holds on the flight its lane work needs (prod) guess read first
+tests/switch-under-guess-holds.test.ts > a write under a guess holds on the flight its lane work needs (prod) guess read first, through a projection
+tests/switch-under-guess-holds.test.ts > a write under a guess holds on the flight its lane work needs (prod) no guess
+tests/switch-under-guess-holds.test.ts > a write under a guess holds on the flight its lane work needs (prod) no guess, through a projection
+tests/switch-under-guess-holds.test.ts > a write under a guess holds on the flight its lane work needs (prod) ternary
+tests/switch-under-guess-holds.test.ts > a write under a guess holds on the flight its lane work needs (prod) ternary, through a projection
+tests/transition-corpse-revival.test.ts > #3140: completed-transaction stamps a write to a node whose action has landed holds nothing and terminates
+tests/transition-corpse-revival.test.ts > #3140: completed-transaction stamps the landing clears the held node's transaction
+tests/treeshake.test.ts > pay-for-use tree-shaking (#2883) core floor sheds every optional feature module
+tests/treeshake.test.ts > pay-for-use tree-shaking (#2883) createDeferred loads the deferred module and the mark core, and nothing else new
+tests/treeshake.test.ts > pay-for-use tree-shaking (#2883) createOptimistic loads the lane engine; the floor ceiling reflects its absence
+tests/treeshake.test.ts > pay-for-use tree-shaking (#2883) isPending/latest load the verdict layer and nothing else new
+tests/treeshake.test.ts > pay-for-use tree-shaking (#2883) keeps store affects registration in a tree-shaken production bundle (#3891)
+tests/treeshake.test.ts > pay-for-use tree-shaking (#2883) plain stores shed the verdict layer, affects, boundaries, and map
+tests/treeshake.test.ts > pay-for-use tree-shaking (#2883) refresh/until carry none of the deferred module: its lag check is a hook slot
+tests/unread-derive-midflight-mount-4491.test.ts > the derive's posture after the held mount (#4491) a later flight after a changed landing
+tests/unread-derive-midflight-mount-4491.test.ts > the derive's posture after the held mount (#4491) a later flight after an equal landing
+tests/untracked-read-after-await.test.ts > UNTRACKED_READ_AFTER_AWAIT (dev) Solid-run callbacks on the continuation's stack recovers when a cleanup throws out of a dispose() the continuation called
+tests/untracked-read-after-await.test.ts > UNTRACKED_READ_AFTER_AWAIT (dev) does not blame a later microtask on the continuation that ran before it
+tests/untracked-read-after-await.test.ts > UNTRACKED_READ_AFTER_AWAIT (dev) names the source, not a bare shadow, for a latest() read after await
+tests/untracked-read-after-await.test.ts > UNTRACKED_READ_AFTER_AWAIT (dev) releases a flight that never settles once its computation is disposed
+tests/untracked-read-after-await.test.ts > UNTRACKED_READ_AFTER_AWAIT (dev) sibling continuations in one microtask drain attributes each continuation to its own computation
+tests/untracked-read-after-await.test.ts > UNTRACKED_READ_AFTER_AWAIT (dev) sibling continuations in one microtask drain warns for each computation when siblings read the same source
+tests/untracked-read-after-await.test.ts > UNTRACKED_READ_AFTER_AWAIT (dev) store reads warns for a derived store (projection) field read after await
+tests/untracked-read-after-await.test.ts > UNTRACKED_READ_AFTER_AWAIT (dev) store reads warns once for a nested path, naming its first untracked segment
+tests/untracked-read-after-await.test.ts > UNTRACKED_READ_AFTER_AWAIT (dev) store reads warns once for an array read after await, never for prototype methods
+tests/untracked-read-after-await.test.ts > UNTRACKED_READ_AFTER_AWAIT (dev) store reads warns once per distinct store
+tests/untracked-read-after-await.test.ts > UNTRACKED_READ_AFTER_AWAIT (dev) store reads warns once per store per computation, however many properties it reads
+tests/untracked-read-after-await.test.ts > UNTRACKED_READ_AFTER_AWAIT (dev) store reads warns only for the field that was not tracked
+tests/untracked-read-after-await.test.ts > UNTRACKED_READ_AFTER_AWAIT (dev) store reads warns when a store field is first read after await, and the memo really goes stale
+tests/untracked-read-after-await.test.ts > UNTRACKED_READ_AFTER_AWAIT (dev) warns after a timer-backed await, and never for the timer callback itself
+tests/untracked-read-after-await.test.ts > UNTRACKED_READ_AFTER_AWAIT (dev) warns for a read inside an awaited helper
+tests/untracked-read-after-await.test.ts > UNTRACKED_READ_AFTER_AWAIT (dev) warns for a refetching source, which serves its old value instead of throwing
+tests/untracked-read-after-await.test.ts > UNTRACKED_READ_AFTER_AWAIT (dev) warns once per computation and source
+tests/untracked-read-after-await.test.ts > UNTRACKED_READ_AFTER_AWAIT (dev) warns when a ready signal is first read after await, and the memo really goes stale

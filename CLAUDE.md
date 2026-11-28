@@ -22,8 +22,9 @@ on Linux, `.github/workflows/check.yml`):
 * the CLI: `cargo build` and `cargo test` in `cli/`. `lazuli run --platform macos|ios|android` with
   `LAZULI_WEBVIEW_TEST` checks an app natively without a screen (cli/README.md);
 * Solid's own suite, for changes to the reactive core: `harness/solid-suite/README.md`, or
-  `SOLID_WORK=<folder outside the repository> node harness/check.mjs suite` (6,666 of 7,218 on 2026-11-27; it must
-  not drop, and the check fails if it does);
+  `SOLID_WORK=<folder outside the repository> node harness/check.mjs suite` (6,666 of 7,218 on 2026-11-27): only the
+  tests in `harness/solid-suite/known-failures-*.txt` may fail. A test that starts passing comes out of that list; one
+  is never added to it to make a check pass;
 * the site: `lazuli build --static` in `site/`, then open its pages.
 
 ## Rules

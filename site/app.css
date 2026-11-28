@@ -71,3 +71,54 @@
   --depth: 1;
   --noise: 0;
 }
+
+/* Limonite's section (/limonite): the colours of limonite, the iron ore rust is made of. Set on the page's wrapper
+   (data-theme="limonite"); dark when the device prefers it. */
+[data-theme="limonite"] {
+  color-scheme: light;
+  --color-base-100: #fffcf8;
+  --color-base-200: #f7efe4;
+  --color-base-300: #eadbc7;
+  --color-base-content: #2a1d14;
+  --color-primary: #a8441a;
+  --color-primary-content: #ffffff;
+  --color-secondary: #c8923a;
+  --color-secondary-content: #2a1d14;
+  --color-accent: #7a5230;
+  --color-accent-content: #ffffff;
+  --color-neutral: #241912;
+  --color-neutral-content: #f3e7d8;
+  --color-info: #3f8fd0;
+  --color-info-content: #ffffff;
+  --color-success: #2f9e6e;
+  --color-success-content: #ffffff;
+  --color-warning: #c8923a;
+  --color-warning-content: #2a1d14;
+  --color-error: #c8453b;
+  --color-error-content: #ffffff;
+  --radius-selector: 1rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.75rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 1;
+  --noise: 0;
+}
+@media (prefers-color-scheme: dark) {
+  [data-theme="limonite"] {
+    color-scheme: dark;
+    --color-base-100: #17110d;
+    --color-base-200: #110c09;
+    --color-base-300: #2a1f18;
+    --color-base-content: #f0e4d6;
+    --color-primary: #e07a46;
+    --color-primary-content: #1a0d06;
+    --color-secondary: #e2b562;
+    --color-secondary-content: #2a1d14;
+    --color-accent: #c59a6c;
+    --color-accent-content: #1a0d06;
+    --color-neutral: #0b0806;
+    --color-neutral-content: #f0e4d6;
+  }
+}

@@ -1,0 +1,22 @@
+[package]
+name = "lazuli-signals"
+version = "0.1.0"
+edition = "2021"
+description = "Lazuli's reactive core: Solid 2.0's @solidjs/signals, ported to Rust on top of port"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+limonite-port = { path = "../../limonite/port" }
+
+[target.'cfg(not(limonite))'.dependencies]
+gcmodule = { version = "0.3", default-features = false, features = ["derive"] }
+
+[features]
+# Solid's development tier (__DEV__): its checks and diagnostics. Solid's own tests expect it.
+dev = []
+
+[lints.rust]
+unexpected_cfgs = { level = "allow", check-cfg = ["cfg(limonite)"] }
+
+[workspace]

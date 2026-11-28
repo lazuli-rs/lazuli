@@ -1,0 +1,15 @@
+[package]
+name = "flow"
+version = "0.1.0"
+edition = "2021"
+description = "Lazuli: components and control flow (Show, For), one source for the browser and Blitz"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+lazuli = { path = "../../facade" }
+
+[lints.rust]
+unexpected_cfgs = { level = "allow", check-cfg = ["cfg(limonite)"] }
+
+[workspace]

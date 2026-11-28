@@ -1,0 +1,25 @@
+The Gradle project here is adapted from the Dioxus CLI's Android template (dioxus-cli 0.8.0-alpha.4,
+assets/android/gen and assets/android/MainActivity.kt.hbs), https://github.com/DioxusLabs/dioxus, licensed
+MIT OR Apache-2.0 (Copyright (c) the Dioxus Labs contributors).
+
+Taken as they are: build.gradle.kts, settings.gradle, gradle.properties, and the Gradle wrapper (gradlew, gradlew.bat,
+gradle/wrapper/gradle-wrapper.jar, gradle/wrapper/gradle-wrapper.properties: Gradle's own, Apache-2.0, as Dioxus
+ships them), app/src/main/res/mipmap-anydpi/ic_launcher.xml (Dioxus's mipmap-anydpi-v26/ic_launcher.xml).
+
+Adapted:
+- app/build.gradle.kts: the handlebars sections (release signing from Dioxus.toml, extra Gradle plugins and
+  dependencies) are left out; the ABI filter is filled in; a release build is signed with the debug key; the
+  material dependency is left out;
+- app/src/main/AndroidManifest.xml: the permission, feature, deep-link and foreground-service sections and the
+  network security config are left out; the activity is dev.lazuli.main.MainActivity; native libraries stay in the
+  APK (extractNativeLibs="false");
+- MainActivity.kt: Dioxus's subclass of wry's WryActivity, with the BuildConfig alias; Lazuli's adds the
+  `lazuli.env.NAME` intent extras (environment variables for debuggable builds);
+- app/src/main/res/values/strings.xml, styles.xml: the same resources, trimmed.
+
+Lazuli's own: NativeMainActivity.kt (the Blitz renderer's activity), the launcher icon drawables
+(app/src/main/res/drawable/ic_launcher_background.xml, ic_launcher_foreground.xml).
+
+`lazuli run --platform android` (src/platforms/android.rs) fills in the {{...}} placeholders. wry's build script
+writes the rest of the webview activity's Kotlin (WryActivity.kt, RustWebView.kt, ...: Tauri's, MIT OR Apache-2.0)
+into the project at build time.

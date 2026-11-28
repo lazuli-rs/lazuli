@@ -1,0 +1,19 @@
+[package]
+name = "lazuli-router"
+version = "0.1.0"
+edition = "2021"
+description = "Lazuli's router: Solid Router's API (Router, Routes, Route, A, params) on lazuli; the History API on the web, an in-app history natively"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+# (no default features: an app or a server picks blitz or ssr through its own lazuli dependency)
+lazuli = { path = "../facade", default-features = false }
+
+[target.'cfg(not(limonite))'.dev-dependencies]
+blitz-dom = { version = "=0.3.0-beta.6", default-features = false }
+
+[lints.rust]
+unexpected_cfgs = { level = "allow", check-cfg = ["cfg(limonite)"] }
+
+[workspace]

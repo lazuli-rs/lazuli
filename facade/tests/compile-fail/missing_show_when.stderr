@@ -1,0 +1,19 @@
+error[E0277]: `<Show>` is missing the required prop `when`
+ --> tests/compile-fail/missing_show_when.rs:5:19
+  |
+5 |     view! { <div><Show>"shown"</Show></div> }
+  |                   ^^^^ `when` is not given here
+  |
+  = help: the trait `lazuli::flow::__LazuliShowPropsRequires_when<Rc<(dyn std::ops::Fn() -> bool + 'static)>>` is not implemented for `Unset`
+  = note: give it: `<Show when={..}>` (`when` has neither `#[prop(optional)]` nor `#[prop(default = ..)]`)
+help: the trait `lazuli::flow::__LazuliShowPropsRequires_when<__LazuliT>` is implemented for `lazuli::flow::Set<__LazuliT>`
+ --> src/flow.rs
+  |
+  | #[component]
+  | ^^^^^^^^^^^^
+note: required by a bound in `ShowPropsBuilder::<when, children>::build`
+ --> src/flow.rs
+  |
+  | #[component]
+  | ^^^^^^^^^^^^ required by this bound in `ShowPropsBuilder::<when, children>::build`
+  = note: this error originates in the attribute macro `component` (in Nightly builds, run with -Z macro-backtrace for more info)

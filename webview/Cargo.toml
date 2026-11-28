@@ -1,0 +1,20 @@
+[package]
+name = "lazuli-webview"
+version = "0.1.0"
+edition = "2021"
+description = "Lazuli drawn by a webview (wry): the app runs natively, its renderer keeps a mirror of the page and sends the webview what changes; events come back over IPC. Desktop and mobile."
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+limonite-port = { path = "../../limonite/port" }
+lazuli-signals = { path = "../signals" }
+lazuli-universal = { path = "../universal" }
+wry = "0.58"
+tao = "0.38"
+serde_json = "1"
+
+[workspace]
+
+[lints.rust]
+unexpected_cfgs = { level = "allow", check-cfg = ["cfg(limonite)"] }

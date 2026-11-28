@@ -1,0 +1,19 @@
+[package]
+name = "wasmfn"
+version = "0.1.0"
+edition = "2021"
+description = "Lazuli calling a #[wasm] function from a click handler: WebAssembly in the browser, plain Rust in Blitz"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+lazuli = { path = "../../facade" }
+limonite-wasm = { path = "../../../limonite/crates/limonite-wasm" }
+
+[lints.rust]
+unexpected_cfgs = { level = "allow", check-cfg = ["cfg(limonite)", "cfg(limonite_wasm)"] }
+
+[workspace]
+
+[target.'cfg(not(limonite))'.dev-dependencies]
+blitz-dom = { version = "=0.3.0-beta.6", default-features = false }

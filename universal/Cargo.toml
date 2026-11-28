@@ -1,0 +1,24 @@
+[package]
+name = "lazuli-universal"
+version = "0.1.0"
+edition = "2021"
+description = "Lazuli's universal renderer: Solid 2.0's @solidjs/universal (createRenderer), ported to Rust on lazuli-signals and port"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+lazuli-signals = { path = "../signals" }
+limonite-port = { path = "../../limonite/port" }
+
+[target.'cfg(not(limonite))'.dependencies]
+gcmodule = { version = "0.3", default-features = false, features = ["derive"] }
+
+[features]
+# Solid's development tier: the renderer-owned effects' fallback names ("renderer insert", ...), which Solid's
+# `"_SOLID_OBSERVE_"` constant keeps in dev and observe builds
+dev = ["lazuli-signals/dev"]
+
+[lints.rust]
+unexpected_cfgs = { level = "allow", check-cfg = ["cfg(limonite)"] }
+
+[workspace]

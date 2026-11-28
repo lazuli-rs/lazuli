@@ -1,0 +1,38 @@
+[package]
+name = "serverfn"
+version = "0.1.0"
+edition = "2021"
+description = "Lazuli server functions: an axum server, and one Lazuli client app (the browser, a Blitz window) calling it"
+license = "MIT OR Apache-2.0"
+publish = false
+
+# `app` (the default): the Lazuli app; its server functions are HTTP calls. `server`: the functions run here, served
+# by the `server` binary (cargo run --no-default-features --features server --bin server).
+[features]
+default = ["app"]
+app = ["dep:lazuli"]
+server = ["lazuli-server/server", "dep:tokio"]
+
+[dependencies]
+lazuli = { path = "../../facade", optional = true }
+lazuli-server = { path = "../../server" }
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "macros"], optional = true }
+
+[[bin]]
+name = "serverfn"
+path = "src/main.rs"
+required-features = ["app"]
+
+[[bin]]
+name = "server"
+path = "src/bin/server.rs"
+required-features = ["server"]
+
+[lints.rust]
+unexpected_cfgs = { level = "allow", check-cfg = ["cfg(limonite)"] }
+
+[workspace]
+
+[target.'cfg(not(limonite))'.dev-dependencies]
+blitz-dom = { version = "=0.3.0-beta.6", default-features = false }

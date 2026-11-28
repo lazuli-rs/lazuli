@@ -1,0 +1,19 @@
+error[E0277]: `<Badge>` is missing the required prop `label`
+  --> tests/compile-fail/missing_prop.rs:11:19
+   |
+11 |     view! { <div><Badge note="x">"kid"</Badge></div> }
+   |                   ^^^^^ `label` is not given here
+   |
+   = help: the trait `__LazuliBadgePropsRequires_label<String>` is not implemented for `Unset`
+   = note: give it: `<Badge label={..}>` (`label` has neither `#[prop(optional)]` nor `#[prop(default = ..)]`)
+help: the trait `__LazuliBadgePropsRequires_label<__LazuliT>` is implemented for `lazuli::flow::Set<__LazuliT>`
+  --> tests/compile-fail/missing_prop.rs:4:1
+   |
+ 4 | #[component]
+   | ^^^^^^^^^^^^
+note: required by a bound in `BadgePropsBuilder::<label, children>::build`
+  --> tests/compile-fail/missing_prop.rs:4:1
+   |
+ 4 | #[component]
+   | ^^^^^^^^^^^^ required by this bound in `BadgePropsBuilder::<label, children>::build`
+   = note: this error originates in the attribute macro `component` (in Nightly builds, run with -Z macro-backtrace for more info)

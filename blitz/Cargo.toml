@@ -1,0 +1,37 @@
+[package]
+name = "lazuli-blitz"
+version = "0.1.0"
+edition = "2021"
+description = "Lazuli's native host on Blitz: a shared blitz-dom document, event listeners with bubbling, port's event loop driven from the window's poll, and headless rendering for tests"
+license = "MIT OR Apache-2.0"
+publish = false
+
+# Native only: on the web Lazuli renders into the browser's DOM. Blitz is pinned to one version at a time
+# (lazuli/README.md, "Native on a real platform").
+[dependencies]
+limonite-port = { path = "../../limonite/port" }
+lazuli-signals = { path = "../signals" }
+lazuli-universal = { path = "../universal" }
+gcmodule = { version = "0.3", default-features = false, features = ["derive"] }
+blitz-dom = { version = "=0.3.0-beta.6", default-features = false, features = ["system-fonts", "accessibility"] }
+blitz-shell = { version = "=0.3.0-beta.6", default-features = false }
+blitz-traits = { version = "=0.3.0-beta.6", default-features = false }
+blitz-paint = { version = "=0.3.0-beta.6", default-features = false }
+anyrender = "0.15.1"
+anyrender_vello = "0.16.0"
+png = "0.17"
+keyboard-types = "0.8"
+atomic_refcell = "0.1.13"
+smol_str = "0.3"
+
+[lints.rust]
+unexpected_cfgs = { level = "allow", check-cfg = ["cfg(limonite)"] }
+
+[workspace]
+
+[dev-dependencies]
+cursor-icon = "1"
+
+# (Android) winit runs in a NativeActivity there: the APK's activity, and the app's `android_main`
+[target.'cfg(target_os = "android")'.dependencies]
+winit = { version = "=0.31.0-beta.4", features = ["android-native-activity"] }

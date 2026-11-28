@@ -1,0 +1,8 @@
+/* The app's stylesheet, for every platform. lazuli-cli adds the rest: where the classes are (@source) and the
+   platform variants (`ios:`, `mobile:`, `native:`, `web:`, ...). */
+@import "tailwindcss";
+
+@theme {
+  --color-lazuli: #26619c;
+  --color-pyrite: #d9b44a;
+}

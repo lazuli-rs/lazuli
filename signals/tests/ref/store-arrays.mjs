@@ -1,0 +1,27 @@
+import { createStore, createEffect, createRoot, flush, snapshot } from "@solidjs/signals";
+const log = [];
+const wide = {};
+for (let i = 0; i < 40; i++) wide["k" + i] = i;
+const [t, setT] = createStore({ rows: [{ id: 1, v: "a" }, { id: 2, v: "b" }], wide });
+createRoot(() => {
+  createEffect(() => t.rows.map(r => r.v).join(","), v => { log.push("rows " + v); });
+  createEffect(() => t.wide.k3, v => { log.push("k3 " + v); });
+  createEffect(() => Object.keys(t.wide).length, v => { log.push("wide keys " + v); });
+});
+flush();
+setT(d => { d.rows[0].v = "A"; d.rows.push({ id: 3, v: "c" }); });
+flush();
+setT(d => { d.rows.length = 1; });
+flush();
+setT(d => { d.wide.k3 = 33; });
+flush();
+setT(d => { d.wide.k3 = 34; d.wide.extra = 1; });
+flush();
+setT(d => { delete d.wide.k0; });
+flush();
+log.push("wide k0 " + ("k0" in t.wide) + " extra " + t.wide.extra);
+setT(d => { d.rows[0].v = "Z"; d.rows.splice(0, 0, { id: 0, v: "y" }); });
+flush();
+log.push("rows " + JSON.stringify(snapshot(t.rows)));
+log.push("source untouched " + JSON.stringify(wide.k3) + " " + ("extra" in wide));
+console.log(log.join("\n"));

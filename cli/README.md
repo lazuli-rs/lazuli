@@ -1,0 +1,154 @@
+# lazuli-cli
+
+`lazuli`, the command that builds and serves a Lazuli app.
+
+```
+lazuli build [--release]          # the client, its #[wasm] functions, the server
+lazuli serve [--release] [--port N] [--open] [--watch]   # build, then run it on 127.0.0.1:N (8080)
+lazuli run --platform macos|ios|android [--renderer webview|blitz] [--release]   # natively
+```
+
+Install from this repository: `cargo install --path cli` (it finds `bin/limonite.mjs` in the limonite checkout beside
+this repository; `LIMONITE=<path>` points it
+at another). Run it in the app's folder.
+
+## What it builds
+
+An app is a package laid out as the examples are:
+
+| | built with | output |
+|---|---|---|
+| the client: the package's binary (`src/main.rs` calling `lazuli::mount`), default features | limonite | `target/lazuli/public/<bin>.js`, `rt.js` |
+| `#[wasm]` functions, when the package depends on `limonite-wasm` | limonite (a second, wasm32 build) | `target/lazuli/public/<crate>.wasm`, `limonite-wasm.js` |
+| the service worker and its manifest (installing, below) | lazuli-cli | `target/lazuli/public/sw.js`, `lazuli.json` |
+| the server, when a binary needs the feature `server` | `cargo +stable`, only that feature, its own target folder | `target/lazuli/server-build/<profile>/<bin>` |
+
+The builds run at the same time, one bar each. A bar's progress is the units cargo has finished out of all the
+build has (cargo's unit graph, `--unit-graph`, which needs nightly: limonite's pinned one). Warnings and errors print
+above the bars. When the output is not a terminal (a pipe, CI) it prints plain lines instead, and `NO_COLOR` turns
+the colours off.
+
+An app with a server but whose client leaves out lazuli's `hydrate` feature gets a warning: its client would render
+over the server's pages instead of adopting them.
+
+## Platforms
+
+The client and the server are both built for the `web` platform (`--cfg lazuli_set --cfg lazuli_platform="web"`, for
+limonite through `LIMONITE_RUSTFLAGS`): lazuli's `platform="..."` and `#[platform(..)]` read it, and a server renders what the
+browser shows.
+
+## Native: `lazuli run`
+
+`lazuli run --platform P` builds the app's client binary for P with cargo (`--cfg lazuli_platform="P"`) and starts it:
+
+* `macos`: on this Mac, in the foreground;
+* `ios`: in the iOS simulator (`src/platforms/ios.rs`: an `.app` bundle, signed ad hoc; `LAZULI_IOS_SIMULATOR` picks
+  the device), with Simulator.app showing it;
+* `android`: in the Android emulator (`src/platforms/android.rs`: the binary as `libmain.so` in an APK, built with the
+  NDK and Gradle; `ANDROID_SERIAL` or `LAZULI_ANDROID_AVD` picks the device).
+
+What the app prints follows in the terminal until it exits. The page is drawn by the platform's webview (wry:
+WKWebView, Android's WebView), or by Blitz with `--renderer blitz` (`--cfg lazuli_renderer="blitz"`). Blitz does not
+run in the iOS simulator (its GPU renderer needs what the simulator's Metal lacks), and on Android it draws (with GL
+in the emulator) but does not get taps yet. Each platform and renderer has its own target folder under
+`target/lazuli/`. Real devices and store signing are not done.
+
+`LAZULI_WEBVIEW_TEST=<script>` checks an app without a screen: the webview runs the script once the app has rendered,
+the script calls `__lazuliTestDone(text)`, and `lazuli-test: <text>` is printed. The window stays hidden; the iOS
+simulator and the Android emulator start headless.
+
+## Styles: Tailwind CSS
+
+An app asks for Tailwind in its Cargo.toml (or its workspace's, `[workspace.metadata.lazuli.css]`, for all its apps):
+
+```toml
+[package.metadata.lazuli.css]
+tailwind = "4.3.5"                  # exact
+entry = "app.css"                   # its CSS: `@import "tailwindcss";` and its own; without it, Tailwind's alone
+# entry = { default = "app.css", ios = "ios.css" }   # a platform's own entry, which imports the shared one
+plugins = { daisyui = "5.8.3" }     # Tailwind plugins lazuli fetches, exact versions: listed, included
+```
+
+* Tailwind is its standalone executable: no Node. `lazuli` downloads it once per machine into its cache
+  (`~/Library/Caches/lazuli`, `~/.cache/lazuli`, `%LOCALAPPDATA%\lazuli`; `LAZULI_CACHE` overrides), checks it
+  against the release's `sha256sums.txt`, and records its checksum in `lazuli.lock` beside `Cargo.lock`. Commit the
+  lock: a download that differs from it is refused.
+* Plugins: daisyUI, for now (another plugin is a file the CSS names, `@plugin "./my-plugin.mjs"`). Its release files
+  (`daisyui.mjs`, `daisyui-theme.mjs`) are downloaded once into the cache, checked against the checksums GitHub lists
+  for them, recorded in `lazuli.lock`, and laid out as a package Tailwind finds by name (`NODE_PATH`). So the app's
+  CSS writes `@plugin "daisyui" { themes: .. }` and `@plugin "daisyui/theme" { name: ..; }` as daisyUI's docs do;
+  when it doesn't name the plugin, lazuli adds `@plugin "daisyui";` (listed means wanted). A daisyUI theme of the
+  app's own sets every variable, as daisyUI's do: what it leaves out comes from whichever theme applies further up.
+* Where the classes are: every crate of the app's workspace (its `src`), and every crate it uses that says so, as a
+  component library does: `[package.metadata.lazuli.css] sources = ["src"]`. Nothing to write in the app's CSS, and
+  nothing generated in its folders: what Tailwind reads is in `target/lazuli/css/<platform>/input.css`. Tailwind makes
+  only the classes it finds, so a crate's unused classes cost nothing; a class must appear whole (`"bg-red-500"`, not
+  `format!("bg-{c}-500")`).
+* Platforms: each platform name a build is for is a variant: `ios:pb-10`, `mobile:hidden`, `native:block`,
+  `desktop:`, `web:`, and the app's own names (`[package.metadata.lazuli.platforms]`). The other platforms' variants
+  are not defined in that build, so Tailwind makes nothing of them.
+* Where it goes: the browser's build writes `<client>.css` beside `<client>.js`, which the generated page links (an
+  app's own `index.html`, or a server's page, links `/<client>.css` itself). A native build compiles it in (lazuli's
+  build.rs reads `LAZULI_CSS`): the webview has it in the page's head, Blitz as the document's stylesheet. A release
+  build minifies it.
+* Blitz drops a whole selector list when one selector in it has `:has(..)`, which daisyUI's themes use (for its
+  CSS-only theme controller). lazuli-blitz takes those selectors out of their lists before Blitz reads the sheet, so
+  the rules hold for the rest (`[data-theme=..]`); browsers and webviews get the sheet as it is.
+
+`examples/styled` uses Tailwind; `examples/daisy`, daisyUI with a theme of its own.
+
+## Debug builds: source maps
+
+A debug build has a source map beside each module (`<module>.js.map`, through `LIMONITE_SOURCE_MAP=1`). The backend marks
+where each Rust line starts in the generated code, and limonite turns the marks into a map, embedding the text of every
+source file it finds (the app's, its crates' from paths). A release build has none; its modules are minified.
+
+## Release builds
+
+`--release` builds the server with cargo's release profile, and minifies the client: its script and the modules it
+imports from its folder (`rt.js`, `limonite-wasm.js`) become one module, minified by [oxc](https://oxc.rs) (`src/minify.rs`).
+One module, so the minifier leaves out the runtime's helpers the app doesn't use, as a bundler would. Chunks (code
+splitting, `<app>.<function>.js`) stay files of their own, minified each; what they used of the runtime they import
+from the app's module, which exports it. A top-level
+name two of them declare is renamed in the dependency, at its declaration and every reference. What limonite never writes
+(aliased imports, `export { .. }` lists) is refused rather than guessed. The counter is 37.3 KB brotli this way (against
+45.5 KB minifying file by file, and 37.8 KB with esbuild bundling). oxc is pinned at 0.152, the newest that builds on
+rustc 1.96; later releases need 1.97 or 1.98.
+
+## Installing in the browser
+
+Every build also writes `sw.js`, a service worker, and `lazuli.json`, the files the browser loads with their
+sizes and a version made from their contents. Nothing registers the service worker until the app asks for it
+(`lazuli::install::enable_install`). Then it caches every file and the app's page without content, and answers
+navigations with that page from then on. The client renders the route; server functions go to the network as
+before. A new deploy installs beside the running version and waits for the app to switch (`apply_update`).
+
+For a navigation, the worker also asks the server for that URL's data only (`x-lazuli-data: <version>`), and puts
+it in the page it has, so the client renders at once with it (lazuli's `render_data_async` gives the server that
+text, the same a rendered page carries). A server that answers with plain text and the page's status takes part; one
+that answers with HTML, no network, or no answer in 4 seconds gets the page without data, and the client loads it.
+A server whose build is newer says so (`x-lazuli-version`), and the worker installs it, to switch to next.
+
+A server answers a request with the header `x-lazuli-shell: 1` with its page, empty: no rendered content, the same
+head and scripts. A server whose answer has rendered content makes installing fail, saying why, rather than have
+the client adopt the wrong page. A static app's page is its `index.html`.
+
+## What it serves
+
+* **With a server:** runs it as `<server> --port N --assets target/lazuli/public`. The server renders pages and
+  serves the client's files from that folder. It prints `listening on http://..` when ready, and exits when its
+  standard input closes (`lazuli` keeps it open while it runs).
+* **Without one:** serves `target/lazuli/public` itself. The page is the app's own `index.html` when the package has
+  one, or a generated one that loads the script into `#app`. A path with no file extension gets the page, so the
+  app's router can handle it (deep links).
+
+## The look
+
+The stone's colours: lapis lazuli blue (`#26619C`) for the bars and the name, and the gold of its pyrite flecks
+(`#D9B44A`) for the spinner. Green and red appear only for done and failed. Terminals without 24-bit colour
+(`COLORTERM`) get the nearest of the 256 colours. Drawn with [ratatui](https://ratatui.rs) in an inline viewport,
+as Dioxus's `dx` does.
+
+## Not yet
+
+Assets (manganis), plugins other than daisyUI, real devices and store signing.

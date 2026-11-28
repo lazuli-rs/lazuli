@@ -1,0 +1,7 @@
+# What lazuli downloaded, by checksum (lazuli-cli): commit it. A download that differs is refused.
+
+[[download]]
+name = "tailwindcss"
+version = "4.3.5"
+file = "tailwindcss-macos-arm64"
+sha256 = "f3f4f5d1727e2b693b8f1c9a1492b5dd87008c86ea286bee1589cb458e6235fc"

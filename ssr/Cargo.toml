@@ -1,0 +1,18 @@
+[package]
+name = "lazuli-ssr"
+version = "0.1.0"
+edition = "2021"
+description = "Lazuli on the server: the universal renderer's RendererOptions over an in-memory tree, serialized to HTML"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+limonite-port = { path = "../../limonite/port" }
+lazuli-signals = { path = "../signals" }
+lazuli-universal = { path = "../universal" }
+gcmodule = { version = "0.3", default-features = false, features = ["derive"] }
+
+[lints.rust]
+unexpected_cfgs = { level = "allow", check-cfg = ["cfg(limonite)"] }
+
+[workspace]

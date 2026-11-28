@@ -1,0 +1,17 @@
+read after set, before flush: 1
+after flush: 2
+memo: 2
+memo before flush: 2
+memo after flush: 10
+render effect 5
+-- created
+effect 5 prev undefined
+-- flushed
+-- set 6
+render effect 6
+cleanup of 5
+effect 6 prev 5
+-- flushed
+memo d runs
+memo d runs
+d = 9

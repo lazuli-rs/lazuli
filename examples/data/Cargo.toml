@@ -1,0 +1,36 @@
+[package]
+name = "data"
+version = "0.1.0"
+edition = "2021"
+description = "Lazuli views that load data through server functions: the server renders pages with their data, the client hydrates them without fetching again"
+license = "MIT OR Apache-2.0"
+publish = false
+
+# `app` (the default): the client (limonite build: the browser, hydrating the server's pages). `server`: the server
+# functions run here, and pages are rendered with their data (built by lazuli-cli: `lazuli serve`).
+[features]
+default = ["app"]
+app = ["lazuli/blitz", "lazuli/hydrate"]
+server = ["lazuli/ssr", "lazuli-server/server", "dep:tokio"]
+
+[dependencies]
+lazuli = { path = "../../facade", default-features = false }
+lazuli-router = { path = "../../router" }
+lazuli-server = { path = "../../server" }
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "macros"], optional = true }
+
+[[bin]]
+name = "data"
+path = "src/main.rs"
+required-features = ["app"]
+
+[[bin]]
+name = "server"
+path = "src/bin/server.rs"
+required-features = ["server"]
+
+[lints.rust]
+unexpected_cfgs = { level = "allow", check-cfg = ["cfg(limonite)"] }
+
+[workspace]

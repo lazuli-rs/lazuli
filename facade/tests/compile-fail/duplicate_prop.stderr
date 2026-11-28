@@ -1,0 +1,5 @@
+error: view!: the prop `label` is given twice
+  --> tests/compile-fail/duplicate_prop.rs:10:35
+   |
+10 |     view! { <div><Badge label="a" label="b"/></div> }
+   |                                   ^^^^^

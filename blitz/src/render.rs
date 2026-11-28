@@ -1,0 +1,200 @@
+//! The universal renderer's `RendererOptions` over a [`Host`]: Lazuli components render into the Blitz document.
+//!
+//! * A node crosses as a `Value` holding a [`BNode`], a handle keyed by Blitz's node id (two handles for one node are
+//!   the same node, as in JS).
+//! * Lifetime, as in the DOM: a node lives while it is in the tree or a handle names it. When the last handle goes, a
+//!   job is queued (queued, not run: no `Drop` calls code, port/PORT.md); if the node is still detached then, it and
+//!   its subtree are dropped from the document with their listeners.
+//! * `setProperty`: `on*` props (`onClick`, `on:click`) are listeners (one per event name, replaced on change);
+//!   `class`/`className` the class attribute; `style` a string attribute or an object of properties; `textContent`
+//!   the node's text; anything else an attribute (`null`/`undefined`/`false` remove it, `true` is empty).
+use crate::{Event, Host, HostInner};
+use blitz_dom::{LocalName, NodeId, QualName};
+use lazuli_universal::{createRenderer, Renderer, RendererOptions};
+use port::{Func, Key, KeyId, Object, PropertyKey, Thrown, Trace, Value};
+use std::rc::{Rc, Weak};
+
+type R<T> = Result<T, Thrown>;
+
+struct Handle { id: NodeId, host: Weak<HostInner> }
+impl Drop for Handle {
+    fn drop(&mut self) {
+        let Some(inner) = self.host.upgrade() else { return };
+        let gone = {
+            let mut hs = inner.handles.borrow_mut();
+            let n = hs.get_mut(&self.id).expect("a handle is counted");
+            *n -= 1;
+            if *n == 0 { hs.remove(&self.id); true } else { false }
+        };
+        if gone {
+            let (id, host) = (self.id, Host(inner));
+            port::queue_microtask(move || collect_if_detached(&host, id));
+        }
+    }
+}
+/// A Blitz node as the renderer holds it
+#[derive(Clone)]
+pub struct BNode(Rc<Handle>);
+impl BNode {
+    fn new(host: &Host, id: NodeId) -> BNode {
+        *host.0.handles.borrow_mut().entry(id).or_insert(0) += 1;
+        BNode(Rc::new(Handle { id, host: Rc::downgrade(&host.0) }))
+    }
+    pub fn id(&self) -> NodeId { self.0.id }
+}
+impl PartialEq for BNode { fn eq(&self, o: &BNode) -> bool { self.0.id == o.0.id } }
+impl Trace for BNode { fn is_type_tracked() -> bool { false } }
+impl Key for BNode { fn key(&self) -> KeyId { KeyId::Host(self.0.id.as_u64()) } }
+
+/// A node, as the renderer's `Value`
+pub fn node_value(host: &Host, id: NodeId) -> Value { Value::keyed(BNode::new(host, id)) }
+/// The node a renderer `Value` names (`None`: `null`/`undefined`)
+pub fn node_id(v: &Value) -> Option<NodeId> { v.is::<BNode>().then(|| v.get::<BNode>().id()) }
+fn id_of(v: &Value, what: &str) -> R<NodeId> {
+    node_id(v).ok_or_else(|| Thrown::new(port::TypeError(format!("lazuli-blitz {what}: not a node"))))
+}
+fn opt(host: &Host, id: Option<NodeId>) -> Value { id.map(|i| node_value(host, i)).unwrap_or_else(Value::null) }
+
+/// No handle names it and no parent holds it: drop it and its subtree, with their listeners
+fn collect_if_detached(host: &Host, id: NodeId) {
+    if host.0.handles.borrow().contains_key(&id) || id == host.root() { return }
+    let subtree = {
+        let doc = host.read();
+        let Some(n) = doc.get_node(id) else { return };
+        if n.parent.is_some() { return }
+        let mut all = vec![id];
+        let mut i = 0;
+        while i < all.len() { if let Some(n) = doc.get_node(all[i]) { all.extend(n.children.iter().copied()) } i += 1 }
+        all
+    };
+    for n in &subtree { host.forget(*n) }
+    host.document().mutate().remove_and_drop_node(id);
+}
+
+/// What a JS-style value is as attribute text: `None` removes the attribute
+fn attr_text(v: &Value) -> Option<String> {
+    if v.is_undefined() || v.is_null() { return None }
+    if v.is::<bool>() { return v.get::<bool>().then(String::new) }
+    if let Some(s) = v.as_string() { return Some(s) }
+    let n = v.to_number();
+    if !n.is_nan() { return Some(port::number_to_string(n)) }
+    Some(String::new())
+}
+/// `onClick` / `onclick` / `on:click` → `click`
+fn event_name(prop: &str) -> Option<String> {
+    if let Some(e) = prop.strip_prefix("on:") { return Some(e.to_string()) }
+    let rest = prop.strip_prefix("on")?;
+    rest.chars().next().filter(|c| c.is_ascii_uppercase() || prop.len() > 2 && prop == prop.to_ascii_lowercase()).map(|_| rest.to_ascii_lowercase())
+}
+/// an element's name: in the HTML namespace
+fn qual(tag: &str) -> QualName { QualName::new(None, blitz_dom::ns!(html), LocalName::from(tag)) }
+/// an attribute's name: in no namespace, as an HTML document's attributes are (in the HTML namespace, selectors such
+/// as `.class` and `[type]` would not see it)
+fn attr_name(name: &str) -> QualName { QualName::new(None, blitz_dom::ns!(), LocalName::from(name)) }
+
+/// The universal renderer over `host`'s document
+pub fn renderer(host: &Host) -> Renderer {
+    let h = host.clone();
+    let set_property = {
+        let h = host.clone();
+        move |node: &Value, name: &str, value: &Value, prev: &Value| -> R<()> {
+            let id = id_of(node, "setProperty")?;
+            if let Some(ev) = event_name(name) {
+                h.remove_listeners(id, &ev);
+                if value.is_function() {
+                    let (f, h2) = (value.clone(), h.clone());
+                    h.add_listener(id, &ev, Rc::new(move |e: &Event| {
+                        let o = Object::new();
+                        let _ = o.set(&PropertyKey::str("type"), Value::with_eq(e.name.to_string()));
+                        let _ = o.set(&PropertyKey::str("target"), node_value(&h2, e.target));
+                        let _ = o.set(&PropertyKey::str("currentTarget"), node_value(&h2, e.current));
+                        // what the DOM's event and its target would answer: the field's text, the key pressed
+                        match &e.dom.data {
+                            blitz_traits::events::DomEventData::Input(i) => { let _ = o.set(&PropertyKey::str("value"), Value::with_eq(i.value.clone())); }
+                            blitz_traits::events::DomEventData::KeyDown(k) | blitz_traits::events::DomEventData::KeyUp(k) | blitz_traits::events::DomEventData::KeyPress(k) => {
+                                let _ = o.set(&PropertyKey::str("key"), Value::with_eq(k.key.to_string()));
+                            }
+                            _ => {}
+                        }
+                        if let Err(err) = f.call(&Value::undefined(), &[o.to_value()]) { port::console::error("lazuli-blitz: an event handler threw:", &[Value::new(err)]) }
+                    }));
+                }
+                return Ok(());
+            }
+            let mut doc = h.document();
+            let mut m = doc.mutate();
+            match name {
+                "textContent" => m.set_node_text(id, &attr_text(value).unwrap_or_default()),
+                "style" if Object::from_value(value).is_some() => {
+                    let o = Object::from_value(value).unwrap();
+                    if let Some(p) = Object::from_value(prev) {
+                        for k in p.keys()? { if !o.has(&k)? { m.remove_style_property(id, &k.as_str().unwrap_or_default()) } }
+                    }
+                    for k in o.keys()? {
+                        let key = k.as_str().unwrap_or_default();
+                        match attr_text(&o.get(&k)?) { Some(t) => m.set_style_property(id, &key, &t), None => m.remove_style_property(id, &key) }
+                    }
+                }
+                _ => {
+                    let attr = if name == "className" { "class" } else { name };
+                    match attr_text(value) { Some(t) => m.set_attribute(id, attr_name(attr), &t), None => m.clear_attribute(id, attr_name(attr)) }
+                }
+            }
+            Ok(())
+        }
+    };
+    let set_property: Func<dyn Fn(&Value, &str, &Value, &Value) -> R<()>> = Func::from_rc(Rc::new(set_property));
+    let sp = set_property.clone();
+    createRenderer(RendererOptions {
+        createElement: Func::from_rc({ let h = h.clone(); Rc::new(move |tag: &str, static_props: Option<&Object>| {
+            let id = h.document().mutate().create_element(qual(tag), vec![]);
+            let v = node_value(&h, id);
+            if let Some(p) = static_props { for k in p.keys()? { sp(&v, &k.as_str().unwrap_or_default(), &p.get(&k)?, &Value::undefined())? } }
+            Ok(v)
+        }) }),
+        createTextNode: Func::from_rc({ let h = h.clone(); Rc::new(move |text: &str| { let id = h.document().mutate().create_text_node(text); Ok(node_value(&h, id)) }) }),
+        createSentinel: None,
+        replaceText: Func::from_rc({ let h = h.clone(); Rc::new(move |node: &Value, text: &str| { h.document().mutate().set_node_text(id_of(node, "replaceText")?, text); Ok(()) }) }),
+        isTextNode: Func::from_rc({ let h = h.clone(); Rc::new(move |node: &Value| Ok(node_id(node).is_some_and(|id| h.read().get_node(id).is_some_and(|n| n.is_text_node())))) }),
+        setProperty: set_property,
+        insertNode: Func::from_rc({ let h = h.clone(); Rc::new(move |parent: &Value, node: &Value, anchor: &Value| {
+            let (p, n) = (id_of(parent, "insertNode")?, id_of(node, "insertNode")?);
+            let mut doc = h.document();
+            let mut m = doc.mutate();
+            // the DOM's insertBefore moves a node: detach it from where it is first
+            if m.parent_id(n).is_some() { m.remove_node(n) }
+            match node_id(anchor) { Some(a) => m.insert_nodes_before(a, &[n]), None => m.append_children(p, &[n]) }
+            Ok(())
+        }) }),
+        removeNode: Func::from_rc({ let h = h.clone(); Rc::new(move |_parent: &Value, node: &Value| { h.document().mutate().remove_node(id_of(node, "removeNode")?); Ok(()) }) }),
+        cleanupNodes: None,
+        getParentNode: Func::from_rc({ let h = h.clone(); Rc::new(move |node: &Value| { let p = node_id(node).and_then(|id| h.read().get_node(id).and_then(|n| n.parent)); Ok(opt(&h, p)) }) }),
+        getFirstChild: Func::from_rc({ let h = h.clone(); Rc::new(move |node: &Value| { let c = node_id(node).and_then(|id| h.read().get_node(id).and_then(|n| n.children.first().copied())); Ok(opt(&h, c)) }) }),
+        getNextSibling: Func::from_rc({ let h = h.clone(); Rc::new(move |node: &Value| {
+            let next = node_id(node).and_then(|id| {
+                let doc = h.read();
+                let p = doc.get_node(id)?.parent?;
+                let kids = &doc.get_node(p)?.children;
+                let i = kids.iter().position(|c| *c == id)?;
+                kids.get(i + 1).copied()
+            });
+            Ok(opt(&h, next))
+        }) }),
+    })
+}
+
+/// `render(code, host.root())`: mounts what `code` returns under the document's root; returns the dispose (natively
+/// a root must be disposed: lazuli/README.md)
+pub fn mount(host: &Host, code: impl Fn() -> R<Value> + 'static) -> R<lazuli_signals::core::types::Disposable> {
+    let r = renderer(host);
+    let root = node_value(host, host.root());
+    let dispose = r.render(&Func::from_rc(Rc::new(code)), &root)?;
+    Ok(dispose)
+}
+
+/// `element.focus()`: the node becomes the document's focused node (text fields take typing)
+pub fn focus(node: &Value) {
+    if !node.is::<BNode>() { return }
+    let b = node.get::<BNode>();
+    if let Some(inner) = b.0.host.upgrade() { inner.doc.borrow_mut().set_focus_to(b.id()); }
+}

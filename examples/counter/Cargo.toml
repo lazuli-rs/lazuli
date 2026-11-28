@@ -1,0 +1,15 @@
+[package]
+name = "counter"
+version = "0.1.0"
+edition = "2021"
+description = "Lazuli's counter: one source, rendered in the browser (limonite build) and in a Blitz window (cargo run)"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+lazuli = { path = "../../facade" }
+
+[lints.rust]
+unexpected_cfgs = { level = "allow", check-cfg = ["cfg(limonite)"] }
+
+[workspace]

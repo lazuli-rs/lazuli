@@ -1,0 +1,81 @@
+//! Views that load data (lazuli-server's `resource`) from server functions: the list on the home page, one todo on
+//! its page (a reactive key: the route's parameter). The server renders each page with its data; the client
+//! hydrates it with that data, and loads only what a later link needs.
+#![allow(non_snake_case)]
+pub mod api;
+use lazuli::{view, For, Item, Value, R};
+use lazuli_router::{use_param, Route, Router, Routes, A};
+use lazuli_server::{resource, Loaded};
+
+fn Home() -> R<Value> {
+    let todos = resource(|| "todos".to_string(), |_| api::list_todos());
+    let rows = move || todos.get().ready().cloned().unwrap_or_default().into_iter().map(|t| t.title).collect::<Vec<String>>();
+    view! {
+        <section>
+            <h2>"Todos"</h2>
+            <p class="state">{move || match todos.get() { Loaded::Loading => "loading".to_string(), Loaded::Ready(v) => [&v.len().to_string(), " todos"].concat(), Loaded::Failed(e) => e }}</p>
+            <ul><For each={rows}>{|t: Item<String>| view! { <li>{t}</li> }}</For></ul>
+        </section>
+    }
+}
+
+fn TodoPage() -> R<Value> {
+    // (a reactive key: moving from /todos/1 to /todos/2 keeps this page and loads the new todo)
+    let todo = resource(move || ["todo/", &use_param("id").unwrap_or_default()].concat(), |k: String| api::get_todo(k[5..].parse().unwrap_or(0)));
+    view! {
+        <section>
+            <h2 class="title">{move || match todo.get() { Loaded::Loading => "…".to_string(), Loaded::Ready(t) => t.title, Loaded::Failed(e) => ["error: ", &e].concat() }}</h2>
+            <p class="done">{move || match todo.get() { Loaded::Ready(t) => if t.done { "done" } else { "to do" }.to_string(), _ => String::new() }}</p>
+        </section>
+    }
+}
+
+/// The install state, and a button for it (installed, a typed URL gets only its data from the server)
+fn InstallBar() -> R<Value> {
+    use lazuli::install::{enable_install, state, Install};
+    view! {
+        <header>
+            <span class="install-state">{move || match state() { Install::Installed { .. } => "installed: typed URLs get only their data".to_string(), Install::Installing { done, total } if total > 0 => ["installing ", &(done * 100 / total).to_string(), "%"].concat(), Install::NotInstalled { error: Some(e), .. } => e, Install::Unavailable => "this browser cannot install".into(), _ => "not installed".into() }}</span>
+            " "
+            <button class="install" on:click={|_| enable_install()}>"Install"</button>
+        </header>
+    }
+}
+
+pub fn app() -> R<Value> {
+    view! {
+        <div class="app">
+            {InstallBar()}
+            <Router>
+                <nav><A href="/">"Todos"</A> <A href="/todos/1">"One"</A> <A href="/todos/2">"Two"</A> <A href="/todos/3">"Three"</A> <A href="/todos/9">"Nine"</A></nav>
+                <main>
+                    <Routes>
+                        <Route path="/" view={Home}/>
+                        <Route path="/todos/:id" view={TodoPage}/>
+                    </Routes>
+                </main>
+            </Router>
+        </div>
+    }
+}
+
+/// (the server) The page for `path`, rendered with its data, and its status
+#[cfg(feature = "server")]
+pub async fn page(path: &str) -> (u16, String) {
+    lazuli_router::set_location(path);
+    let body = lazuli::render_to_string_async(app).await.unwrap_or_else(|e| format!("<pre>render failed: {e:?}</pre>"));
+    (lazuli_router::status(), shell(&body))
+}
+/// (the server) The app's page around `body` (empty: what an installed app's service worker keeps)
+#[cfg(feature = "server")]
+pub fn shell(body: &str) -> String {
+    format!("<!doctype html><html><head><meta charset=utf-8><title>Lazuli data</title></head><body><div id=app>{body}</div><script type=module src=/data.js></script></body></html>")
+}
+/// (the server) Only the data the page for `path` shows, and its status: an installed app's service worker asks
+/// for it (`x-lazuli-data`), and puts it in the page it has
+#[cfg(feature = "server")]
+pub async fn page_data(path: &str) -> (u16, String) {
+    lazuli_router::set_location(path);
+    let data = lazuli::render_data_async(app).await.unwrap_or_default();
+    (lazuli_router::status(), data)
+}

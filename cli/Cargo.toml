@@ -1,0 +1,22 @@
+[package]
+name = "lazuli-cli"
+version = "0.1.0"
+edition = "2021"
+description = "lazuli: builds and serves Lazuli apps (the client with limonite, the server with cargo, #[wasm] functions)"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[[bin]]
+name = "lazuli"
+path = "src/main.rs"
+
+[dependencies]
+ratatui = "0.30"
+serde_json = "1"
+brotli = "8"
+oxc = { version = "0.152", features = ["minifier", "codegen", "semantic"] }
+ctrlc = { version = "3", features = ["termination"] }
+sha2 = "0.10"
+toml = { version = "0.8", default-features = false, features = ["parse"] }
+
+[workspace]

@@ -1,0 +1,35 @@
+[package]
+name = "ssr"
+version = "0.1.0"
+edition = "2021"
+description = "Lazuli server-side rendering: the server sends each page's HTML, then the client app takes over"
+license = "MIT OR Apache-2.0"
+publish = false
+
+# `app` (the default): the client (limonite build: the browser; cargo run: a Blitz window). `server`: renders pages to HTML
+# and serves them with the client's files (cargo run --no-default-features --features server --bin server).
+[features]
+default = ["app"]
+app = ["lazuli/blitz", "lazuli/hydrate"]
+server = ["lazuli/ssr", "dep:axum", "dep:tokio"]
+
+[dependencies]
+lazuli = { path = "../../facade", default-features = false }
+lazuli-router = { path = "../../router" }
+axum = { version = "0.8", optional = true }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "macros"], optional = true }
+
+[[bin]]
+name = "ssr"
+path = "src/main.rs"
+required-features = ["app"]
+
+[[bin]]
+name = "server"
+path = "src/bin/server.rs"
+required-features = ["server"]
+
+[lints.rust]
+unexpected_cfgs = { level = "allow", check-cfg = ["cfg(limonite)"] }
+
+[workspace]

@@ -1,0 +1,23 @@
+[package]
+name = "styled"
+version = "0.1.0"
+edition = "2021"
+description = "Lazuli with Tailwind CSS: one stylesheet for every platform, built by lazuli-cli (no Node)"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+lazuli = { path = "../../facade" }
+
+# The stylesheet: Tailwind CSS, this version (lazuli-cli downloads it once; lazuli.lock records its checksum)
+[package.metadata.lazuli.css]
+tailwind = "4.3.5"
+entry = "app.css"
+
+[target.'cfg(not(limonite))'.dev-dependencies]
+blitz-dom = { version = "=0.3.0-beta.6", default-features = false }
+
+[lints.rust]
+unexpected_cfgs = { level = "allow", check-cfg = ["cfg(limonite)"] }
+
+[workspace]

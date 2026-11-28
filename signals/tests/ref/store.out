@@ -1,0 +1,25 @@
+a 1
+effect a 1
+effect len 2
+effect x 1
+effect has b false
+effect keys a,list,nested
+after set, before flush 1
+effect a 2
+after flush 2
+effect len 3
+list [1,2,3]
+effect x 5
+effect has b true
+effect keys a,list,nested,b
+effect has b false
+effect keys a,list,nested
+-- same value written
+effect a 10
+effect len 1
+effect x 7
+snapshot {"a":10,"list":[9],"nested":{"x":7}}
+deep {"a":10,"list":[9],"nested":{"x":7}}
+effect x 8
+deep after {"a":10,"list":[9],"nested":{"x":8}}
+proxy stable true

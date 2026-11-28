@@ -1,0 +1,41 @@
+/* daisyUI as its docs write it: lazuli-cli fetches the version Cargo.toml pins, and Tailwind finds it by name. */
+@import "tailwindcss";
+@plugin "daisyui" {
+  themes: light, dark --prefersdark;
+}
+
+/* The app's own theme, the default: lapis lazuli and pyrite. A theme sets every variable (daisyUI's own do): what one
+   leaves out comes from whatever theme applies further up, or from nothing. */
+@plugin "daisyui/theme" {
+  name: "lazuli";
+  default: true;
+  color-scheme: light;
+  --color-base-100: #ffffff;
+  --color-base-200: #f2f5f9;
+  --color-base-300: #e3e9f1;
+  --color-base-content: #1c2b3a;
+  --color-primary: #26619c;
+  --color-primary-content: #ffffff;
+  --color-secondary: #d9b44a;
+  --color-secondary-content: #2b2104;
+  --color-accent: #3f8fd0;
+  --color-accent-content: #ffffff;
+  --color-neutral: #1c2b3a;
+  --color-neutral-content: #f2f5f9;
+  --color-info: #3f8fd0;
+  --color-info-content: #ffffff;
+  --color-success: #2f9e6e;
+  --color-success-content: #ffffff;
+  --color-warning: #d9b44a;
+  --color-warning-content: #2b2104;
+  --color-error: #c8453b;
+  --color-error-content: #ffffff;
+  --radius-selector: 1rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.75rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 1;
+  --noise: 0;
+}

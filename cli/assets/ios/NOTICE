@@ -1,0 +1,8 @@
+Info.plist is adapted from the Dioxus CLI (dioxus-cli 0.8.0-alpha.4, assets/ios/ios.plist.hbs),
+https://github.com/DioxusLabs/dioxus, licensed MIT OR Apache-2.0 (Copyright (c) the Dioxus Labs contributors).
+
+Changes: the handlebars sections for permissions, URL schemes, background modes and extra entries are left out;
+CFBundlePackageType, CFBundleInfoDictionaryVersion and MinimumOSVersion are added; the `LaunchScreen` storyboard
+(which the bundle would have to contain) is replaced by an empty UILaunchScreen dictionary; the supported platform
+is filled in per build (iPhoneSimulator or iPhoneOS); the `arm64`/`metal` required capabilities are left out.
+`lazuli run --platform ios` (src/platforms/ios.rs) fills in the {{...}} placeholders.

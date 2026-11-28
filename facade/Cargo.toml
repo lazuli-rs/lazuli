@@ -1,0 +1,47 @@
+[package]
+name = "lazuli"
+version = "0.1.0"
+edition = "2021"
+description = "Lazuli: the facade apps depend on. The same app code renders into the browser's DOM (compiled by limonite) and into a Blitz window natively"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+limonite-port = { path = "../../limonite/port" }
+lazuli-signals = { path = "../signals" }
+lazuli-universal = { path = "../universal" }
+lazuli-macros = { path = "../macros" }
+
+[target.'cfg(limonite)'.dependencies]
+lazuli-web = { path = "../web" }
+
+[target.'cfg(not(limonite))'.dependencies]
+os_info = { version = "3", default-features = false }
+
+# The renderer of a native build: Blitz (the `blitz` feature, the default), or a webview when the build says so
+# with `--cfg lazuli_renderer="webview"` (`lazuli run`; a cfg, not a feature, so an app's own features, which turn
+# Blitz on, cannot put both in one build: on Android they cannot share one)
+[target.'cfg(all(not(limonite), lazuli_renderer = "webview"))'.dependencies]
+lazuli-webview = { path = "../webview" }
+[target.'cfg(not(any(limonite, lazuli_renderer = "webview")))'.dependencies]
+lazuli-blitz = { path = "../blitz", optional = true }
+lazuli-ssr = { path = "../ssr", optional = true }
+
+# Natively: `blitz` (the default) shows the app in a Blitz window; `ssr` renders it to HTML (a server, which needs
+# no window: `default-features = false, features = ["ssr"]`). The web build uses neither.
+[features]
+default = ["blitz"]
+blitz = ["dep:lazuli-blitz"]
+ssr = ["dep:lazuli-ssr"]
+# (the web) mount adopts a server's page (render_to_string) instead of rendering over it
+hydrate = []
+
+[lints.rust]
+unexpected_cfgs = { level = "allow", check-cfg = ["cfg(limonite)", "cfg(lazuli_renderer, values(\"webview\", \"blitz\"))"] }
+
+[workspace]
+
+[target.'cfg(not(limonite))'.dev-dependencies]
+blitz-dom = { version = "=0.3.0-beta.6", default-features = false }
+# compile-fail tests: a missing or unknown prop is a compile error with a clear message (tests/compile_fail.rs)
+trybuild = "1"

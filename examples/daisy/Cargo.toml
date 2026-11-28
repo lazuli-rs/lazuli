@@ -1,0 +1,24 @@
+[package]
+name = "daisy"
+version = "0.1.0"
+edition = "2021"
+description = "Lazuli with daisyUI: Tailwind plus daisyUI's components and themes, pinned in Cargo.toml (no Node)"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+lazuli = { path = "../../facade" }
+
+# The stylesheet: Tailwind CSS and daisyUI, these versions (lazuli-cli downloads them once; lazuli.lock records their checksums)
+[package.metadata.lazuli.css]
+tailwind = "4.3.5"
+entry = "app.css"
+plugins = { daisyui = "5.8.3" }
+
+[target.'cfg(not(limonite))'.dev-dependencies]
+blitz-dom = { version = "=0.3.0-beta.6", default-features = false }
+
+[lints.rust]
+unexpected_cfgs = { level = "allow", check-cfg = ["cfg(limonite)"] }
+
+[workspace]

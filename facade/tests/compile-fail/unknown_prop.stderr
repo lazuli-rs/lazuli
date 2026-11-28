@@ -1,0 +1,8 @@
+error[E0599]: no method named `colour` found for struct `BadgePropsBuilder<label, children>` in the current scope
+  --> tests/compile-fail/unknown_prop.rs:10:35
+   |
+ 4 | #[component]
+   | ------------ method `colour` not found for this struct
+...
+10 |     view! { <div><Badge label="x" colour="red">"kid"</Badge></div> }
+   |                                   ^^^^^^ method not found in `BadgePropsBuilder<lazuli::flow::Set<String>, Unset>`

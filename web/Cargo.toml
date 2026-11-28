@@ -1,0 +1,17 @@
+[package]
+name = "lazuli-web"
+version = "0.1.0"
+edition = "2021"
+description = "Lazuli on the web: the universal renderer's RendererOptions over the browser's DOM (compiled by limonite)"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+limonite-port = { path = "../../limonite/port" }
+lazuli-signals = { path = "../signals" }
+lazuli-universal = { path = "../universal" }
+
+[lints.rust]
+unexpected_cfgs = { level = "allow", check-cfg = ["cfg(limonite)"] }
+
+[workspace]

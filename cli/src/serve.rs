@@ -208,7 +208,7 @@ fn with_reload(resp: Vec<u8>) -> Vec<u8> {
     v.extend(html.into_bytes());
     v
 }
-fn unchunk(b: &[u8]) -> Vec<u8> {
+pub(crate) fn unchunk(b: &[u8]) -> Vec<u8> {
     let (mut out, mut i) = (vec![], 0);
     while i < b.len() {
         let Some(e) = b[i..].windows(2).position(|w| w == b"\r\n") else { break };

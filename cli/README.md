@@ -3,7 +3,7 @@
 `lazuli`, the command that builds and serves a Lazuli app.
 
 ```
-lazuli build [--release]          # the client, its #[wasm] functions, the server
+lazuli build [--release] [--static]   # the client, its #[wasm] functions, the server; --static: a static site
 lazuli serve [--release] [--port N] [--open] [--watch]   # build, then run it on 127.0.0.1:N (8080)
 lazuli run --platform macos|ios|android [--renderer webview|blitz] [--release]   # natively
 ```
@@ -132,6 +132,25 @@ A server whose build is newer says so (`x-lazuli-version`), and the worker insta
 A server answers a request with the header `x-lazuli-shell: 1` with its page, empty: no rendered content, the same
 head and scripts. A server whose answer has rendered content makes installing fail, saying why, rather than have
 the client adopt the wrong page. A static app's page is its `index.html`.
+
+## A static site: `lazuli build --static`
+
+For hosts that serve files as they are (GitHub Pages, a bucket, a CDN without rewrites): the app in
+`target/lazuli/static/`, ready to upload as it is (`src/statics.rs`).
+
+* **With a server** (server rendering), lazuli starts it and fetches the app's pages: `/`, every same-site page it
+  links to, and so on, plus the ones the app lists for pages nothing links to:
+  `[package.metadata.lazuli.static] routes = ["/press"]`. Each becomes `<path>/index.html`, so a typed URL gets its
+  page with its content and a 200, and the client hydrates it. A link that answers otherwise is reported.
+* **`404.html`** is the app's page with nothing rendered in it. A URL that wasn't rendered ahead starts the app,
+  which renders it (a todo nothing links to, or the app's not-found view), with the host's 404 status.
+* **Without a server**, `index.html` is also `404.html`: every URL starts the app. Search engines skip URLs that answer
+  404, so a site that should be found renders on a server.
+* `.nojekyll`, so GitHub Pages serves every file.
+
+A static host doesn't answer server functions: what a page loads with `resource` is in the page, but what the client
+asks for later has nowhere to go. A site at the host's root is assumed (`<org>.github.io`, a domain of its own);
+under a path (`<user>.github.io/<repo>/`) is not done yet.
 
 ## What it serves
 

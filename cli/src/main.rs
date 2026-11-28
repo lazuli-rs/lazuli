@@ -1,7 +1,7 @@
 //! `lazuli`: builds and serves a Lazuli app (lazuli/cli/README.md).
 //!
 //! ```text
-//! lazuli build [--release]        the client (limonite), its #[wasm] functions, the server: target/lazuli/
+//! lazuli build [--release] [--static]   the client (limonite), its #[wasm] functions, the server: target/lazuli/
 //! lazuli serve [--release] [--port N] [--open] [--watch]
 //! ```
 mod css;
@@ -11,17 +11,20 @@ mod minify;
 mod platforms;
 mod project;
 mod serve;
+mod statics;
 mod ui;
 
 use jobs::{Job, Jobs, Log};
 use std::path::{Path, PathBuf};
 use std::sync::{mpsc, Arc, Mutex};
 
-const USAGE: &str = "usage: lazuli build [--release]
+const USAGE: &str = "usage: lazuli build [--release] [--static]
        lazuli serve [--release] [--port N] [--open] [--watch]
 
   build   the client for the browser (limonite), its #[wasm] functions, and the server when the app has one;
           the files the browser loads go to target/lazuli/public
+            --static  also the app as files any host serves (GitHub Pages, a bucket): each page rendered
+                      ahead (with a server: from `/`, following links), 404.html; target/lazuli/static
   serve   build, then run the app's server (or, without one, serve target/lazuli/public) on 127.0.0.1:N
           (default 8080)
             --open    open the page in the browser
@@ -45,7 +48,10 @@ fn main() {
     let open = args.iter().any(|a| a == "--open");
     let watch = args.iter().any(|a| a == "--watch");
     match cmd {
-        "build" => { build(release, &theme); }
+        "build" => {
+            let b = build(release, &theme);
+            if args.iter().any(|a| a == "--static") { static_site(&b, &theme) }
+        }
         "serve" => { let b = build(release, &theme); serve::run(b, port.unwrap_or(8080), release, open, watch, &theme) }
         "run" => {
             let platform = args.iter().position(|a| a == "--platform").and_then(|i| args.get(i + 1)).cloned().unwrap_or_else(|| fail("run needs --platform macos|ios|android"));
@@ -63,6 +69,20 @@ fn main() {
         "help" | "--help" | "-h" => println!("{USAGE}"),
         _ => { eprintln!("lazuli: unknown command {cmd}\n{USAGE}"); std::process::exit(2) }
     }
+}
+
+/// `lazuli build --static` (statics.rs)
+fn static_site(b: &Built, th: &ui::Theme) {
+    let out = b.project.target.join("lazuli/static");
+    let e = statics::export(&b.public, b.server.as_deref(), &b.project.dir, &b.project.static_routes, &out).unwrap_or_else(|e| fail(&e));
+    println!("\n  {} {}", paint(th, th.lazuli_light, "static site"), paint(th, th.dim, &rel(&e.dir, &b.project.dir)));
+    if b.server.is_some() {
+        println!("  {} pages rendered ahead: {}", e.pages.len(), e.pages.iter().take(8).cloned().collect::<Vec<_>>().join(" ") + if e.pages.len() > 8 { " .." } else { "" });
+        println!("  {}", paint(th, th.dim, "(a static host doesn't answer server functions: what a page loads with it is in the page; what the client asks for later fails)"));
+    } else {
+        println!("  {}", paint(th, th.dim, "(no server: index.html is also 404.html, so every URL starts the app; with server rendering each page would be its own file)"));
+    }
+    for (p, status, from) in &e.broken { println!("  warning: {p} answered {status} (linked from {from}): not in the site") }
 }
 
 fn fail(msg: &str) -> ! { eprintln!("error: {msg}"); std::process::exit(1) }

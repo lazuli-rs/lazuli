@@ -90,10 +90,12 @@ Each in a module of its own, through the router's own extension points, so the p
 * **Solid Router's own tests against Lazuli's JS build,** as `harness/solid-suite` does for the signals: a crate
   (as `signals-js` is) that `limonite build` turns into one module, and a vitest config that aliases `../src/*` to
   it. Known failures listed as there.
-* The `.ts` tests (12 files, about 148 tests: matching, paths, utils, history) need no rendering: phase 1's gate.
-* The `.tsx` tests (32 files, about 262) are JSX that Solid's compiler turns into `@solidjs/web` calls. Before
-  phase 2: check whether they run with Solid's own `@solidjs/web` over Lazuli's build (`solid-js` aliased to it, as
-  the universal suite does).
+* The `.ts` tests (12 files: matching, paths, utils, history) need no rendering: phase 1's gate.
+* The `.tsx` tests (32 files) are JSX that Solid's compiler turns into `@solidjs/web` calls. They run with Solid's
+  own `solid-js` and `@solidjs/web` over Lazuli's build of `@solidjs/signals`, in production builds:
+  `harness/solid-router` (checked 2026-11-28: of the 740 tests that pass on Solid's own stack there, 437 pass on
+  Lazuli's, and 693 once a Limonite bug that gives every unnamed context the same id is fixed; reported to Limonite).
+  So today they check Lazuli's core under Solid's router; when the router is ported, its build replaces `src/`.
 * The type tests (`types.spec.ts`, `paths-types`, `route-info-types`, `exact-optional-types`,
   `server-routes-types`) check TypeScript's types; Rust compile tests for `routes!` (trybuild) stand for them.
 * Natively: Rust tests for the adapters; `examples/router` in Blitz and the webview.
@@ -119,7 +121,6 @@ site.
 * **Data:** Solid Router's `query` and `action`, or Lazuli's `resource` and server functions? Port Solid's and
   build `resource` on `query`, or map Solid's onto what Lazuli has?
 * **Links:** plain `<a href>`, claimed by `view!`, as Solid 2 does, with no `<A>`?
-* **The `.tsx` tests:** whether they run with Solid's `@solidjs/web` over Lazuli's build (checked before phase 2).
 
 ## Necessary differences (the ledger)
 

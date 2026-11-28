@@ -470,10 +470,18 @@ pub fn create_context() -> JsValue {
         Ok(o)
     })
 }
+/// The Rust context of a JS context. Solid's own `getContext`/`setContext` read only `context.id` (a symbol) and
+/// `context.defaultValue`, so a context made elsewhere, as solid-js's `createContext` makes its provider function
+/// with those two properties, is one too: the first time it is seen, it gets a Rust context of its own, kept on it.
 fn context_of(o: &JsValue) -> R<Context> {
     let h = unsafe { get_prop(o, &class("CONTEXT")) };
-    if h.is_undefined() { return Err(throw(unsafe { type_error("expected a context made by createContext") })) }
-    Ok(val(&h).get::<Context>())
+    if !h.is_undefined() { return Ok(val(&h).get::<Context>()) }
+    let id = if o.is_undefined() || o.is_null() { undef() } else { prop(o, "id") };
+    if unsafe { type_of(&id) } != "symbol" { return Err(throw(unsafe { type_error("expected a context: createContext's, or an object with an `id` symbol and a `defaultValue`") })) }
+    // (the description only names the context in dev messages, which this build has none of)
+    let ctx = createContext(Some(val(&prop(o, "defaultValue"))), None);
+    unsafe { define_hidden(o, &class("CONTEXT"), &js(value_to_js(&Value::new(ctx.clone())))) }
+    Ok(ctx)
 }
 /// `owner: Owner | null = getOwner()`
 fn owner_or_current(o: &JsValue) -> Option<N> { if o.is_undefined() { owner::getOwner() } else { owner_arg(o) } }

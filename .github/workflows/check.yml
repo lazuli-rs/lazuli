@@ -48,7 +48,7 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 22 }
       - name: Limonite
-        run: cargo install limonite-cli@0.1 --locked && limonite install
+        run: cargo install limonite-cli --version '^0.1' --locked && limonite install
       - name: Vulkan in software and fontconfig (for Blitz), and Chrome without its sandbox
         run: |
           sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends mesa-vulkan-drivers libfontconfig-dev
@@ -76,7 +76,7 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 22 }
       - name: Limonite
-        run: cargo install limonite-cli@0.1 --locked && limonite install
+        run: cargo install limonite-cli --version '^0.1' --locked && limonite install
       - name: Solid's suite
         run: node lazuli/harness/check.mjs suite
         env: { SOLID_WORK: "${{ runner.temp }}/solid-work" }

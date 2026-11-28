@@ -47,13 +47,13 @@ fn limonite() -> Result<PathBuf, String> {
     static FOUND: std::sync::OnceLock<Result<PathBuf, String>> = std::sync::OnceLock::new();
     FOUND.get_or_init(|| {
         if let Some(p) = std::env::var_os("LIMONITE") { return Ok(PathBuf::from(p)) }
-        let none = || format!("Lazuli builds the browser's client with Limonite, and there is no `limonite` command: `cargo install limonite-cli@{LIMONITE_SERIES}` (or set LIMONITE to a Limonite checkout's bin/limonite.mjs)");
+        let none = || format!("Lazuli builds the browser's client with Limonite, and there is no `limonite` command: `cargo install limonite-cli --version '^{LIMONITE_SERIES}'` (or set LIMONITE to a Limonite checkout's bin/limonite.mjs)");
         let v = std::process::Command::new("limonite").arg("--version").output().map_err(|_| none())?;
         // `limonite 0.1.0 (rustc nightly-..)`
         let out = String::from_utf8_lossy(&v.stdout);
         let ver = out.split_whitespace().nth(1).unwrap_or("").to_string();
         if !(ver == LIMONITE_SERIES || ver.starts_with(&format!("{LIMONITE_SERIES}."))) {
-            return Err(format!("this Lazuli needs Limonite {LIMONITE_SERIES}, and `limonite` is {}: `cargo install limonite-cli@{LIMONITE_SERIES}`", if ver.is_empty() { "something else" } else { &ver }));
+            return Err(format!("this Lazuli needs Limonite {LIMONITE_SERIES}, and `limonite` is {}: `cargo install limonite-cli --version '^{LIMONITE_SERIES}'`", if ver.is_empty() { "something else" } else { &ver }));
         }
         // (the first time, it installs: its messages go to the terminal)
         let h = std::process::Command::new("limonite").arg("home").stderr(std::process::Stdio::inherit()).output().map_err(|_| none())?;

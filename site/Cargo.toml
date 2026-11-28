@@ -1,0 +1,41 @@
+[package]
+name = "site"
+version = "0.1.0"
+edition = "2021"
+description = "lazuli-rs.github.io: Lazuli's site, written in Lazuli, rendered ahead by `lazuli build --static`"
+license = "MIT OR Apache-2.0"
+publish = false
+
+# `app` (the default): the client (the browser through Limonite; `cargo run`: a Blitz window). `server`: renders the
+# pages (`lazuli serve`, and `lazuli build --static`, which saves each one).
+[features]
+default = ["app"]
+app = ["lazuli/blitz", "lazuli/hydrate"]
+server = ["lazuli/ssr", "dep:axum", "dep:tokio"]
+
+[dependencies]
+lazuli = { path = "../facade", default-features = false }
+lazuli-router = { path = "../router" }
+axum = { version = "0.8", optional = true }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "macros"], optional = true }
+
+[[bin]]
+name = "site"
+path = "src/main.rs"
+required-features = ["app"]
+
+[[bin]]
+name = "server"
+path = "src/bin/server.rs"
+required-features = ["server"]
+
+# The stylesheet: Tailwind CSS and daisyUI (lazuli-cli fetches them; lazuli.lock records their checksums)
+[package.metadata.lazuli.css]
+tailwind = "4.3.5"
+entry = "app.css"
+plugins = { daisyui = "5.8.3" }
+
+[lints.rust]
+unexpected_cfgs = { level = "allow", check-cfg = ["cfg(limonite)"] }
+
+[workspace]

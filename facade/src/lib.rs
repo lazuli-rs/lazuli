@@ -25,6 +25,7 @@ pub type R<T> = Result<T, port::Thrown>;
 
 /// The app's stylesheet in a native build (build.rs: what lazuli-cli built, `LAZULI_CSS`; else empty)
 #[cfg(not(limonite))]
+#[allow(dead_code)] // (a server-only build has no window to style)
 pub(crate) const CSS: &str = include_str!(concat!(env!("OUT_DIR"), "/lazuli.css"));
 
 /// An app: its root view (`fn app() -> R<Value> { view! { .. } }`); `view!` builds with the renderer `mount` sets
@@ -74,6 +75,7 @@ pub fn mount(app: App) {
             for key in lazy {
                 // (a key with no split point: the component is in this module already, and `lazy!` shows it at once)
                 let Some(p) = port::split::preload(&key) else { continue };
+                #[allow(improper_ctypes)] // (an intrinsic: no C calls it)
                 unsafe extern "C" { #[link_name = "js:= $0 /* split */"] fn as_fn(v: port::web::Js) -> fn() -> R<Value>; }
                 let f = port::Promise::from_js_decoded(p, |v| unsafe { as_fn(v) }).await.expect("lazuli::mount: loading a lazy component the server rendered");
                 flow::PRELOADED.with(|l| l.borrow_mut().push((key, f)));

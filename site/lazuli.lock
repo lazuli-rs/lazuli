@@ -1,0 +1,19 @@
+# What lazuli downloaded, by checksum (lazuli-cli): commit it. A download that differs is refused.
+
+[[download]]
+name = "daisyui"
+version = "5.8.3"
+file = "daisyui-theme.mjs"
+sha256 = "e3dc6a029c5e98dadb1eb108aa7559dfc6dbe35b0334677093ce044f93e3197c"
+
+[[download]]
+name = "daisyui"
+version = "5.8.3"
+file = "daisyui.mjs"
+sha256 = "b1e758e7a719ca213ec51b2ebcc58678dd5b79a845b2853cb8a7426b53680762"
+
+[[download]]
+name = "tailwindcss"
+version = "4.3.5"
+file = "tailwindcss-macos-arm64"
+sha256 = "f3f4f5d1727e2b693b8f1c9a1492b5dd87008c86ea286bee1589cb458e6235fc"

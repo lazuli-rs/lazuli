@@ -1,0 +1,73 @@
+@import "tailwindcss";
+@plugin "daisyui" {
+  themes: false;
+}
+
+/* Lapis lazuli and its pyrite: light, and dark when the device prefers it */
+@plugin "daisyui/theme" {
+  name: "lazuli";
+  default: true;
+  color-scheme: light;
+  --color-base-100: #ffffff;
+  --color-base-200: #f3f6fa;
+  --color-base-300: #e2e8f0;
+  --color-base-content: #16212e;
+  --color-primary: #26619c;
+  --color-primary-content: #ffffff;
+  --color-secondary: #d9b44a;
+  --color-secondary-content: #2b2104;
+  --color-accent: #3f8fd0;
+  --color-accent-content: #ffffff;
+  --color-neutral: #16212e;
+  --color-neutral-content: #e9eef5;
+  --color-info: #3f8fd0;
+  --color-info-content: #ffffff;
+  --color-success: #2f9e6e;
+  --color-success-content: #ffffff;
+  --color-warning: #d9b44a;
+  --color-warning-content: #2b2104;
+  --color-error: #c8453b;
+  --color-error-content: #ffffff;
+  --radius-selector: 1rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.75rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 1;
+  --noise: 0;
+}
+
+@plugin "daisyui/theme" {
+  name: "lazuli-dark";
+  prefersdark: true;
+  color-scheme: dark;
+  --color-base-100: #111a26;
+  --color-base-200: #0c131c;
+  --color-base-300: #1c2938;
+  --color-base-content: #e3e9f1;
+  --color-primary: #5b9be0;
+  --color-primary-content: #06121f;
+  --color-secondary: #e3c46a;
+  --color-secondary-content: #2b2104;
+  --color-accent: #7cb6ec;
+  --color-accent-content: #06121f;
+  --color-neutral: #0a1018;
+  --color-neutral-content: #e3e9f1;
+  --color-info: #7cb6ec;
+  --color-info-content: #06121f;
+  --color-success: #5cc596;
+  --color-success-content: #06121f;
+  --color-warning: #e3c46a;
+  --color-warning-content: #2b2104;
+  --color-error: #e2756c;
+  --color-error-content: #06121f;
+  --radius-selector: 1rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.75rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 1;
+  --noise: 0;
+}

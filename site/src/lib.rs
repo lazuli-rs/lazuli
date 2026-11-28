@@ -1,0 +1,223 @@
+//! Lazuli's site, written in Lazuli: rendered on a server (`lazuli serve`), saved page by page for GitHub Pages
+//! (`lazuli build --static`), and hydrated in the browser.
+#![allow(non_snake_case)]
+use lazuli::{component, flow::fragment, view, Children, Value, R};
+use lazuli_router::{Route, Router, Routes, A};
+
+const REPO: &str = "https://github.com/lazuli-rs/lazuli";
+const LIMONITE_REPO: &str = "https://github.com/lazuli-rs/limonite";
+
+pub fn app() -> R<Value> {
+    view! {
+        <Router>
+            <div class="flex min-h-screen flex-col bg-base-100 text-base-content">
+                <Nav/>
+                <main class="flex-1">
+                    <Routes>
+                        <Route path="/" view={Home}/>
+                        <Route path="/start" view={Start}/>
+                        <Route path="/examples" view={Examples}/>
+                        <Route path="/limonite" view={Limonite}/>
+                        <Route path="/*rest" view={NotFound} not_found/>
+                    </Routes>
+                </main>
+                <Footer/>
+            </div>
+        </Router>
+    }
+}
+
+#[component]
+fn Nav() -> R<Value> {
+    view! {
+        <header class="navbar flex-wrap gap-y-1 border-b border-base-300 bg-base-100 px-4 lg:px-8">
+            <div class="flex-1">
+                <A href={"/".to_string()} class={"text-xl font-bold text-primary".to_string()}>"Lazuli"</A>
+            </div>
+            <nav class="flex flex-wrap items-center gap-1">
+                <A href={"/start".to_string()} class={"btn btn-ghost btn-sm".to_string()}>"Get started"</A>
+                <A href={"/examples".to_string()} class={"btn btn-ghost btn-sm".to_string()}>"Examples"</A>
+                <A href={"/limonite".to_string()} class={"btn btn-ghost btn-sm".to_string()}>"Limonite"</A>
+                <a href={REPO} class="btn btn-ghost btn-sm">"GitHub"</a>
+            </nav>
+        </header>
+    }
+}
+
+#[component]
+fn Footer() -> R<Value> {
+    view! {
+        <footer class="border-t border-base-300 px-4 py-8 text-center text-sm opacity-70 lg:px-8">
+            <p>"MIT OR Apache-2.0. Based on " <a class="link" href="https://github.com/solidjs/solid">"Solid"</a> " (MIT, Ryan Carniato)."</p>
+            <p class="mt-1">"This site is a Lazuli app, rendered ahead of time for GitHub Pages."</p>
+        </footer>
+    }
+}
+
+/// A page's width and spacing
+#[component]
+fn Page(children: Children) -> R<Value> {
+    view! { <div class="mx-auto max-w-4xl px-4 py-12 lg:px-8">{children}</div> }
+}
+
+/// A block of code (no highlighting yet)
+#[component]
+fn Code(text: String) -> R<Value> {
+    view! { <pre class="overflow-x-auto rounded-box bg-neutral p-4 text-[13px] leading-relaxed text-neutral-content"><code>{text}</code></pre> }
+}
+
+const COUNTER: &str = r#"use lazuli::{signal, view, Value, R};
+
+pub fn app() -> R<Value> {
+    let count = signal(0);
+    view! {
+        <div class="counter">
+            <span>"count: " {count}</span>
+            <button on:click={move |_| count.update(|c| *c += 1)}>
+                "+1"
+            </button>
+        </div>
+    }
+}"#;
+
+const FEATURES: &[(&str, &str)] = &[
+    ("Solid's reactivity, in Rust", "Signals, memos, effects, stores and async values, ported close to Solid 2.0's source. Solid's own test suite runs against Lazuli's JavaScript build."),
+    ("One app, every platform", "The browser, through Limonite; macOS, iOS and Android in the platform's webview; and Blitz, a native renderer, on the desktop."),
+    ("Platforms in the code", "Mark an element or a page for some platforms only, and check at run time what a device supports, so a part of an app exists only where it works."),
+    ("Full-stack", "A router, server functions, server rendering with hydration, data loaded with the page, code splitting, #\u{2060}[wasm] functions, and installable web apps."),
+    ("Styles without Node", "Tailwind CSS and daisyUI, pinned in Cargo.toml and fetched with checksums: one stylesheet for every platform, with ios:, mobile: and web: variants."),
+    ("A CLI", "lazuli serve --watch rebuilds and reloads; lazuli run --platform ios starts the app in the simulator; source maps take DevTools back to your Rust."),
+];
+
+fn Home() -> R<Value> {
+    let cards = fragment(FEATURES.iter().map(|(title, text)| view! {
+        <div class="card border border-base-300 bg-base-100">
+            <div class="card-body">
+                <h3 class="card-title text-lg">{*title}</h3>
+                <p class="opacity-80">{*text}</p>
+            </div>
+        </div>
+    }).collect::<R<Vec<_>>>()?);
+    view! {
+        <div>
+            <section class="bg-base-200">
+                <div class="mx-auto grid max-w-6xl items-center gap-10 px-4 py-16 lg:grid-cols-2 lg:px-8">
+                    <div>
+                        <h1 class="text-5xl font-bold tracking-tight">"Write it once."<br/><span class="text-primary">"Run it everywhere."</span></h1>
+                        <p class="mt-6 text-lg opacity-80">"Lazuli is a Rust UI framework based on Solid 2.0. One app runs in the browser, on the desktop and on mobile."</p>
+                        <div class="mt-8 flex flex-wrap gap-3">
+                            <A href={"/start".to_string()} class={"btn btn-primary".to_string()}>"Get started"</A>
+                            <a href={REPO} class="btn btn-outline">"View on GitHub"</a>
+                        </div>
+                        <p class="mt-6 text-sm opacity-60">"Early and unreleased: nothing is on crates.io yet."</p>
+                    </div>
+                    <Code text={COUNTER.to_string()}/>
+                </div>
+            </section>
+            <Page>
+                <div class="grid gap-4 md:grid-cols-2">{cards.clone()}</div>
+                <div class="mt-12 rounded-box border border-base-300 p-6">
+                    <h2 class="text-2xl font-bold">"Built on Limonite"</h2>
+                    <p class="mt-2 opacity-80">"In the browser, Lazuli apps are compiled to JavaScript by Limonite, a Rust to JavaScript compiler that keeps Rust's behaviour."</p>
+                    <A href={"/limonite".to_string()} class={"btn btn-sm btn-secondary mt-4".to_string()}>"About Limonite"</A>
+                </div>
+            </Page>
+        </div>
+    }
+}
+
+fn Start() -> R<Value> {
+    view! {
+        <Page>
+            <h1 class="text-4xl font-bold">"Get started"</h1>
+            <p class="mt-4 opacity-80">"Lazuli isn't on crates.io yet: you build it from its repositories. You need rustup, Node 20 or later, and macOS; Xcode for iOS, and Android Studio's SDK and NDK for Android."</p>
+            <h2 class="mt-10 text-2xl font-bold">"1. Limonite"</h2>
+            <p class="mt-2 opacity-80">"Lazuli's web builds use Limonite, which needs a pinned nightly toolchain of its own. Your apps stay on stable Rust."</p>
+            <div class="mt-4"><Code text={"git clone https://github.com/lazuli-rs/limonite\ncd limonite\nrustup toolchain install nightly-2026-11-24 --component rust-src rustc-dev llvm-tools\n./build-sysroot.sh".to_string()}/></div>
+            <h2 class="mt-10 text-2xl font-bold">"2. Lazuli and its command"</h2>
+            <p class="mt-2 opacity-80">"Clone it beside Limonite, then install the lazuli command."</p>
+            <div class="mt-4"><Code text={"cd ..\ngit clone https://github.com/lazuli-rs/lazuli\ncd lazuli\ncargo install --path cli".to_string()}/></div>
+            <h2 class="mt-10 text-2xl font-bold">"3. An app"</h2>
+            <p class="mt-2 opacity-80">"Run an example in the browser, rebuilt and reloaded when you edit it, then natively."</p>
+            <div class="mt-4"><Code text={"cd examples/todomvc\nlazuli serve --watch          # http://127.0.0.1:8080\nlazuli run --platform macos   # a window\nlazuli run --platform ios     # the iOS simulator".to_string()}/></div>
+            <p class="mt-8 opacity-80">"Next, " <A href={"/examples".to_string()} class={"link link-primary".to_string()}>"the examples"</A> ", each with what to try."</p>
+        </Page>
+    }
+}
+
+const EXAMPLES: &[(&str, &str)] = &[
+    ("counter", "a signal, a view, an event"),
+    ("flow", "<Show>, keyed <For>, components, input"),
+    ("todomvc", "the classic TodoMVC"),
+    ("router", "routes, a parameter, back, not found, lazy routes"),
+    ("serverfn", "server functions (#[get], #[post], ...)"),
+    ("wasmfn", "#[wasm] functions"),
+    ("ssr", "server rendering and hydration, a lazy route"),
+    ("install", "installing in the browser, gated parts, platforms, capabilities"),
+    ("data", "server functions' data in pages (resource)"),
+    ("styled", "Tailwind CSS, one stylesheet for every platform"),
+    ("daisy", "daisyUI: its components, a theme of the app's own, dark"),
+];
+
+fn Examples() -> R<Value> {
+    let rows = fragment(EXAMPLES.iter().map(|(name, what)| {
+        let href = format!("{REPO}/tree/main/examples/{name}");
+        view! { <tr><td><a class="link link-primary font-mono" href={href}>{*name}</a></td><td>{*what}</td></tr> }
+    }).collect::<R<Vec<_>>>()?);
+    view! {
+        <Page>
+            <h1 class="text-4xl font-bold">"Examples"</h1>
+            <p class="mt-4 opacity-80">"Each is an app in the repository's examples folder: lazuli serve runs it in the browser, lazuli run --platform macos|ios|android natively. The examples guide says what to try in each."</p>
+            <div class="mt-8 overflow-x-auto">
+                <table class="table">
+                    <thead><tr><th>"Example"</th><th>"What it shows"</th></tr></thead>
+                    <tbody>{rows.clone()}</tbody>
+                </table>
+            </div>
+        </Page>
+    }
+}
+
+fn Limonite() -> R<Value> {
+    view! {
+        <Page>
+            <h1 class="text-4xl font-bold">"Limonite"</h1>
+            <p class="mt-4 text-lg opacity-80">"A Rust to JavaScript compiler that keeps Rust's behaviour."</p>
+            <p class="mt-6">"Limonite compiles Rust to readable ES modules. Existing crates run unchanged and pass their own tests. Code that must be fast goes to WebAssembly in the same build, and browser features come as explicit, portable types rather than changes to std."</p>
+            <ul class="mt-6 list-disc space-y-2 pl-6">
+                <li>"std behaves as documented: a HashMap is Rust's HashMap, a u64 is 64 bits, values drop when Rust says."</li>
+                <li>"Popular crates' own test suites, compiled to JavaScript: 98.2% of 6,274 tests over 43 crates match native (November 2026)."</li>
+                <li>"#[wasm] functions are compiled to WebAssembly in the same build, for code that has to be fast."</li>
+                <li>"Source maps back to your Rust, and DevTools formatters that show Rust values as Rust."</li>
+            </ul>
+            <a href={LIMONITE_REPO} class="btn btn-primary mt-8">"Limonite on GitHub"</a>
+        </Page>
+    }
+}
+
+fn NotFound() -> R<Value> {
+    view! {
+        <Page>
+            <h1 class="text-4xl font-bold">"Not found"</h1>
+            <p class="mt-4 opacity-80">"There's no page here."</p>
+            <A href={"/".to_string()} class={"btn btn-primary mt-6".to_string()}>"Home"</A>
+        </Page>
+    }
+}
+
+/// (the server) The page for `path` and its status (404 for a path that is none of the site's)
+#[cfg(feature = "server")]
+pub fn page(path: &str) -> (u16, String) {
+    lazuli_router::set_location(path);
+    let body = lazuli::render_to_string(app).unwrap_or_else(|e| format!("<pre>render failed: {e:?}</pre>"));
+    let title = match path.trim_end_matches('/') {
+        "/start" => "Get started · Lazuli",
+        "/examples" => "Examples · Lazuli",
+        "/limonite" => "Limonite · Lazuli",
+        _ => "Lazuli: a Rust UI framework based on Solid",
+    };
+    (lazuli_router::status(), format!(
+        "<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content=\"width=device-width, initial-scale=1\"><title>{title}</title>\
+         <meta name=description content=\"Lazuli is a Rust UI framework based on Solid 2.0: one app for the browser, the desktop and mobile.\">\
+         <link rel=stylesheet href=/site.css></head><body><div id=app>{body}</div><script type=module src=/site.js></script></body></html>"))
+}

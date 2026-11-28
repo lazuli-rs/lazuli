@@ -62,6 +62,7 @@ with what to try.
 | `router/`, `server/` | routing; server functions and data |
 | `cli/` | the `lazuli` command |
 | `harness/` | Solid's test suite against Lazuli, size and speed comparisons |
+| `site/` | Lazuli's website, written in Lazuli (`lazuli build --static --release` in it) |
 | `docs/` | design notes |
 
 ## License

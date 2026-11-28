@@ -1,0 +1,127 @@
+# Porting Solid Router 2.0 to Rust: the plan
+
+Status: a plan (2026-11-28), not started. When phase 1 lands, the decision goes into `docs/DESIGN.md`.
+
+Lazuli's router is its own today (`src/lib.rs`, about 200 lines, in Solid Router 0.8's shape: `<Routes>`, `<Route>`,
+`<A>`). This plan replaces it with a port of **`@solidjs/router` 2.0.1** (github.com/solidjs/solid-router at
+`7347290`, 2026-11-19), the router made for Solid 2.0, kept close to its source the way `lazuli-signals` keeps to
+`@solidjs/signals`. `signals/PORTING.md`'s conventions apply as they are: Solid's names and structure, `R<T>` for
+what can throw, `limonite-port`'s types rather than std's, and what must differ per target behind an indirection.
+
+Why port it rather than extend our own:
+
+* Navigation in Solid Router 2.0 is a signal write: Solid 2's async holds the old page until the new one's data is
+  ready, and the URL is committed when it settles. That rests on the reactive core Lazuli already matches test for
+  test; a router of our own would have to rebuild it.
+* It answers most of what's missing here: nested routes and pathless layouts, base paths, typed paths, history
+  adapters (browser, hash, memory, any other), lazy route subtrees, and matching a URL without rendering.
+* It's small enough (about 7,150 lines of TypeScript) and has about 410 tests to check the port against.
+
+## The source
+
+| Part | Files (lines) | What happens to it |
+|---|---|---|
+| Core | `routing.ts` (1252), `types.ts` (581), `utils.ts` (327), `paths.ts` (278), `routers/factory.tsx` (594), `routers/components.tsx` (215), `routers/history.ts` (233), `pending.ts` (82), `lifecycle.ts` (89), `preloadRoute.ts` (124), `index.tsx` (88) | Ported. The routing core touches the browser once (`window.location.href` for a link outside the base). |
+| Browser glue | `claims.ts` (263, links and forms the compiler claims), `preload.ts` (215, preloading on hover, tap, viewport), `routers/scrollRestoration.ts` (180), `data/events.ts` (177, form and link delegation) | Ported, behind per-target seams (below). |
+| Data | `data/query.ts` (610), `data/action.ts` (649), `data/liveQuery.ts` (442), `data/deprecated.ts`, `data/serverForms.ts` | Ported, onto Lazuli's server functions (an open question below). |
+| Server | `server.ts` (225) | Adapted to `lazuli-server`. |
+| Skipped | `fs.ts`, `fsServer.ts`, `fsFlags.d.ts` (file routes: a Vite plugin), `serverRouteComponent.ts`, `serverRouteShared.ts` (server components, flight data) | Not ported (about 490 lines). |
+
+## What it needs
+
+**From `solid-js`.** Lazuli's port has almost all of it: `createSignal`, `createMemo`, `createRenderEffect`,
+`createRoot`, `createContext`, `getOwner`, `runWithOwner`, `untrack`, `onCleanup`, `onSettled`, `isPending`,
+`latest`, `action`, `NotReadyError`, `$TRACK`, `getObserver`; `Show` and `lazy` in the facade, `createComponent` in
+the universal renderer. Missing:
+
+* `useContext`: Solid's thin wrapper over `getContext`; added to `lazuli-signals` as Solid has it.
+* `DEV` and `OBSERVE`: the development tier, which the signals port leaves out too. Their branches are left out the
+  same way.
+* `isHydrating`, `isHydratable`: Lazuli's hydration answers them (the facade's `hydrate`); an indirection.
+
+**From `@solidjs/web`.** Lazuli has its own equivalents; each becomes a mapping:
+
+| Solid | Lazuli |
+|---|---|
+| `isServer` | the build (`cfg`, platforms) |
+| `registerElementClaim`, `setLinkClaim`, `hasServerLinkState` (the compiler claims `<a href>` and `<form action>`) | `view!` claims them (`lazuli-macros`), on every renderer |
+| `delegateEvents`, `dispatchAsInteraction` | the universal renderer's event delegation |
+| `getRequestEvent`, `provideRequestEvent`, redirects and `respond`, flash cookies, the revalidate and redirect headers, server-function metadata and RPC, response envelopes | `lazuli-server`'s request context and server functions (phase 3) |
+| `getHydrationWriter`, `takeHydrationValue` | Lazuli's page data (`resource`), serialized into the page |
+| `dynamicComponent`, `JSX` types | `view!`, `Value` |
+
+**From JavaScript, through `limonite-port`.** It has `Proxy`, `Reflect` (on `Object`), `WeakMap`, `Map`, `Set`,
+`Promise`, timers, `queueMicrotask`, `Symbol`, JSON, and `fetch` with `Request`, `Response` and `Headers`. Missing,
+and Limonite's to add (`port/` is Limonite's):
+
+* `URL` (29 uses: resolving paths and links), `URLSearchParams` (8: search params, form encoding);
+* `RegExp` (10: path patterns, `matchFilters`);
+* `FormData` (9: actions).
+
+Generators (`function*`, 9 uses in the data layer) map as `lazuli-signals` maps Solid's `action`: the body is a
+step type resumed with `next`/`throw` (`signals/src/core/action.rs`, `ActionGenerator`).
+
+**Browser-only APIs**, each behind a seam: `window.history` and `location` (`routers/history.ts`), `sessionStorage`
+and scrolling (`scrollRestoration.ts`), `IntersectionObserver` and `document` (`preload.ts`), `document` and
+`addEventListener` (`data/events.ts`, `claims.ts`). On the web they are those calls. Natively, history is a
+platform adapter (below), scroll restoration is the renderer's, and a feature a renderer can't do says so where it's
+used (preloading by viewport, until a renderer reports what's visible).
+
+## What Lazuli adds
+
+Each in a module of its own, through the router's own extension points, so the port stays Solid's:
+
+1. **Typed paths in Rust.** Solid infers `paths` and typed params from the route tree with TypeScript's types; Rust
+   needs a macro. `routes!` reads the tree once and gives Solid's route objects and a `paths` module (a constructor
+   per route, its params typed from the pattern, `matchFilters` like `int` typing them as numbers). Strings still
+   work. It does only that: Dioxus's route macro is 30–40% of their docs site's binary. A necessary difference, in
+   this file's ledger.
+2. **Platform history adapters.** Solid's adapter is four parts: `get`, `set`, `init` (listen for outside changes),
+   `utils`. Natively: a memory history, plus on Android the back button (`go(-1)`, leaving the app at the root), and
+   on iOS and Android deep links (`init`'s `notify`), with the schemes from the app's Cargo.toml, as permissions are.
+3. **Server and static builds.** A 404 status from the match (no route, or the app's not-found route); Solid has
+   none, Lazuli's router has `status()` today. Parameters to prerender (Leptos's `StaticRoute::prerender_params`) in
+   a route's `info`, for `lazuli build --static`, and the page data saved beside each page (ROADMAP).
+4. **Routes per platform.** `routes!` entries with `platform="..."` are in the builds that platform expression
+   names, as routes are today.
+
+## Tests
+
+* **Solid Router's own tests against Lazuli's JS build,** as `harness/solid-suite` does for the signals: a crate
+  (as `signals-js` is) that `limonite build` turns into one module, and a vitest config that aliases `../src/*` to
+  it. Known failures listed as there.
+* The `.ts` tests (12 files, about 148 tests: matching, paths, utils, history) need no rendering: phase 1's gate.
+* The `.tsx` tests (32 files, about 262) are JSX that Solid's compiler turns into `@solidjs/web` calls. Before
+  phase 2: check whether they run with Solid's own `@solidjs/web` over Lazuli's build (`solid-js` aliased to it, as
+  the universal suite does).
+* The type tests (`types.spec.ts`, `paths-types`, `route-info-types`, `exact-optional-types`,
+  `server-routes-types`) check TypeScript's types; Rust compile tests for `routes!` (trybuild) stand for them.
+* Natively: Rust tests for the adapters; `examples/router` in Blitz and the webview.
+
+## Phases
+
+1. **Matching and navigation, no rendering:** `utils`, `paths`, `routing` (matching, location, navigate),
+   `types`, the browser and memory history adapters. Gate: the `.ts` tests. First, ask Limonite for `URL`,
+   `URLSearchParams`, `RegExp`.
+2. **Rendering:** `routers/factory`, `routers/components`, `pending`, `lifecycle`, `preloadRoute`, then `claims`
+   (`view!` claiming `<a>` and `<form>`), `data/events`, scroll restoration, `preload`. Gate: the `.tsx` tests where
+   they run; `examples/router` in Chrome, Blitz and the webview; the site moved over (`in_limonite()` goes).
+3. **Data:** `query`, `action`, `liveQuery`, `server.ts`, on Lazuli's server functions. Gate: the data tests;
+   `examples/data`, `examples/ssr`, `examples/install`.
+4. **Lazuli's additions:** `routes!` and typed paths, the platform adapters (Android's back button, deep links),
+   404 and prerendered parameters in the static export.
+
+Then the old router goes, and the apps that use it move over: `examples/router`, `ssr`, `data`, `install`, and the
+site.
+
+## Open questions
+
+* **Data:** Solid Router's `query` and `action`, or Lazuli's `resource` and server functions? Port Solid's and
+  build `resource` on `query`, or map Solid's onto what Lazuli has?
+* **Links:** plain `<a href>`, claimed by `view!`, as Solid 2 does, with no `<A>`?
+* **The `.tsx` tests:** whether they run with Solid's `@solidjs/web` over Lazuli's build (checked before phase 2).
+
+## Necessary differences (the ledger)
+
+Filled in as the port goes, as `signals/PORTING.md`'s is. Expected: `routes!` in place of TypeScript's inference;
+`R<T>` for what throws; generators as step types.

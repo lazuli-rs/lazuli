@@ -17,7 +17,8 @@ const link = (t) => [...document.querySelectorAll("a")].find((a) => a.textConten
 // the chunks the page has loaded so far (the files beside router.js)
 const chunks = () => "chunks: " + (performance.getEntriesByType("resource").map((e) => new URL(e.name).pathname.slice(1)).filter((f) => f.startsWith("router.") && f !== "router.js").sort().join(" ") || "none");
 // (a lazy route shows its page once its chunk is there: wait for the heading to change)
-const next = async () => { const was = at(); for (let i = 0; i < 100 && at() === was; i++) await w(20); await w(20); };
+// (the path changes before a lazy page's chunk is there: wait for a heading too)
+const next = async () => { const was = at(); for (let i = 0; i < 200 && (at() === was || h() === "(no heading)"); i++) await w(20); await w(20); };
 const log = [at(), chunks()];
 if (location.pathname === "/") {
   for (const t of ["Todo 3", "Todo 7", "About", "Broken"]) { link(t).click(); await next(); log.push(at()); }

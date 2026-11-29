@@ -7,6 +7,7 @@ mod legacy;
 pub use legacy::*;
 pub mod lifecycle;
 pub mod pending;
+pub mod preloadRoute;
 pub mod routers;
 pub mod routing;
 pub mod types;

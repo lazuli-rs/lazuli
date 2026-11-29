@@ -482,6 +482,9 @@ pub fn searchObject(params: &crate::types::SearchParams) -> Object {
     o
 }
 
+/// Params as a plain object
+pub fn paramsObjectOf(p: &Params) -> Object { paramsObject(p) }
+
 /// Params as a plain object (what a memo object reads from)
 fn paramsObject(p: &Params) -> Object {
     let o = Object::new();

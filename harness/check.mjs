@@ -158,6 +158,7 @@ const ROUTER_TESTS = [
   ["index,routing,pending", "test/routes-disposal.spec.tsx"],
   ["index,routing,pending", "test/param-reuse.spec.tsx"],
   ["index,routing,pending", "test/is-routing.spec.tsx"],
+  ["index,routing,pending", "test/lazy-routes.spec.tsx"],
 ];
 
 function router() {

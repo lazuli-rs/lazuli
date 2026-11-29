@@ -139,6 +139,11 @@ site.
 * **2d, the apps:** `routes!` (pulled forward from phase 4, so apps move once: the route tree and typed `paths`), then
   `examples/router`, `ssr`, `data`, `install` and the site; `legacy.rs` goes.
 
+Decided with the user (2026-11-28), for 2c: **claims are a renderer hook.** The universal renderer calls the registered
+claim handlers whenever an `<a>` gets an `href` or a `<form>` an `action` (at creation and on later writes), so `view!`,
+dynamic children and every renderer are covered; clicks and submits are delegated at each renderer's root (a DOM
+listener on the web, Blitz's bubbling host events, the webview's event bridge).
+
 Decided with the user (2026-11-28): **links are plain `<a href>`**, claimed by `view!` as Solid 2.0's compiler claims
 them (`aria-current`, `data-active`); `<A>` goes. **`routes!` comes with phase 2**, not phase 4.
 

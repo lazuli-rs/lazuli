@@ -227,3 +227,16 @@ pub fn define_routes(routes: JsValue) -> JsValue { routes }
 /// `defineRoute(route)`: as `defineRoutes`, for one route
 #[wasm_bindgen(js_name = defineRoute)]
 pub fn define_route(route: JsValue) -> JsValue { route }
+
+/// `usePreloadRoute()`: `(url, { preloadData? }) => void`
+#[wasm_bindgen(js_name = usePreloadRoute)]
+pub fn use_preload_route() -> Result<JsValue, JsValue> {
+    let f = rethrow(lazuli_router::preloadRoute::usePreloadRoute())?;
+    Ok(js_fn_args(move |args| {
+        let (url, options) = (unsafe { at(&args, 0.0) }, unsafe { at(&args, 1.0) });
+        let pd = if options.is_undefined() { None } else { opt_bool(prop(&options, "preloadData")) };
+        // (a URL, a paths node or a string: `String(url)`)
+        f(&unsafe { to_string(&url) }, pd)?;
+        Ok(JsValue::undefined())
+    }))
+}

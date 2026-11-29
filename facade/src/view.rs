@@ -312,3 +312,10 @@ pub fn tag_name(node: &Value) -> String {
     #[cfg(not(limonite))]
     lazuli_universal::claims::root_events().map(|r| r.host().tag(node).to_ascii_lowercase()).unwrap_or_default()
 }
+/// An element's attribute (`el.getAttribute(name)`; `None`: it has none, or isn't an element of a renderer here)
+pub fn get_attribute(node: &Value, name: &str) -> Option<String> {
+    #[cfg(limonite)]
+    return lazuli_web::dom_host().get_attribute(node, name);
+    #[cfg(not(limonite))]
+    lazuli_universal::claims::root_events().and_then(|r| r.host().get_attribute(node, name))
+}

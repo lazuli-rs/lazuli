@@ -1,8 +1,9 @@
 # Porting Kobalte 2.0 to Rust: the plan
 
-Status (2026-11-29): **begun.** `polymorphic/` and `separator/` are ported (`ui/kobalte`, crate `lazuli-kobalte`), with
-`primitives/create-tag-name`; Kobalte's own tests for them pass on the port's JS build: `polymorphic.test` 2/2,
-`separator.test` 8/8 (`node harness/check.mjs kobalte`). Natively they wait on getters (below).
+Status (2026-11-29): **begun.** `polymorphic/`, `separator/` and `button/` are ported (`ui/kobalte`, crate
+`lazuli-kobalte`), with `primitives/create-tag-name`; Kobalte's own tests for them pass on the port's JS build:
+`polymorphic.test` 2/2, `separator.test` 8/8, `button.test` 15/15 (`node harness/check.mjs kobalte`). Natively they
+wait on getters (below).
 
 ## What and why
 
@@ -45,7 +46,8 @@ changed, never committed here. LICENSE-KOBALTE.md is its license.
 
 Each step brings in one new piece of what Kobalte stands on:
 
-1. Separator (done on the web), then Button: `@kobalte/utils` and `@solid-primitives/props`, the polymorphic `as`.
+1. Separator and Button (done on the web): the polymorphic `as`, the element's tag and attributes read back
+   (`lazuli::view::tag_name`, `get_attribute`).
 2. Collapsible: `@solid-primitives/presence` (staying mounted through a closing animation).
 3. Tabs: selection and roving focus (`list/`, `selection/`).
 4. Dialog: the focus scope, the dismissable layer, scroll lock, portals.

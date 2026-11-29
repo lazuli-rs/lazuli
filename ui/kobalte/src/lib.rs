@@ -5,6 +5,7 @@
 //! UI and ariakit, as each file credits.
 #![allow(non_snake_case)]
 
+pub mod button;
 pub mod polymorphic;
 pub mod primitives;
 pub mod separator;

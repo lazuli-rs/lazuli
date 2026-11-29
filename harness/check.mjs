@@ -222,6 +222,7 @@ const KOBALTE_COMMIT = "e3b5697";
 const KOBALTE_TESTS = [
   ["polymorphic/polymorphic", "src/polymorphic/"],
   ["separator/index", "src/separator/"],
+  ["button/index", "src/button/"],
 ];
 
 function kobalte() {

@@ -15,6 +15,7 @@ const EXPORTS: Record<string, string[]> = {
   "polymorphic/polymorphic": ["Polymorphic"],
   "polymorphic/index": ["Polymorphic"],
   "separator/index": ["Root", "Separator"],
+  "button/index": ["Root", "Button"],
 };
 const PREFIX = "\0lazuli-kobalte:";
 const portedFiles: Plugin = {
@@ -56,6 +57,8 @@ export default defineConfig({
       ...(lazuli ? [{ find: /^@solidjs\/signals$/, replacement: lazuli }] : []),
       { find: "solid-js/web", replacement: "@solidjs/web" },
       { find: "@kobalte/utils", replacement: path.resolve(__dirname, "../utils/src/index.ts") },
+      // (the tests' helpers from their source too, as Kobalte's config takes utils: no build of the workspace first)
+      { find: "@kobalte/tests", replacement: path.resolve(__dirname, "../tests/src/index.ts") },
     ],
     conditions: lazuli ? ["browser"] : ["development", "browser"],
     dedupe: ["solid-js"],

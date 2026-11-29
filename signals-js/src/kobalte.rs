@@ -29,3 +29,9 @@ pub fn polymorphic_index(props: JsValue) -> Result<JsValue, JsValue> { component
 pub fn separator_root(props: JsValue) -> Result<JsValue, JsValue> { component(lazuli_kobalte::separator::Root, props) }
 #[wasm_bindgen(js_name = kobalte_separator_index_Separator)]
 pub fn separator(props: JsValue) -> Result<JsValue, JsValue> { component(lazuli_kobalte::separator::Separator, props) }
+
+// button/index.tsx
+#[wasm_bindgen(js_name = kobalte_button_index_Root)]
+pub fn button_root(props: JsValue) -> Result<JsValue, JsValue> { component(lazuli_kobalte::button::Root, props) }
+#[wasm_bindgen(js_name = kobalte_button_index_Button)]
+pub fn button(props: JsValue) -> Result<JsValue, JsValue> { component(lazuli_kobalte::button::Button, props) }

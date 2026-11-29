@@ -14,6 +14,7 @@ SOLID=1 harness/kobalte/run.sh <work folder> src/separator/                    #
 
 `check.mjs kobalte` runs the tests of each ported file (its list: `KOBALTE_TESTS`), setting the work folder up first
 if it's empty; `check.mjs failing <work>/packages/core/results.json` lists a run's failing tests. On 2026-11-29:
-`polymorphic.test` 2/2 and `separator.test` 8/8 on the port, as on Solid.
+`polymorphic.test` 2/2, `separator.test` 8/8 and `button.test` 15/15 on the port, as on Solid. (`@kobalte/utils` and
+`@kobalte/tests` are taken from their source, as Kobalte's own config takes utils: no workspace build first.)
 
 Kobalte's files are its own: copied, never changed, never committed here.

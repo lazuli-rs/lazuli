@@ -2,3 +2,6 @@ target/
 build/
 node_modules/
 web/tmp/
+
+# Claude Code: personal settings, never committed
+.claude/settings.local.json

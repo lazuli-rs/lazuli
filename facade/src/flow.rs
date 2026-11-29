@@ -255,3 +255,19 @@ macro_rules! installed {
 macro_rules! native_only {
     ($f:path, fallback = $g:path) => { $crate::on!("native", $f, fallback = $g) };
 }
+
+/// `dynamic(source, options)` (`@solidjs/web`): a component rendering what `source` names now, a component or a tag
+/// (an element with the props spread on it), again when it names another (`lazuli_universal::dynamicCore`)
+pub fn dynamic(source: impl Fn() -> R<Value> + 'static, options: Option<lazuli_universal::DynamicOptions>) -> R<lazuli_universal::Component> {
+    lazuli_universal::dynamicCore(Func::from_rc(Rc::new(source)), options, Some(Rc::new(|tag: &str, props: Value| crate::view::dynamic_element(tag, props))))
+}
+/// `<Dynamic component={..} ..props>` (`@solidjs/web`'s `Dynamic(props)`): `props.component`, a tag (`"hr"`) or a
+/// component, rendered with the other props. Takes a props object, as Solid's does (a plain object, a `merge`/`omit`
+/// view); `props.component` is read where it may change.
+#[allow(non_snake_case)]
+pub fn Dynamic(props: Value) -> R<Value> {
+    let p = props.clone();
+    let comp = dynamic(move || port::Object::from_value(&p).map_or(Ok(Value::undefined()), |o| o.get(&port::PropertyKey::str("component"))), None)?;
+    let rest = lazuli_signals::store::utils::omit(&lazuli_signals::store::utils::PropsSource::Value(props), vec![port::PropertyKey::str("component")])?;
+    lazuli_universal::createComponent(&comp, rest.to_value())
+}

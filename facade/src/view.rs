@@ -205,6 +205,23 @@ impl Rest for &Value { fn rest_source(self) -> Value { self.clone() } }
 impl Rest for port::Object { fn rest_source(self) -> Value { self.to_value() } }
 impl Rest for &port::Object { fn rest_source(self) -> Value { self.to_value() } }
 pub fn spread_rest(v: impl Rest) -> Value { v.rest_source() }
+/// `<Dynamic component="hr" ..>`'s element (`@solidjs/web`'s `staticElement(tag, props)`): made, keyed like a template
+/// root (a server writes its key; hydrating takes the server's node, as `getNextElement` does), with its props spread on
+/// it, children too
+pub(crate) fn dynamic_element(tag: &str, props: Value) -> R<Value> {
+    let r = renderer();
+    #[cfg(all(limonite, feature = "hydrate"))]
+    if mode() == Mode::Hydrate {
+        let key = next_key()?;
+        let el = lazuli_web::claim(&key).ok_or_else(|| mismatch(["the server rendered no <", tag, "> with key \"", &key, "\""].concat()))?;
+        r.spread(&el, props, false, None)?;
+        return Ok(el);
+    }
+    let el = r.createElement(tag, None)?;
+    hydration_key(&r, &el)?;
+    r.spread(&el, props, false, None)?;
+    Ok(el)
+}
 /// The element's spread (`skip_children`: it has markup children of its own)
 pub fn spread(r: &Renderer, node: &Value, sources: Vec<Value>, skip_children: bool) -> R<()> {
     let a: port::Array<Value> = port::Array::new();

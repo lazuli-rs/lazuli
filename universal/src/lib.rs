@@ -10,5 +10,5 @@ pub mod claims;
 pub mod component;
 pub mod universal;
 
-pub use component::{createComponent, Component};
+pub use component::{createComponent, dynamicCore, Component, DynamicOptions, TagArm};
 pub use universal::{createRenderer, createRenderer_edge, Renderer, RendererEffectOptions, RendererOptions};

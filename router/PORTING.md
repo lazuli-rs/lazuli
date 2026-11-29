@@ -5,7 +5,11 @@ Status (2026-11-28): **phase 1 done.** `utils.ts`, `routing.ts`'s route tables, 
 and Solid Router's own tests for them pass on the port: `utils.spec` 90, `route.spec` 30, `lifecycle.spec` 3,
 `integration` 7, `browser-history` 5 (`node harness/check.mjs router`, in CI). **Phase 2a done:** `routing.ts`'s
 core (contexts, hooks, `createLocation`, `createRouterContext` and navigation, `createRouteContext`) and `pending.ts`;
-`router.spec` passes 28 of 28 on it. Apps still use the router in `src/legacy.rs` until phase 2d. The decision goes into
+`router.spec` passes 28 of 28 on it. **Phase 2b done** but the typed `paths` proxy (with `routes!`, 2d):
+`routers/factory.tsx`, `components.tsx`, lazy subtrees; with the router itself on the port, `router.spec` 28/28,
+`navigate-commit` 15/15, `navigate-relative` 9/9, `routes-disposal` 2/2, `param-reuse` 1/1, `is-routing` 1/1 (all gated in
+`check.mjs router`), `lazy-routes` 5/8 (its other two pass alone: the file's `usePreloadRoute` test, 2c's, halts reactivity
+for the rest). Apps still use the router in `src/legacy.rs` until phase 2d. The decision goes into
 `docs/DESIGN.md` with phase 2.
 
 Lazuli's router is its own today (`src/lib.rs`, about 200 lines, in Solid Router 0.8's shape: `<Routes>`, `<Route>`,

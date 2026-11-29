@@ -1,5 +1,5 @@
 //! The server functions: run here with the `server` feature, HTTP calls from the client without it
-use lazuli_server::{get, ServerFnError};
+use lazuli_server::{get, post, ServerFnError};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -14,14 +14,28 @@ pub async fn get_todo(id: u32) -> Result<Todo, ServerFnError> {
     store::all().into_iter().find(|t| t.id == id).ok_or_else(|| ServerFnError::status(404, format!("no todo #{id}")))
 }
 
+/// A new todo (an action's: the home page's form posts it); 400 without a title
+#[post("/api/todos")]
+pub async fn add_todo(title: String) -> Result<Todo, ServerFnError> {
+    let title = title.trim().to_string();
+    if title.is_empty() { return Err(ServerFnError::status(400, "a todo needs a title")) }
+    Ok(store::add(title))
+}
+
 #[cfg(feature = "server")]
 mod store {
     use super::Todo;
-    pub fn all() -> Vec<Todo> {
-        vec![
-            Todo { id: 1, title: "Buy milk".into(), done: false },
-            Todo { id: 2, title: "Write <docs> & tests".into(), done: true },
-            Todo { id: 3, title: "Walk the dog".into(), done: false },
-        ]
+    use std::sync::{LazyLock, Mutex};
+    static TODOS: LazyLock<Mutex<Vec<Todo>>> = LazyLock::new(|| Mutex::new(vec![
+        Todo { id: 1, title: "Buy milk".into(), done: false },
+        Todo { id: 2, title: "Write <docs> & tests".into(), done: true },
+        Todo { id: 3, title: "Walk the dog".into(), done: false },
+    ]));
+    pub fn all() -> Vec<Todo> { TODOS.lock().unwrap().clone() }
+    pub fn add(title: String) -> Todo {
+        let mut all = TODOS.lock().unwrap();
+        let t = Todo { id: all.iter().map(|t| t.id).max().unwrap_or(0) + 1, title, done: false };
+        all.push(t.clone());
+        t
     }
 }

@@ -18,6 +18,7 @@
 //! Path parameters (`/{id}`, a last `/{*rest}`) are any `Display` type on the client and any `Deserialize` one on
 //! the server; query parameters (`?page&limit`, `?name=binding`, or a whole struct as `?{params}`) and the other
 //! arguments (a JSON object of them, the request's body; `GET` has none) are serde types.
+mod action;
 mod client;
 mod data;
 mod error;
@@ -26,6 +27,7 @@ mod query;
 #[cfg(feature = "server")]
 mod server;
 
+pub use action::{action, Action, Submitted};
 pub use client::{base_url, set_base_url};
 pub use data::{resource, Loaded, Resource};
 pub use lazuli_router::data::query::revalidate;

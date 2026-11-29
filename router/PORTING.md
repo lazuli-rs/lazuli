@@ -40,8 +40,10 @@ client navigation), form submits delegated through the renderer's root events (`
 `form_data`), and `query.ts`'s `applyServerResponse` (an action's default revalidation). Gated:
 `submissions-clear-on-navigation` 3/3, `optimistic-action-atomic-commit` 4/4, `optimistic-action-settle` 3/5,
 `action-commit-release` 14/16 (left out: a mutation's `Response`, its redirect or body, 3c's); `data/action.spec`'s
-core natively in `tests/action.rs`. Next in 3b: actions for Lazuli apps (typed, over server functions) and forms in
-Blitz and the webview.
+core natively in `tests/action.rs`. Lazuli's typed actions are lazuli-server's (`action(name, mutate)`: a form's
+fields read with serde as the input, `call`, `submissions`, `<form action={add}>`); `examples/data`'s home page
+adds a todo with one (Chrome: the form busy until it is done, the list loading again). Next in 3b: forms in Blitz and
+the webview.
 
 Lazuli's router was its own (about 200 lines, in Solid Router 0.8's shape: `<Routes>`, `<Route>`, `<A>`). This plan
 replaced it with a port of **`@solidjs/router` 2.0.1** (github.com/solidjs/solid-router at

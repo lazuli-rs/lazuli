@@ -70,11 +70,11 @@ fn install() {
     }));
 }
 
-fn message(e: &Thrown) -> String {
+pub(crate) fn message(e: &Thrown) -> String {
     e.downcast_ref::<LoadFailed>().map(|f| f.0.clone()).or_else(|| e.js_message()).unwrap_or_else(|| format!("{e:?}"))
 }
 /// the arguments as the JSON value the key is made of (and the load reads them back from)
-fn args_value<A: Serialize>(args: &A) -> Result<Value, String> {
+pub(crate) fn args_value<A: Serialize>(args: &A) -> Result<Value, String> {
     let text = json::to_string(args).map_err(|e| e.to_string())?;
     port::json::parse(&text).map_err(|e| message(&e))
 }

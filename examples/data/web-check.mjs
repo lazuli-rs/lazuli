@@ -1,7 +1,8 @@
 // Data in a real browser: /todos/2 typed. The server renders it with its todo (a server function's result); the
 // client hydrates it with that data: it adopts the server's nodes and does not ask the server function again. A link
 // to /todos/3 loads that todo through the server function; the list loads on its page; back on /todos/2, the data the
-// page carried is used again (no request). Then the app is installed (its service worker), and /todos/3 and /todos/9
+// page carried is used again (no request). The home page's form adds a todo through an action: the form is busy
+// until it is done, and the list loads again with it. Then the app is installed (its service worker), and /todos/3 and /todos/9
 // typed: the worker asks the server for the page's data only and puts it in the app's page, so the client renders
 // at once with it (no server function request, no rendered page from the server). Builds with lazuli-cli; serves target/lazuli/public through the app's
 // server; the page's check posts what it saw to a collector here.
@@ -42,6 +43,14 @@ link("Two").click();
 await until(() => $("h2.title")?.textContent.startsWith("Write"));
 await w(100);
 log.push("link /todos/2: " + $("h2.title").textContent + ", asked /api/todos/2 " + asked("/api/todos/2"));
+// an action: the form adds a todo, and the list loads again (every query revalidates after it)
+link("Todos").click();
+await until(() => $(".state")?.textContent === "3 todos");
+$("form.add input").value = "Feed the cat";
+$("form.add").requestSubmit();
+const busy = $("form.add").getAttribute("aria-busy");
+await until(() => $(".state")?.textContent === "4 todos" && $(".added")?.textContent !== "");
+log.push("action add: busy " + busy + ", " + $(".state").textContent + ", last " + [...document.querySelectorAll("li")].at(-1).textContent + ", " + $(".added").textContent + ", busy after " + $("form.add").getAttribute("aria-busy"));
 // installed: the service worker caches the app
 await navigator.serviceWorker.register("/sw.js");
 log.push("installed " + await until(() => !!navigator.serviceWorker.controller, 800));
@@ -84,6 +93,7 @@ const want = [
   "link /todos/3: Walk the dog, asked /api/todos/3 1",
   "link /: 3 todos, Buy milk | Write <docs> & tests | Walk the dog, asked /api/todos 1",
   "link /todos/2: Write <docs> & tests, asked /api/todos/2 0",
+  "action add: busy true, 4 todos, last Feed the cat, added #4, busy after null",
   "installed true",
   "installed, typed /todos/3: Walk the dog, rendered here true, asked /api/todos/3 0, pages 1 data 1",
   "installed, typed /todos/9: error: error running server function: no todo #9, asked /api/todos/9 0, pages 1 data 2",

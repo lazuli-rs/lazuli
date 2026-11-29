@@ -82,6 +82,10 @@ function examples() {
     const styled = fs.readFileSync(path.join(ex, "Cargo.toml"), "utf8").includes("[package.metadata.lazuli.css]");
     if (!styled || step(`${e}: lazuli css --platform macos`, lazuli, ["css", "--platform", "macos"], ex))
       step(`${e}: cargo test`, "cargo", ["test"], ex, testEnv);
+    // (an app with a server: its tests of what the server renders run with the server's features)
+    const tests = path.join(ex, "tests");
+    const serverTests = fs.existsSync(tests) && fs.readdirSync(tests).some((f) => fs.readFileSync(path.join(tests, f), "utf8").includes('#![cfg(feature = "server")]'));
+    if (serverTests) step(`${e}: cargo test --features server`, "cargo", ["test", "--no-default-features", "--features", "server"], ex, testEnv);
   }
 }
 

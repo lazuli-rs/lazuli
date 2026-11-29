@@ -1,20 +1,30 @@
 //! Views that load data (lazuli-server's `resource`) from server functions: the list on the home page, one todo on
 //! its page (a reactive key: the route's parameter). The server renders each page with its data; the client
-//! hydrates it with that data, and loads only what a later link needs.
+//! hydrates it with that data, and loads only what a later link needs. The home page's form adds a todo through an
+//! action (a server function): when it is done, the list loads again.
 #![allow(non_snake_case)]
 pub mod api;
 use lazuli::{view, For, Item, Value, R};
 use lazuli_router::app::use_params;
 use lazuli_router::routes;
 use lazuli_router::types::RouteSectionProps;
-use lazuli_server::{resource, Loaded};
+use lazuli_server::{action, resource, Loaded};
+use serde::{Deserialize, Serialize};
+
+/// The add form's fields
+#[derive(Serialize, Deserialize)]
+struct NewTodo { title: String }
 
 fn Home() -> R<Value> {
     let todos = resource(|| "todos".to_string(), |_| api::list_todos());
     let rows = move || todos.get().ready().cloned().unwrap_or_default().into_iter().map(|t| t.title).collect::<Vec<String>>();
+    let add = action("add-todo", |t: NewTodo| api::add_todo(t.title));
+    let added = add.submissions()?;
     view! {
         <section>
             <h2>"Todos"</h2>
+            <form class="add" action={add} method="post"><input name="title"/> <button type="submit">"Add"</button></form>
+            <p class="added">{move || added().last().map(|s| match (&s.result, &s.error) { (Some(t), _) => ["added #", &t.id.to_string()].concat(), (_, Some(e)) => ["error: ", e].concat(), _ => String::new() }).unwrap_or_default()}</p>
             <p class="state">{move || match todos.get() { Loaded::Loading => "loading".to_string(), Loaded::Ready(v) => [&v.len().to_string(), " todos"].concat(), Loaded::Failed(e) => e }}</p>
             <ul><For each={rows}>{|t: Item<String>| view! { <li>{t}</li> }}</For></ul>
         </section>

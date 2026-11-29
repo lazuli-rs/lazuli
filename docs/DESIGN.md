@@ -143,7 +143,10 @@ crates (`dioxus-cli-opt` for asset optimization when a 0.8 release exists; it wa
   `resource(key, load)`, a `Copy` handle over one): views that load what they show, usually from a server function;
   the arguments are reactive (a route's parameter). Both are Solid Router's `query` cache (the router's
   `data::query`): a read within a few seconds of a preload is that preload's, `revalidate(keys)` makes the views
-  reading them load again, and a key no view has shown for a while loads again when read. A
+  reading them load again, and a key no view has shown for a while loads again when read. Mutations are actions
+  (lazuli-server's `action(name, mutate)`, Solid Router's `formAction`): `<form action={add} method="post">` submits
+  through the router (its fields read with serde as the input), the form is `aria-busy` until the action's
+  transition commits, and every query loads again when it is done; `submissions()` are its results and errors. A
   server renders with `render_to_string_async`: render, wait for the loads the render started, render again with
   them; the page carries what it loaded, and the client hydrates with it (no second fetch); later loads happen in the
   background. Installed, a typed URL gets only its data (`render_data_async`): the service worker asks the server for
@@ -157,8 +160,8 @@ crates (`dioxus-cli-opt` for asset optimization when a 0.8 release exists; it wa
   Blitz and the webview), and the router gives them `aria-current`/`data-active` and handles their clicks through
   the renderer's root events. The History API on the web (deep links), an in-app history natively; scroll
   restoration and link preloading (intent, tap, viewport, eager) on the web. `examples/router` checked in Chrome and
-  Blitz. The data layer: `query` (phase 3a), Solid's own tests for it passing on the port. Not yet: actions and forms
-  (3b), a server's responses to them (redirects, revalidation headers, the flash cookie: 3c), the platforms'
+  Blitz. The data layer: `query` (phase 3a) and actions (3b), Solid's own tests for them passing on the port. Not yet:
+  forms in Blitz and the webview (3b), a server's responses to queries and actions (redirects, revalidation headers, the flash cookie: 3c), the platforms'
   histories (Android's back, deep links: phase 4).
 * Code splitting: `lazy!(Page)` is a component whose code loads on the web when it is first shown: `Page` and what
   only it reaches are a module of their own (`port::split!`, which the backend splits at; `router.Page.js` beside

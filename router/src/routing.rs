@@ -16,14 +16,117 @@ fn encodeSegment(s: &str) -> String {
 }
 
 // ---------------------------------------------------------------------------
-// Lazy route subtrees (phase 2)
+// Lazy route subtrees
 // ---------------------------------------------------------------------------
 //
 // A `children` thunk (`() => import("./feature/routes")`) is a *boundary*: until it resolves, the compiled tree
-// carries a param-less catch-all placeholder branch under the boundary's pattern. `lazyBoundaries`,
-// `trackLazySubtrees`, `peekLazySubtrees`, `getLazyBoundary`, `resolveLazySubtree`, `unresolvedLazyMatches` and
-// `createLazyPlaceholder` are ported with phase 2; until then a lazy subtree is refused where it is met.
-fn lazyUnported() -> Thrown { Thrown::new(TypeError("lazuli-router: lazy route subtrees (`children: () => import(..)`) are not ported yet (router/PORTING.md, phase 2)".into())) }
+// carries a param-less catch-all placeholder branch under the boundary's pattern (splat-scored, so static siblings
+// still win). Resolution is append-only and cached per thunk, then a module-level version signal bumps and every
+// `branches()` consumer recompiles: matches, params, and route states all react. The placeholder parks the router's
+// matches until the table lands, which keeps the enclosing navigation transition pending.
+
+thread_local! {
+    static lazyBoundaries: RefCell<Vec<(usize, port::Obj<crate::types::LazyBoundary>)>> = const { RefCell::new(vec![]) };
+    // Module scope: boundary resolution is global, deterministic state (same thunk -> same routes). The counter is the
+    // source of truth; the client mirrors it into a signal for subscription.
+    static lazyTreeCounter: Cell<u64> = const { Cell::new(0) };
+    static lazyTreeVersion: RefCell<Option<lazuli::signals::signals::Signal>> = const { RefCell::new(None) };
+}
+fn versionSignal() -> lazuli::signals::signals::Signal {
+    lazyTreeVersion.with(|v| v.borrow_mut().get_or_insert_with(|| {
+        // (made outside any owner: it outlives every router)
+        runWithOwner(None, || Ok(lazuli::signals::signals::createSignal(Value::with_eq(0.0f64), None))).expect("routing.rs: the lazy tree version")
+    }).clone())
+}
+
+/// Reactive read of the lazy-subtree version: recompile compiled branches when it changes.
+pub fn trackLazySubtrees() -> R<u64> {
+    if isServer() { return Ok(lazyTreeCounter.with(|c| c.get())) }
+    Ok(versionSignal().0.get()?.get::<f64>() as u64)
+}
+
+/// Non-reactive read, for cache-busting outside the reactive graph (server collectors).
+pub fn peekLazySubtrees() -> u64 { lazyTreeCounter.with(|c| c.get()) }
+
+fn getLazyBoundary(thunk: &crate::types::LazyRouteChildren) -> port::Obj<crate::types::LazyBoundary> {
+    let key = thunk.key();
+    if let Some(r) = lazyBoundaries.with(|b| b.borrow().iter().find(|(k, _)| *k == key).map(|(_, r)| r.clone())) { return r }
+    let record = port::Obj::new(crate::types::LazyBoundary { thunk: thunk.clone(), promise: RefCell::new(None), resolved: RefCell::new(None), error: RefCell::new(None), sweep: Cell::new(false) });
+    lazyBoundaries.with(|b| b.borrow_mut().push((key, record.clone())));
+    record
+}
+
+/// What [`resolveLazySubtree`] gives: the routes once they are there, else the load in flight
+pub enum LazyResolution { Resolved(Vec<RouteDefinition>), Pending(port::Promise<crate::types::RouteDefs>) }
+
+/// Kicks (or joins) a boundary's resolution. Gives the resolved routes once available, the in-flight promise
+/// otherwise.
+///
+/// Failure contract (as solid's `lazy()`): each client router's async boundary reader retains the rejection as reactive
+/// error status. The shared record holds that rejection through the current turn for concurrent readers, then clears
+/// so a later tracked retry starts a fresh import. Commit is always async, even for thunks returning arrays, so the
+/// version bump never writes a signal from inside a render computation.
+pub fn resolveLazySubtree(record: &port::Obj<crate::types::LazyBoundary>) -> R<LazyResolution> {
+    if let Some(r) = record.resolved.borrow().clone() { return Ok(LazyResolution::Resolved(r)) }
+    if let Some(e) = record.error.borrow().clone() {
+        if !record.sweep.get() {
+            record.sweep.set(true);
+            let r = record.clone();
+            port::queue_microtask(move || { *r.error.borrow_mut() = None; r.sweep.set(false); });
+        }
+        return Err(e);
+    }
+    if let Some(p) = record.promise.borrow().clone() { return Ok(LazyResolution::Pending(p)) }
+    let (r1, r2) = (record.clone(), record.clone());
+    let p = record.thunk.load()?.then(
+        move |defs: crate::types::RouteDefs| {
+            *r1.resolved.borrow_mut() = Some(defs.0.clone());
+            let n = lazyTreeCounter.with(|c| { c.set(c.get() + 1); c.get() });
+            if !isServer() { let _ = (versionSignal().1)(lazuli::signals::core::types::WriteArg::Value(Value::with_eq(n as f64))); }
+            Ok(port::Next::Value(defs))
+        },
+        move |e: port::Thrown| {
+            if !isServer() {
+                *r2.error.borrow_mut() = Some(e.clone());
+                r2.sweep.set(true);
+                // Existing per-router async readers retain the rejection in their reactive error status. Hold the
+                // shared record through this turn so concurrent readers receive the same failure, then permit remounts
+                // and boundary resets to create a fresh import attempt.
+                let r3 = r2.clone();
+                port::queue_microtask(move || { *r3.error.borrow_mut() = None; r3.sweep.set(false); });
+            }
+            *r2.promise.borrow_mut() = None;
+            Err(e)
+        },
+    );
+    *record.promise.borrow_mut() = Some(p.clone());
+    Ok(LazyResolution::Pending(p))
+}
+
+/// The unresolved boundaries in a match chain. Rendering gates on these (the route-states memo suspends until they
+/// land) and a server's collector awaits them before its preload pass.
+pub fn unresolvedLazyMatches(matches: &[RouteMatch]) -> Vec<port::Obj<crate::types::LazyBoundary>> {
+    matches.iter().filter_map(|m| m.route.lazy.clone()).filter(|l| l.resolved.borrow().is_none()).collect()
+}
+
+fn createLazyPlaceholder(pattern: &str, record: &port::Obj<crate::types::LazyBoundary>) -> RouteDescription {
+    // The placeholder never renders and needs no component: `matches` parks on unresolved boundaries before route
+    // contexts are created (kicking the resolver as it does), and the version bump swaps in the real routes.
+    // `path + "/*"` with no splat name matches the boundary itself and everything beneath it without recording a
+    // param (createMatcher skips empty splat names).
+    let placeholderPattern = format!("{pattern}/*");
+    RouteDescription {
+        key: Value::keyed(record.clone()),
+        originalPath: "*".into(),
+        matcher: createMatcher(&placeholderPattern, None, None),
+        pattern: placeholderPattern,
+        component: None,
+        preload: None,
+        matchFilters: None,
+        info: None,
+        lazy: Some(record.clone()),
+    }
+}
 
 /// `createRoutes(routeDef, base = "")`: a route for each path the definition's patterns stand for
 pub fn createRoutes(routeDef: &RouteDefinition, base: &str) -> R<Vec<RouteDescription>> {
@@ -51,6 +154,7 @@ pub fn createRoutes(routeDef: &RouteDefinition, base: &str) -> R<Vec<RouteDescri
                 pattern,
                 // (the TS's routes carry no `matchFilters`: they are the matcher's)
                 matchFilters: None,
+                lazy: None,
             });
         }
     }
@@ -85,7 +189,22 @@ pub fn createBranches(routeDefs: &[RouteDefinition], base: &str, stack: &mut Vec
         for route in routes {
             stack.push(route.clone());
             let children: Option<Vec<RouteDefinition>> = match &def.children {
-                Some(RouteChildren::Lazy(_)) => return Err(lazyUnported()),
+                Some(RouteChildren::Lazy(thunk)) => {
+                    let record = getLazyBoundary(thunk);
+                    let resolved = record.resolved.borrow().clone();
+                    match resolved {
+                        Some(r) => if r.is_empty() { None } else { Some(r) },
+                        None => {
+                            // unresolved boundary: a catch-all placeholder holds its ground
+                            stack.push(createLazyPlaceholder(&route.pattern, &record));
+                            let b = createBranch(stack.clone(), branches.len());
+                            branches.push(b);
+                            stack.pop();
+                            stack.pop();
+                            continue;
+                        }
+                    }
+                }
                 Some(RouteChildren::One(c)) => Some(vec![(**c).clone()]),
                 Some(RouteChildren::Many(c)) if !c.is_empty() => Some(c.clone()),
                 _ => None,
@@ -467,7 +586,6 @@ pub fn createRouterContext(integration: RouterIntegration, branches: Func<dyn Fn
     // (the flash cookie, consumed eagerly on a server: the data layer's, phase 3)
 
     let routerOwner = getOwner();
-    // (lazy subtrees: their readers come with phase 2's lazy routes; `createBranches` refuses them until then)
 
     let transformUrl = options.transformUrl.clone();
     let br = branches.clone();
@@ -476,8 +594,46 @@ pub fn createRouterContext(integration: RouterIntegration, branches: Func<dyn Fn
         getRouteMatches(&br()?, &p)
     }));
 
+    // NotReadyError's source must be a reactive async node, not the raw promise: one reader per boundary for this
+    // router's owner, so rejection is delivered through the graph's error channel and resolution wakes the parked
+    // matches computation. `transparent`: the reader exists on the client only.
+    let lazyReaders: Rc<RefCell<Vec<(usize, lazuli::signals::signals::SourceAccessor)>>> = Rc::new(RefCell::new(vec![]));
+    let ro = routerOwner.clone();
+    let readLazySubtree = Rc::new(move |record: &port::Obj<crate::types::LazyBoundary>| -> R<()> {
+        let id = Value::keyed(record.clone());
+        let key = { let mut h = std::collections::hash_map::DefaultHasher::new(); std::hash::Hash::hash(&port::Key::key(&id), &mut h); std::hash::Hasher::finish(&h) as usize };
+        let existing = lazyReaders.borrow().iter().find(|(k, _)| *k == key).map(|(_, r)| r.clone());
+        let read = match existing {
+            Some(r) => r,
+            None => {
+                let rec = record.clone();
+                let r = runWithOwner(ro.clone(), || createMemo(Func::from_rc(Rc::new(move |_| Ok(match resolveLazySubtree(&rec)? {
+                    LazyResolution::Resolved(_) => Value::undefined(),
+                    LazyResolution::Pending(p) => Value::new(lazuli::signals::core::r#async::Flight::Promise(p.then_ok(|_| Ok(port::Next::Value(Value::undefined()))))),
+                }))), Some(&NodeOptions { transparent: true, name: Some("lazyRoutes".into()), ..Default::default() })))?;
+                lazyReaders.borrow_mut().push((key, r.clone()));
+                r
+            }
+        };
+        read.get().map(|_| ())
+    });
+
     let (mp, loc) = (matchPath.clone(), location.clone());
-    let matchesMemo = createMemo(Func::from_rc(Rc::new(move |_| Ok(Value::new(RouteMatches(mp(&loc.pathname()?)?))))), Some(&NodeOptions { name: Some("matches".into()), ..Default::default() }))?;
+    let matchesMemo = createMemo(Func::from_rc(Rc::new(move |_| {
+        let m = mp(&loc.pathname()?)?;
+        // An unresolved lazy subtree parks readers on not-ready semantics: the navigation transition (or the server's
+        // stream) holds until the table lands.
+        let pending = unresolvedLazyMatches(&m);
+        if !pending.is_empty() {
+            if isServer() {
+                // (the server parks on the boundaries' promises directly: lazuli-server's streaming render, phase 2d)
+                for b in &pending { resolveLazySubtree(b)?; }
+                return Err(port::Thrown::new(port::TypeError("lazuli-router: a lazy route subtree is not resolved yet, and the server render does not wait for it (phase 2d)".into())));
+            }
+            for b in &pending { readLazySubtree(b)?; }
+        }
+        Ok(Value::new(RouteMatches(m)))
+    })), Some(&NodeOptions { name: Some("matches".into()), ..Default::default() }))?;
     let matches: Func<dyn Fn() -> R<Vec<RouteMatch>>> = Func::from_rc(Rc::new(move || Ok(matchesMemo.get()?.get::<RouteMatches>().0)));
 
     let (src3, fl2) = (source.clone(), flushed.clone());

@@ -22,6 +22,10 @@ unsafe extern "C" {
     fn is_function(v: &JsValue) -> bool;
     #[link_name = "js:= ({})"]
     fn new_object() -> JsValue;
+    #[link_name = "js:= Promise.resolve($0)"]
+    fn promise_resolve(v: &JsValue) -> JsValue;
+    #[link_name = "js:= Array.isArray($0)"]
+    fn is_array(v: &JsValue) -> bool;
     #[link_name = "js:= ($0[$1] = $2, undefined)"]
     fn set_(o: &JsValue, k: &str, v: &JsValue);
     #[link_name = "js:= $0[$1]"]
@@ -42,6 +46,16 @@ fn install() {
         }),
         preloadArgs: Rc::new(|a: &RoutePreloadArgs| val(&unsafe { preload_obj(&out(&a.params.to_value()), &location_js(&a.location), a.intent.name()) })),
         location: Rc::new(|l| val(&location_js(l))),
+        // `Promise.resolve(record.thunk())`: the module's `default` or `routes`, or the array itself
+        lazyChildren: Rc::new(|thunk: &Value| {
+            let r = out(&thunk.call(&Value::undefined(), &[])?);
+            let p: port::Promise<Value> = port::Promise::from_js(crate::web::raw(&unsafe { promise_resolve(&r) }));
+            Ok(p.then_ok(|m: Value| {
+                let m = out(&m);
+                let defs = if unsafe { is_array(&m) } { m } else { let d = prop(&m, "default"); if !d.is_undefined() && !d.is_null() { d } else { let r = prop(&m, "routes"); if r.is_undefined() || r.is_null() { unsafe { crate::web::new_array() } } else { r } } };
+                Ok(port::Next::Value(lazuli_router::types::RouteDefs(definition_list(&defs)?)))
+            }))
+        }),
     });
 }
 
@@ -206,3 +220,10 @@ pub fn use_search_params() -> Result<JsValue, JsValue> {
     })) };
     Ok(a)
 }
+
+/// `defineRoutes(routes)`: TypeScript's typing device (keeps literal paths): the routes themselves
+#[wasm_bindgen(js_name = defineRoutes)]
+pub fn define_routes(routes: JsValue) -> JsValue { routes }
+/// `defineRoute(route)`: as `defineRoutes`, for one route
+#[wasm_bindgen(js_name = defineRoute)]
+pub fn define_route(route: JsValue) -> JsValue { route }

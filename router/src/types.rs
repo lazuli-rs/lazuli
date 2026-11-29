@@ -75,8 +75,21 @@ pub struct RouteDescription {
     pub matchFilters: Option<MatchFilters>,
     /// `info?: RouteInfo`: the app's own data
     pub info: Option<Value>,
-    // `lazy?: LazyBoundary`: lazy subtrees come with phase 2
+    /// present on the placeholder that stands in for an unresolved lazy subtree
+    pub lazy: Option<port::Obj<LazyBoundary>>,
 }
+
+/// `LazyBoundary`: a lazy subtree's resolution, shared per thunk
+pub struct LazyBoundary {
+    pub thunk: LazyRouteChildren,
+    pub promise: std::cell::RefCell<Option<port::Promise<RouteDefs>>>,
+    pub resolved: std::cell::RefCell<Option<Vec<RouteDefinition>>>,
+    pub error: std::cell::RefCell<Option<port::Thrown>>,
+    pub sweep: std::cell::Cell<bool>,
+}
+#[cfg(not(limonite))]
+impl port::Trace for LazyBoundary {}
+impl port::WeakKeyed for LazyBoundary {}
 
 #[cfg(not(limonite))]
 impl port::Trace for RouteDescription {
@@ -102,9 +115,36 @@ pub enum RoutePath { One(String), Many(Vec<String>) }
 pub enum RouteChildren {
     One(Box<RouteDefinition>),
     Many(Vec<RouteDefinition>),
-    /// `() => import("./feature/routes")`: a lazy subtree (phase 2)
-    Lazy(Value),
+    /// `() => import("./feature/routes")`: a lazy subtree
+    Lazy(LazyRouteChildren),
 }
+
+/// `LazyRouteChildren`: what loads a lazy subtree's definitions. A Rust function giving a promise of them, or a
+/// function value from elsewhere (on the web a JS function, which the JS edge calls: its module's `default` or
+/// `routes`, or an array)
+#[derive(Clone)]
+pub enum LazyRouteChildren {
+    Rust(Func<dyn Fn() -> R<port::Promise<RouteDefs>>>),
+    Value(Value),
+}
+impl LazyRouteChildren {
+    /// its identity (a boundary per thunk)
+    pub fn key(&self) -> usize { match self { LazyRouteChildren::Rust(f) => f.addr(), LazyRouteChildren::Value(v) => { let mut h = std::collections::hash_map::DefaultHasher::new(); std::hash::Hash::hash(&port::Key::key(v), &mut h); std::hash::Hasher::finish(&h) as usize } } }
+    /// `Promise.resolve(thunk())`, as definitions
+    pub fn load(&self) -> R<port::Promise<RouteDefs>> {
+        match self {
+            LazyRouteChildren::Rust(f) => f(),
+            LazyRouteChildren::Value(v) => {
+                let js = js_conversions().ok_or_else(|| port::Thrown::new(port::TypeError("lazuli-router: lazy route children that are not a Rust function need the JS edge (lazuli-signals-js)".into())))?;
+                (js.lazyChildren)(v)
+            }
+        }
+    }
+}
+
+/// Route definitions as one value (what a lazy subtree resolves to)
+#[derive(Clone, Default)]
+pub struct RouteDefs(pub Vec<RouteDefinition>);
 
 /// `RouteDefinition`
 #[derive(Clone)]
@@ -360,6 +400,8 @@ pub struct JsConversions {
     pub props: Rc<dyn Fn(&RouteSectionProps) -> Value>,
     pub preloadArgs: Rc<dyn Fn(&RoutePreloadArgs) -> Value>,
     pub location: Rc<dyn Fn(&Location) -> Value>,
+    /// a lazy subtree's thunk called, and what it resolves to as definitions
+    pub lazyChildren: Rc<dyn Fn(&Value) -> R<port::Promise<RouteDefs>>>,
 }
 thread_local! { static JS: std::cell::RefCell<Option<Rc<JsConversions>>> = const { std::cell::RefCell::new(None) }; }
 /// (the JS edge) how props, preload arguments and locations look to JS
@@ -400,3 +442,6 @@ impl RoutePreload {
         }
     }
 }
+
+#[cfg(not(limonite))]
+impl port::Trace for RouteDefs {}

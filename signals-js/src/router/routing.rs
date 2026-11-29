@@ -50,7 +50,7 @@ fn definition_of(d: &JsValue, pathless: bool) -> R<RouteDefinition> {
     else { Some(RoutePath::One(unsafe { to_string(&p) })) };
     let c = prop(d, "children");
     let children = if c.is_undefined() || c.is_null() { None }
-        else if unsafe { is_fn(&c) } { Some(RouteChildren::Lazy(val(&c))) }
+        else if unsafe { is_fn(&c) } { Some(RouteChildren::Lazy(lazuli_router::types::LazyRouteChildren::Value(val(&c)))) }
         else if unsafe { is_array(&c) } {
             // (a child that is not an object is skipped, as the TS's `def && typeof def === "object"`)
             Some(RouteChildren::Many(items(&c).iter().filter(|x| unsafe { is_object(x) }).map(|x| definition_of(x, pathless)).collect::<R<_>>()?))
@@ -110,6 +110,7 @@ fn route_of(o: &JsValue) -> RouteDescription {
         preload: preload_of(prop(o, "preload")),
         info: opt(prop(o, "info")),
         matchFilters: None,
+        lazy: None,
         matcher: Func::from_rc(Rc::new(move |location: &str| {
             let f = func(&prop(&obj, "matcher"));
             Ok(path_match_of(&out(&call1(&f, &JsValue::from_str(location))?)))

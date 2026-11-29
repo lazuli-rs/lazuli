@@ -167,13 +167,16 @@ pub fn createRouter(config: RouterConfig) -> R<RouterInstance> {
     let basePath = config.base.clone().unwrap_or_default().trim_end_matches('/').to_string();
     // Routes are immutable per instance, so compilation is shared by every mount, request, and `match()` call.
     // (Recompiled when a lazy subtree resolves: lazy subtrees come later.)
-    let compiled: Rc<RefCell<Option<Vec<Branch>>>> = Rc::new(RefCell::new(None));
+    // Recompiled only when a lazy subtree resolves (append-only: resolution, not mutation). Reading the version inside
+    // a computation subscribes it; plain calls just see current state.
+    let compiled: Rc<RefCell<Option<(u64, Vec<Branch>)>>> = Rc::new(RefCell::new(None));
     let (routes, bp) = (config.routes.clone(), basePath.clone());
     let branches: Func<dyn Fn() -> R<Vec<Branch>>> = Func::from_rc(Rc::new(move || {
-        if let Some(b) = compiled.borrow().clone() { return Ok(b) }
+        let version = crate::routing::trackLazySubtrees()?;
+        if let Some((v, b)) = compiled.borrow().clone() { if v == version { return Ok(b) } }
         let (mut stack, mut out) = (vec![], vec![]);
         createBranches(&routes, &bp, &mut stack, &mut out)?;
-        *compiled.borrow_mut() = Some(out.clone());
+        *compiled.borrow_mut() = Some((version, out.clone()));
         Ok(out)
     }));
     let (b1, tu) = (branches.clone(), config.transformUrl.clone());

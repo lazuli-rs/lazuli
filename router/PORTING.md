@@ -72,6 +72,9 @@ starts with the same), and clears it. `examples/data`: its server test posts the
 check posts it, loads `/`, and the page hydrates showing the submission. **Phase 3 done** but single flight and
 data-only requests (decided with the user: later, ROADMAP) and `liveQuery`.
 
+**Phase 4 begun:** links out of the app open in the system browser natively (`blitz/tests/links.rs`; the webview
+checked hidden). Next: deep links and Android's back button.
+
 Lazuli's router was its own (about 200 lines, in Solid Router 0.8's shape: `<Routes>`, `<Route>`, `<A>`). This plan
 replaced it with a port of **`@solidjs/router` 2.0.1** (github.com/solidjs/solid-router at
 `7347290`, 2026-11-19), the router made for Solid 2.0, kept close to its source the way `lazuli-signals` keeps to
@@ -273,8 +276,10 @@ As `signals/PORTING.md`'s: what differs from the TypeScript, and why.
 * **Native documents have no address:** Blitz's and the webview's elements resolve links against
   `http://localhost/`, so the router manages the app's own paths and another origin is an external link. Blitz gains
   document listeners (after bubbling) and `preventDefault`. The webview's handlers run after the page's event is over,
-  so (decided with the user) its page stops every link click inside the app and the router decides here; a link
-  nothing in the app handles says it can't open yet (phase 4 opens external links in the system browser). Neither has a
+  so (decided with the user) its page stops every link click inside the app and the router decides here. A link out
+  of the app (another origin, `mailto:`, `tel:`, `sms:`: `lazuli_universal::claims::outside_link`) opens with the
+  system, in Blitz and the webview alike (the `webbrowser` crate; a test replaces the opener, `set_link_opener`); one
+  of the app's own paths that nothing takes, or a `download`, says it can't open. Neither has a
   viewport observer or idle callback yet: `viewportPreload` says so there.
 * **The non-`Proxy` wrappers** (`utils.paramsWrapper`, `utils.queryWrapper`, for JS engines without `Proxy`) are
   ported, but the JS edge doesn't pass a JS history's yet (they take the branches as JS objects): `factory.spec`'s

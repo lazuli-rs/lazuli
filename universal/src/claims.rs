@@ -144,3 +144,18 @@ thread_local! { static ROOT_EVENTS: RefCell<Option<Rc<dyn RootEvents>>> = const 
 /// (a renderer) where root events come from: the page (the web), the window's document (Blitz, the webview)
 pub fn set_root_events(e: Rc<dyn RootEvents>) { ROOT_EVENTS.with(|r| *r.borrow_mut() = Some(e)) }
 pub fn root_events() -> Option<Rc<dyn RootEvents>> { ROOT_EVENTS.with(|r| r.borrow().clone()) }
+
+/// Whether a link leaves the app (a native window's: its document is `http://localhost/`, the app's own paths): its
+/// address when it does (another origin over HTTP, `mailto:`, `tel:`, `sms:`), which the host opens with the system
+/// (the browser, the mail app); `None` for one of the app's own paths, or what can't be opened
+pub fn outside_link(href: &str, base: &str) -> Option<String> {
+    let url = port::URL::new(href, Some(base)).ok()?;
+    match url.protocol().as_str() {
+        "http:" | "https:" => {
+            let here = port::URL::new(base, None).ok()?;
+            (url.origin() != here.origin()).then(|| url.href())
+        }
+        "mailto:" | "tel:" | "sms:" => Some(url.href()),
+        _ => None,
+    }
+}

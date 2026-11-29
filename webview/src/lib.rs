@@ -234,7 +234,14 @@ fn deliver_root(page: &Rc<Page>, msg: &J) {
         if kind == "submit" {
             port::console::error("lazuli-webview: this form can't submit from the app yet (no action handles it, and the app's page is its only page: bind it to an action, or handle on:submit)", &[]);
         } else {
-            port::console::error("lazuli-webview: this link can't open from the app yet (an external URL, a `target` or a `download`, or no router to navigate: the app's page is its only page)", &[]);
+            // a link out of the app opens with the system (the browser, the mail app); one of the app's own paths with
+            // no router to take it, or a download, can't open
+            let a = ev.path.iter().find_map(|id| page.nodes.borrow().get(id).filter(|n| n.tag == "a").map(|n| n.attrs.clone()));
+            let attr = |k: &str| a.as_ref().and_then(|a| a.iter().find(|(n, _)| n == k).map(|(_, v)| v.clone()));
+            match attr("href").filter(|_| attr("download").is_none()).and_then(|h| lazuli_universal::claims::outside_link(&h, "http://localhost/")) {
+                Some(url) => open_outside(&url),
+                None => port::console::error("lazuli-webview: this link can't open from the app (one of its own paths with no router to take it, or a `download`: the app's page is its only page)", &[]),
+            }
         }
     }
 }
@@ -324,6 +331,16 @@ thread_local! { static PAGE: RefCell<Option<Rc<Page>>> = const { RefCell::new(No
 pub fn focus(node: &Value) {
     let Some(id) = node_id(node) else { return };
     PAGE.with(|p| if let Some(p) = p.borrow().as_ref() { p.op(json!(["f", id])) });
+}
+
+thread_local! { static OPENER: RefCell<Option<Rc<dyn Fn(&str)>>> = const { RefCell::new(None) }; }
+/// Where a link out of the app goes: the system's browser (or mail app); a test replaces it. With
+/// `LAZULI_WEBVIEW_TEST` set, the host prints what it would open instead (a check opens nothing).
+pub fn set_link_opener(f: Option<Rc<dyn Fn(&str)>>) { OPENER.with(|o| *o.borrow_mut() = f) }
+fn open_outside(url: &str) {
+    if let Some(f) = OPENER.with(|o| o.borrow().clone()) { return f(url) }
+    if std::env::var_os("LAZULI_WEBVIEW_TEST").is_some() { return println!("lazuli-webview: opens {url} outside the app") }
+    if let Err(e) = webbrowser::open(url) { port::console::error(&format!("lazuli-webview: {url} could not be opened: {e}"), &[]) }
 }
 
 /// What the event loop is told

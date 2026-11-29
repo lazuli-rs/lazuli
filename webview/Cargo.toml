@@ -8,6 +8,8 @@ publish = false
 
 [dependencies]
 limonite-port = "0.1"
+# (a link out of the app opens in the system browser)
+webbrowser = "1"
 lazuli-signals = { path = "../signals" }
 lazuli-universal = { path = "../universal" }
 wry = "0.58"

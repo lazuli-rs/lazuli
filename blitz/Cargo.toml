@@ -10,6 +10,8 @@ publish = false
 # (lazuli/README.md, "Native on a real platform").
 [dependencies]
 limonite-port = "0.1"
+# (a link out of the app opens in the system browser)
+webbrowser = "1"
 lazuli-signals = { path = "../signals" }
 lazuli-universal = { path = "../universal" }
 gcmodule = { version = "0.3", default-features = false, features = ["derive"] }

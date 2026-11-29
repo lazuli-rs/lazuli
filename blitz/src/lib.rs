@@ -70,8 +70,9 @@ pub(crate) struct HostInner {
     pub(crate) submitted: std::sync::Arc<std::sync::Mutex<Vec<FormPost>>>,
 }
 
-/// A form Blitz submitted (a POST: its navigation provider got the action and the fields it read from the form)
-pub(crate) struct FormPost { fields: Vec<(String, String)>, files: bool }
+/// What Blitz did by itself while it handled an event: a form it submitted (a POST: its navigation provider got the
+/// action and the fields it read from the form), or a link it followed (a GET: the URL)
+pub(crate) enum FormPost { Form { fields: Vec<(String, String)>, files: bool }, Link(String) }
 /// A form's submit as the router hears it: the button that submitted it, and its fields
 pub(crate) struct Submit { pub(crate) submitter: Option<NodeId>, pub(crate) fields: Vec<(String, String)>, pub(crate) files: bool }
 
@@ -82,13 +83,25 @@ struct Navigations(std::sync::Arc<std::sync::Mutex<Vec<FormPost>>>);
 impl blitz_traits::navigation::NavigationProvider for Navigations {
     fn navigate_to(&self, options: blitz_traits::navigation::NavigationOptions) {
         use blitz_traits::net::{Body, EntryValue};
-        if let Body::Form(form) = options.document_resource {
-            let mut files = false;
-            let fields = form.0.into_iter().filter_map(|e| match e.value { EntryValue::String(v) => Some((e.name, v)), _ => { files = true; None } }).collect();
-            if let Ok(mut s) = self.0.lock() { s.push(FormPost { fields, files }) }
-        }
+        let post = match options.document_resource {
+            Body::Form(form) => {
+                let mut files = false;
+                let fields = form.0.into_iter().filter_map(|e| match e.value { EntryValue::String(v) => Some((e.name, v)), _ => { files = true; None } }).collect();
+                FormPost::Form { fields, files }
+            }
+            _ => FormPost::Link(options.url.to_string()),
+        };
+        if let Ok(mut s) = self.0.lock() { s.push(post) }
     }
 }
+thread_local! { static OPENER: RefCell<Option<Rc<dyn Fn(&str)>>> = const { RefCell::new(None) }; }
+/// Where a link out of the app goes: the system's browser (or mail app); a test replaces it
+pub fn set_link_opener(f: Option<Rc<dyn Fn(&str)>>) { OPENER.with(|o| *o.borrow_mut() = f) }
+fn open_outside(url: &str) {
+    if let Some(f) = OPENER.with(|o| o.borrow().clone()) { return f(url) }
+    if let Err(e) = webbrowser::open(url) { port::console::error(&format!("lazuli-blitz: {url} could not be opened: {e}"), &[]) }
+}
+
 impl Default for Host { fn default() -> Self { Host::new() } }
 impl Host {
     /// An empty document with Blitz's default user-agent stylesheet
@@ -186,6 +199,11 @@ impl Host {
     fn deliver_submits(&self, chains: &[Vec<NodeId>]) {
         let posts: Vec<FormPost> = self.0.submitted.lock().map(|mut s| std::mem::take(&mut *s)).unwrap_or_default();
         for post in posts {
+            // a link Blitz followed: one out of the app opens with the system (the app's own paths are the router's)
+            let (fields, files) = match post {
+                FormPost::Link(url) => { if let Some(u) = lazuli_universal::claims::outside_link(&url, "http://localhost/") { open_outside(&u) } continue }
+                FormPost::Form { fields, files } => (fields, files),
+            };
             let tag = |id: NodeId| self.0.doc.borrow().get_node(id).and_then(|n| n.element_data().map(|e| e.name.local.to_string())).unwrap_or_default();
             let Some((chain, at)) = chains.iter().rev().find_map(|c| c.iter().position(|&id| tag(id) == "form").map(|i| (c, i))) else {
                 port::console::error("lazuli-blitz: a form was submitted, but not from an element inside it (a control linked by `form=`): it can't reach the app yet", &[]);
@@ -193,7 +211,7 @@ impl Host {
             };
             let submitter = chain.first().copied().filter(|&id| matches!(tag(id).as_str(), "button" | "input") && at > 0);
             let prevented = Rc::new(Cell::new(false));
-            let ev = render::RootEv { host: self.clone(), chain: chain[at..].to_vec(), dom: None, prevented: prevented.clone(), submit: Some(Submit { submitter, fields: post.fields, files: post.files }) };
+            let ev = render::RootEv { host: self.clone(), chain: chain[at..].to_vec(), dom: None, prevented: prevented.clone(), submit: Some(Submit { submitter, fields, files }) };
             let roots: Vec<lazuli_universal::claims::RootListener> = self.0.root_listeners.borrow().iter().filter(|(_, n, _)| n == "submit").map(|(_, _, f)| f.clone()).collect();
             for f in roots { if let Err(e) = f(&ev) { port::console::error("lazuli-blitz: a document listener threw:", &[port::Value::new(e)]) } }
             if !prevented.get() {

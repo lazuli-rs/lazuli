@@ -1,17 +1,25 @@
 //! Port of `src/data/events.ts` (Solid Router 2.0.1): the router's native events. Clicks on the anchors the router
 //! manages navigate in the app, through the renderer's root events (`lazuli_universal::claims::root_events`). Form
-//! submits are the data layer's (actions, phase 3); link preload strategies come with `preload.ts`.
+//! submits are the data layer's (actions, phase 3). Link preload strategies (`preload.rs`) get the anchors the router
+//! manages through a `LinkPreloadContext`.
 use crate::routing::RouterContext;
-use crate::types::{NavigateOptions, NavigateTo};
+use crate::types::{LinkPreload, LinkPreloadContext, NavigateOptions, NavigateTo};
 use crate::utils::isUnderBase;
 use lazuli::signals::core::R;
 use lazuli::signals::signals::onCleanup;
 use lazuli::universal::claims::{root_events, Element, RootEvent};
 use port::{Thrown, TypeError, URL};
+use std::cell::RefCell;
 use std::rc::Rc;
 
-/// `setupNativeEvents({ explicitLinks })(router)`
-pub fn setupNativeEvents(explicitLinks: bool, router: &RouterContext) -> R<()> {
+/// Route preloading for link strategies, through a slot rather than an import: a strategy installs it when it runs
+/// (`preload.rs`), so an app with no strategy and no `usePreloadRoute` never ships route preloading.
+pub type LinkPreloader = Rc<dyn Fn(&RouterContext, &URL, bool) -> R<()>>;
+thread_local! { static LINK_PRELOADER: RefCell<Option<LinkPreloader>> = const { RefCell::new(None) }; }
+pub fn setLinkPreloader(preloader: Option<LinkPreloader>) { LINK_PRELOADER.with(|l| *l.borrow_mut() = preloader) }
+
+/// `setupNativeEvents({ preload, explicitLinks })(router)`
+pub fn setupNativeEvents(preload: &[LinkPreload], explicitLinks: bool, router: &RouterContext) -> R<()> {
     let Some(events) = root_events() else {
         return Err(Thrown::new(TypeError("lazuli-router: this renderer delivers no root events, so links cannot navigate in the app (lazuli_universal::claims::set_root_events)".into())));
     };
@@ -21,7 +29,7 @@ pub fn setupNativeEvents(explicitLinks: bool, router: &RouterContext) -> R<()> {
 
     // The anchor's URL when the router manages it
     let (h, bp) = (host.clone(), basePath.clone());
-    let anchorUrl = move |a: &Element| -> Option<URL> {
+    let anchorUrl: Rc<dyn Fn(&Element) -> Option<URL>> = Rc::new(move |a: &Element| -> Option<URL> {
         if explicitLinks && !a.hasAttribute("link") { return None }
         let href = a.getAttribute("href");
         let target = a.getAttribute("target").unwrap_or_default();
@@ -32,17 +40,19 @@ pub fn setupNativeEvents(explicitLinks: bool, router: &RouterContext) -> R<()> {
         if url.protocol() != "https:" && url.protocol() != "http:" { return None }
         if url.origin() != h.origin() || !isUnderBase(&url.pathname(), &bp) { return None }
         Some(url)
-    };
-    let h2 = host.clone();
-    let findAnchor = move |evt: &dyn RootEvent| -> Option<(Element, URL)> {
+    });
+    // no button or modifier gate: focus and touch events carry neither
+    let (h2, au) = (host.clone(), anchorUrl.clone());
+    let findAnchor: Rc<dyn Fn(&dyn RootEvent) -> Option<(Element, URL)>> = Rc::new(move |evt: &dyn RootEvent| {
         let a = evt.path().into_iter().map(|n| Element { node: n, host: h2.clone() }).find(|e| e.tag() == "a")?;
-        let url = anchorUrl(&a)?;
+        let url = au(&a)?;
         Some((a, url))
-    };
+    });
+    let fa = findAnchor.clone();
     let (rs, nav) = (router.clone(), navigateFromRoute.clone());
     let handleAnchorClick = Rc::new(move |evt: &dyn RootEvent| -> R<()> {
         if evt.default_prevented() || evt.button() != 0 || evt.modified() { return Ok(()) }
-        let Some((a, url)) = findAnchor(evt) else { return Ok(()) };
+        let Some((a, url)) = fa(evt) else { return Ok(()) };
         let to = (rs.parsePath)(&(url.pathname() + &url.search() + &url.hash()))?;
         let state = a.getAttribute("state");
         evt.prevent_default();
@@ -57,5 +67,15 @@ pub fn setupNativeEvents(explicitLinks: bool, router: &RouterContext) -> R<()> {
     let stop = events.listen("click", handleAnchorClick);
     // (submit: `formHandler`, the data layer's, phase 3)
     onCleanup(stop)?;
+    let r2 = router.clone();
+    let ctx = LinkPreloadContext {
+        anchor: findAnchor,
+        url: anchorUrl,
+        preload: Rc::new(move |url: &URL, data: bool| {
+            let p = LINK_PRELOADER.with(|l| l.borrow().clone());
+            match p { Some(p) => p(&r2, url, data), None => Err(Thrown::new(TypeError("lazuli-router: no link preloader installed (a strategy installs it with setLinkPreloader)".into()))) }
+        }),
+    };
+    for strategy in preload { strategy(&ctx)? }
     Ok(())
 }

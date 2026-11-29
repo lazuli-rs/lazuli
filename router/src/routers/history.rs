@@ -36,7 +36,7 @@ fn noBrowser(what: &str) -> Thrown {
 
 /// The browser: `window.history`, `location`, the page's events and scrolling (the web build only)
 #[cfg(limonite)]
-mod browser {
+pub(crate) mod browser {
     #![allow(improper_ctypes)]
     use port::web::{value_from_js, value_to_js, Js};
     use port::Value;

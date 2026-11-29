@@ -102,10 +102,34 @@ pub trait RootEvent {
 }
 /// A root listener: and the function that removes it
 pub type RootListener = Rc<dyn Fn(&dyn RootEvent) -> R<()>>;
-/// What a renderer brings for root events: `listen("click" | "submit", handler)`, and its element answers
+/// What a renderer brings for root events: `listen(kind, handler)` (`click`, `submit`; for link preloading
+/// `focusin`, `touchstart`, `mousemove`, `pointerdown`), its element answers, and what link preload strategies ask
+/// of the page (whether an element is in view, whether the page has loaded, idle time, the user's data saving)
 pub trait RootEvents {
     fn listen(&self, kind: &str, handler: RootListener) -> Func<dyn Fn() -> R<()>>;
     fn host(&self) -> Rc<dyn ElementHost>;
+    /// An observer of when elements enter and leave the viewport (the web's `IntersectionObserver`): `on` gets each
+    /// change as `(element, isIntersecting)`. `Ok(None)` where the platform could have one and this page has none
+    /// (a browser without it: the strategy preloads nothing, as the TS); a renderer that can't tell says so.
+    fn viewport_observer(&self, _on: ViewportCallback, _root_margin: Option<&str>) -> R<Option<Rc<dyn ViewportObserver>>> {
+        Err(port::Thrown::new(port::TypeError("this renderer can't tell when an element is in view, so viewportPreload can't work here (lazuli_universal::claims::RootEvents::viewport_observer)".into())))
+    }
+    /// whether the user asked to save data, or the connection is 2g (the Network Information API, where there is one)
+    fn save_data(&self) -> bool { false }
+    /// runs `f` when the page is next idle (`requestIdleCallback`, else a timeout)
+    fn when_idle(&self, f: Box<dyn FnOnce()>) { port::set_timeout(f, 0.0); }
+    /// whether the page has loaded (`document.readyState === "complete"`): a native window's document has
+    fn loaded(&self) -> bool { true }
+    /// `f` once the page loads (the window's `load` event), and the function that stops waiting
+    fn on_load(&self, _f: Rc<dyn Fn()>) -> Func<dyn Fn() -> R<()>> { Func::from_rc(Rc::new(|| Ok(()))) }
+}
+/// what a viewport observer reports: each change, as `(element, isIntersecting)`
+pub type ViewportCallback = Rc<dyn Fn(Vec<(Value, bool)>)>;
+/// `IntersectionObserver`'s `observe`, `unobserve`, `disconnect`
+pub trait ViewportObserver {
+    fn observe(&self, node: &Value);
+    fn unobserve(&self, node: &Value);
+    fn disconnect(&self);
 }
 thread_local! { static ROOT_EVENTS: RefCell<Option<Rc<dyn RootEvents>>> = const { RefCell::new(None) }; }
 /// (a renderer) where root events come from: the page (the web), the window's document (Blitz, the webview)

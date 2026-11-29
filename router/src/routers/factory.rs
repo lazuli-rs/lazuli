@@ -1,8 +1,6 @@
 //! Port of `src/routers/factory.tsx` (Solid Router 2.0.1): `createRouter`, the router instance and its component.
 //!
-//! Not here yet: link claims, native events and preloading (`setupNativeEvents`, `setupLinkClaims`,
-//! `setupServerLinkClaims`, `preloadLinks`, `explicitLinks`, `links`), single-flight data
-//! (`setupFlightDataConsumer`) and scroll restoration: phase 2c (and the data layer's, phase 3). The typed `paths`
+//! Not here yet: single-flight data (`setupFlightDataConsumer`, the data layer's, phase 3). The typed `paths`
 //! come with `routes!` (phase 2d). `defineRoutes`/`defineRoute` are TypeScript's typing devices (identity functions).
 use super::components::{provide, Root, Routes};
 use super::history::{memoryHistory, RouterHistory};
@@ -36,6 +34,13 @@ pub struct RouterConfig {
     pub explicitLinks: bool,
     /// a links plugin: more state on claimed anchors (`pendingLinks`: `data-pending`)
     pub links: Option<crate::claims::LinksPlugin>,
+    /// explicit scroll restoration for back/forward navigation (`routers/scrollRestoration`): on by default where
+    /// the history is the browser's default one (no `history` given, on the web); natively it is the browser's and
+    /// says so
+    pub scrollRestoration: Option<bool>,
+    /// link preload strategies (`intentPreload(..)`, `tapPreload(..)`, `viewportPreload(..)`, `eagerPreload(..)`):
+    /// none by default, so nothing preloads
+    pub preloadLinks: Vec<crate::types::LinkPreload>,
 }
 
 /// `RouterProps`
@@ -197,8 +202,20 @@ pub fn createRouter(config: RouterConfig) -> R<RouterInstance> {
             lazuli::port::console::warn("Mounting a router inside another router is not supported. Compose route trees in one createRouter config instead.", &[]);
         }
         let root = props.children.clone();
-        // (scroll restoration wraps the history here: phase 2c)
-        let history = cfg.history.clone();
+        let mut history = cfg.history.clone();
+        let mut restoration = None;
+        if !isServer() && cfg.scrollRestoration.unwrap_or(history.is_none() && cfg!(limonite)) {
+            let r = super::scrollRestoration::createScrollRestoration(lazuli::view::isHydrating())?;
+            let h = match history {
+                Some(h) => h,
+                #[cfg(limonite)]
+                None => super::history::browserHistory()?,
+                #[cfg(not(limonite))]
+                None => unreachable!("createScrollRestoration refuses natively"),
+            };
+            history = Some(super::scrollRestoration::withScrollRestoration(h, r.clone()));
+            restoration = Some(r);
+        }
         let integration = if isServer() {
             staticIntegration(serverPage(props.url.as_deref())?, cfg.history.as_ref().and_then(|h| h.utils.clone()))
         } else {
@@ -219,14 +236,18 @@ pub fn createRouter(config: RouterConfig) -> R<RouterInstance> {
             transformUrl: cfg.transformUrl.clone(),
         })?;
         if !isServer() {
-            crate::data::events::setupNativeEvents(cfg.explicitLinks, &routerState)?;
+            crate::data::events::setupNativeEvents(&cfg.preloadLinks, cfg.explicitLinks, &routerState)?;
             crate::claims::setupLinkClaims(&routerState, cfg.explicitLinks, cfg.links.clone())?;
-            // (single-flight data: the data layer's, phase 3; scroll restoration: with preload.ts)
+            // (single-flight data: the data layer's, phase 3)
+            if let Some(r) = &restoration { (r.create)()? }
         } else if cfg.history.as_ref().and_then(|h| h.utils.as_ref()).and_then(|u| u.renderPath.clone()).is_none() {
             // hash routing renders `#/path` hrefs, which all resolve to the server's one path
             let page = match serverPage(props.url.as_deref())? { Some(p) => p, None => URL::new(mockBase, None)? };
             crate::claims::setupServerLinkClaims(&routerState, cfg.explicitLinks, &page)?;
         }
+        // Registered on both sides, outside the client-only branch: an owned onSettled takes a hydration id on the
+        // server too, so the ids line up. A no-op when the arrival is left to the browser's native restore.
+        onSettled(Func::from_rc(Rc::new(move || { if let Some(r) = &restoration { (r.settled)() } Ok(None) })))?;
         let (rs, rs2, b3, preload) = (routerState.clone(), routerState.clone(), b2.clone(), cfg.preload.clone());
         provide(&RouterContextObj(), Value::new(routerState), move || {
             let (rs3, b4, c3) = (rs2.clone(), b3.clone(), context.clone());

@@ -3,7 +3,7 @@
 //! only exist for TypeScript's checking (`PathParams`, `TypedPath`, `RouteProps`, ...) are Lazuli's `routes!` in Rust
 //! (PORTING.md, phase 4).
 use lazuli::signals::core::R;
-use port::{Func, Map, RegExp, Value};
+use port::{Func, Map, RegExp, Value, URL};
 use std::rc::Rc;
 
 /// `Params = Record<string, string | undefined>`: a match's params, in the order they were matched
@@ -443,3 +443,16 @@ impl RoutePreload {
 
 #[cfg(not(limonite))]
 impl port::Trace for RouteDefs {}
+
+/// `LinkPreloadContext`: what a link preload strategy gets from the router's native events. `anchor(evt)` is the
+/// anchor the router manages on the event's path, with its URL; `url(a)` an anchor's URL when the router manages it;
+/// `preload(url, data)` warms that URL's routes (their code, and with `data` their `preload` functions).
+#[derive(Clone)]
+pub struct LinkPreloadContext {
+    pub anchor: Rc<dyn Fn(&dyn lazuli::universal::claims::RootEvent) -> Option<(lazuli::universal::claims::Element, URL)>>,
+    pub url: Rc<dyn Fn(&lazuli::universal::claims::Element) -> Option<URL>>,
+    pub preload: Rc<dyn Fn(&URL, bool) -> R<()>>,
+}
+/// `LinkPreload`: a link preload strategy for the router's `preloadLinks` (`intentPreload()`, `tapPreload()`,
+/// `viewportPreload()`, `eagerPreload()`), run when the router sets up on the client
+pub type LinkPreload = Func<dyn Fn(&LinkPreloadContext) -> R<()>>;

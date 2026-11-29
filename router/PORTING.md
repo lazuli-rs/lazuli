@@ -9,12 +9,13 @@ core (contexts, hooks, `createLocation`, `createRouterContext` and navigation, `
 `routers/factory.tsx`, `components.tsx`, lazy subtrees; with the router itself on the port, `router.spec` 28/28,
 `navigate-commit` 15/15, `navigate-relative` 9/9, `routes-disposal` 2/2, `param-reuse` 1/1, `is-routing` 1/1 (all gated in
 `check.mjs router`), `lazy-routes` 5/8 (its other two pass alone: the file's `usePreloadRoute` test, 2c's, halts reactivity
-for the rest). **Phase 2c in progress:** `claims.ts` (`src/claims.rs`) and `data/events.ts`'s link clicks
-(`src/data/events.rs`), over a renderer seam in `lazuli-universal` (`claims`: `withClaims`, `ElementHost`, `RootEvents`)
-that `lazuli-web` and `lazuli-ssr` install; `client-navigation` 6/6 and `pending-opt-in` 6/6 are gated, and
-`claims.spec` passes 33 of 36 run one by one (its `paths` test, 2d's, halts reactivity for the tests after it, as it
-does with Solid's own signals; the other two are in the ledger). Still to do in 2c: `preload.ts`, scroll restoration,
-form submits' delegation (with phase 3's actions), and Blitz's and the webview's hosts. Apps still use the router in
+for the rest). **Phase 2c in progress:** `claims.ts` (`src/claims.rs`), `data/events.ts`'s link clicks
+(`src/data/events.rs`), `preload.ts` (`src/preload.rs`) and `routers/scrollRestoration.ts`, over a renderer seam in
+`lazuli-universal` (`claims`: `withClaims`, `ElementHost`, `RootEvents`) that `lazuli-web` and `lazuli-ssr` install.
+Gated: `client-navigation` 6/6, `pending-opt-in` 6/6, `claims.spec` 33/36 (its `paths` test is 2d's; the other two
+are in the ledger), `factory.spec`'s three strategy tests, `scroll-restoration` 12/12; the strategies natively in
+`tests/preload.rs`. Still to do in 2c: Blitz's and the webview's hosts; form submits' delegation comes with phase 3's
+actions. Apps still use the router in
 `src/legacy.rs` until phase 2d. The decision goes into
 `docs/DESIGN.md` with phase 2.
 
@@ -201,4 +202,16 @@ As `signals/PORTING.md`'s: what differs from the TypeScript, and why.
 * **The JS edge forwards `@solidjs/web`'s claims** (`registerElementClaim` there) to the port's registry, so Solid
   Router's tests, which render with `@solidjs/web`, reach the port's claim handlers; `pendingLinks` crosses as a
   marker the edge maps to the port's plugin.
+* **Link preload strategies ask the renderer** what the TS asks the page: `RootEvents` listens for `focusin`,
+  `touchstart`, `mousemove`, `pointerdown` and answers `viewport_observer` (the `IntersectionObserver`), `loaded`,
+  `on_load`, `when_idle`, `save_data`. A renderer that can't tell when an element is in view says so where
+  `viewportPreload` runs (the web without `IntersectionObserver` preloads nothing, as the TS). `viewportPreload` asks
+  for its observer when it sets up rather than at the first anchor, which is what lets that refusal come at once. A
+  strategy crosses the JS edge as a marked function; one written in JS is refused (the port's context is Rust).
+  `data/events.spec` mocks `document`, `URL` and the `preloadRoute` module around a router built in JS, which the port
+  can't take; `tests/preload.rs` checks the strategies natively over a fake renderer instead.
+* **Scroll restoration is the browser's:** on the web it is the TS's (inline JS for `history.scrollRestoration`,
+  `sessionStorage`, `scrollY`, the page events, under the same storage keys); natively it says a native build has no
+  browser. On by default only where the history is the browser's default one (natively the default is the in-app
+  `memoryHistory`). `isHydrating()` is the facade's (`lazuli::view`), solid-js's analogue.
 * Expected later: `routes!` in place of TypeScript's inference (phase 2d); generators as step types (phase 3).

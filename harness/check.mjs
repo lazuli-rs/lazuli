@@ -162,6 +162,12 @@ const ROUTER_TESTS = [
   // (2c: links the renderer claims, link clicks through the root events)
   ["index,routing,pending,claims", "test/client-navigation.spec.tsx"],
   ["index,routing,pending,claims", "test/pending-opt-in.spec.tsx"],
+  // (a third element: the tests to run, a vitest -t pattern. claims.spec without its `paths` test (2d's: it halts
+  // reactivity for the file) and the two that hand setupLinkClaims a router built in JS (router/PORTING.md's ledger))
+  ["index,routing,pending,claims", "test/claims.spec.tsx", "^(?!.*(marks prefix matches active|consume a hydration child id)).*$"],
+  // (link preload strategies; the rest of factory.spec waits for `paths`, 2d)
+  ["index,routing,pending,claims,preload", "test/factory.spec.tsx", "link preload strategy|ambient strategies|preloadLinks is a boolean"],
+  ["index,routing,pending,claims,preload,routers/scrollRestoration", "test/scroll-restoration.spec.tsx"],
 ];
 
 function router() {
@@ -177,10 +183,10 @@ function router() {
   // (the config is this repository's: a work folder set up earlier gets the current one)
   fs.copyFileSync(path.join(here, "vitest.config.mts"), path.join(work, "vitest.lazuli.config.mts"));
   fs.copyFileSync(path.join(here, "lazuli.setup.mts"), path.join(work, "lazuli.setup.mts"));
-  for (const [ported, test] of ROUTER_TESTS) {
-    const name = `router: ${test} (the port's ${ported})`;
+  for (const [ported, test, only] of ROUTER_TESTS) {
+    const name = `router: ${test}${only ? " (some)" : ""} (the port's ${ported})`;
     if (ci) console.log(`::group::${name}`); else console.log(`\n== ${name}`);
-    const r = spawnSync("sh", [path.join(here, "run.sh"), work, test], { cwd: root, encoding: "utf8", env: { ...process.env, LIMONITE: limonite(), PORTED: ported } });
+    const r = spawnSync("sh", [path.join(here, "run.sh"), work, test, ...(only ? ["-t", only] : [])], { cwd: root, encoding: "utf8", env: { ...process.env, LIMONITE: limonite(), PORTED: ported } });
     process.stdout.write(r.stdout); process.stderr.write(r.stderr);
     const res = path.join(work, "results.json");
     const report = fs.existsSync(res) ? JSON.parse(fs.readFileSync(res, "utf8")) : null;

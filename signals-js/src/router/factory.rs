@@ -34,6 +34,15 @@ unsafe extern "C" {
     fn pending_links_marker() -> JsValue;
     #[link_name = "js:= ($0[$1] = $2, undefined)"]
     fn set_(o: &JsValue, k: &str, v: &JsValue);
+    // (a link preload strategy crosses as a JS function carrying its index in `STRATEGIES`)
+    #[link_name = "js:= Object.assign(() => { throw new Error(\"a link preload strategy: pass it as createRouter({ preloadLinks })\"); }, { \"@lazuli/preload\": $0 })"]
+    fn strategy_marker(i: f64) -> JsValue;
+    #[link_name = "js:= (typeof $0 === \"function\" && \"@lazuli/preload\" in $0) ? $0[\"@lazuli/preload\"] : -1"]
+    fn strategy_index(v: &JsValue) -> f64;
+    #[link_name = "js:= typeof $0 === \"boolean\""]
+    fn is_boolean(v: &JsValue) -> bool;
+    #[link_name = "js:= +$0"]
+    fn num(v: &JsValue) -> f64;
     #[link_name = "js:= $0[$1]"]
     fn at(a: &JsValue, i: f64) -> JsValue;
     #[link_name = "js:= ({ params: $0, location: $1, data: $2, get children() { return $3(); } })"]
@@ -134,6 +143,8 @@ pub fn create_router(config: JsValue) -> Result<JsValue, JsValue> {
         explicitLinks: opt_bool(prop(&config, "explicitLinks")).unwrap_or(false),
         // (the one links plugin there is: `pendingLinks`, this module's export)
         links: { let l = prop(&config, "links"); if unsafe { is_pending_links(&l) } { Some(lazuli_router::pending::pendingLinks()) } else { None } },
+        preloadLinks: preload_links(&prop(&config, "preloadLinks"))?,
+        scrollRestoration: opt_bool(prop(&config, "scrollRestoration")),
     };
     let inst = rethrow(createRouter(cfg))?;
     let c = inst.component.clone();
@@ -268,3 +279,62 @@ pub fn use_preload_route() -> Result<JsValue, JsValue> {
 /// `pendingLinks`: the links plugin for `data-pending` (`createRouter({ links: pendingLinks })`)
 #[wasm_bindgen(js_name = pendingLinks, constant)]
 pub fn pending_links() -> JsValue { unsafe { pending_links_marker() } }
+
+// ---- link preload strategies (preload.ts)
+
+thread_local! { static STRATEGIES: std::cell::RefCell<Vec<lazuli_router::types::LinkPreload>> = const { std::cell::RefCell::new(Vec::new()) }; }
+fn strategy_js(s: lazuli_router::types::LinkPreload) -> JsValue {
+    let i = STRATEGIES.with(|v| { let mut v = v.borrow_mut(); v.push(s); v.len() - 1 });
+    unsafe { strategy_marker(i as f64) }
+}
+/// `config.preloadLinks`: a strategy or a list of them. The pre-strategy boolean is ignored, with the TS's dev
+/// warning; a strategy written in JS can't be handed the port's context, and says so.
+fn preload_links(v: &JsValue) -> Result<Vec<lazuli_router::types::LinkPreload>, JsValue> {
+    if v.is_undefined() || v.is_null() { return Ok(vec![]) }
+    if unsafe { is_boolean(v) } {
+        port::console::warn("`preloadLinks` takes preload strategies, not a boolean, and preloads nothing by default. Use `preloadLinks: intentPreload()` for hover/focus preloading.", &[]);
+        return Ok(vec![]);
+    }
+    let items: Vec<JsValue> = if unsafe { is_array(v) } { (0..unsafe { crate::web::length(v) } as usize).map(|i| unsafe { at(v, i as f64) }).collect() } else { vec![v.clone()] };
+    items.iter().map(|s| {
+        let i = unsafe { strategy_index(s) };
+        if i < 0.0 { return rethrow(Err(port::Thrown::new(port::TypeError("preloadLinks: only the router's own strategies (intentPreload, tapPreload, viewportPreload, eagerPreload) run on Lazuli's port".into())))) }
+        Ok(STRATEGIES.with(|v| v.borrow()[i as usize].clone()))
+    }).collect()
+}
+fn opt_num(o: &JsValue, k: &str, d: f64) -> f64 { let v = if o.is_undefined() { JsValue::undefined() } else { prop(o, k) }; if v.is_undefined() { d } else { unsafe { num(&v) } } }
+fn opt_flag(o: &JsValue, k: &str, d: bool) -> bool { let v = if o.is_undefined() { JsValue::undefined() } else { prop(o, k) }; if v.is_undefined() { d } else { unsafe { truthy(&v) } } }
+#[wasm_bindgen(js_name = intentPreload)]
+pub fn intent_preload(o: JsValue) -> JsValue {
+    strategy_js(lazuli_router::preload::intentPreload(lazuli_router::preload::IntentOptions { delay: opt_num(&o, "delay", 20.0), data: opt_flag(&o, "data", true) }))
+}
+#[wasm_bindgen(js_name = tapPreload)]
+pub fn tap_preload(o: JsValue) -> JsValue { strategy_js(lazuli_router::preload::tapPreload(opt_flag(&o, "data", true))) }
+#[wasm_bindgen(js_name = viewportPreload)]
+pub fn viewport_preload(o: JsValue) -> JsValue {
+    let m = if o.is_undefined() { JsValue::undefined() } else { prop(&o, "rootMargin") };
+    strategy_js(lazuli_router::preload::viewportPreload(lazuli_router::preload::ViewportOptions {
+        all: opt_flag(&o, "all", false), data: opt_flag(&o, "data", false), delay: opt_num(&o, "delay", 100.0),
+        rootMargin: if m.is_undefined() { None } else { Some(unsafe { to_string(&m) }) },
+    }))
+}
+#[wasm_bindgen(js_name = eagerPreload)]
+pub fn eager_preload(o: JsValue) -> JsValue {
+    strategy_js(lazuli_router::preload::eagerPreload(lazuli_router::preload::EagerOptions { all: opt_flag(&o, "all", false), data: opt_flag(&o, "data", false) }))
+}
+
+/// `createScrollRestoration(hydrating?)` (routers/scrollRestoration.ts): its methods as JS functions
+#[wasm_bindgen(js_name = createScrollRestoration)]
+pub fn create_scroll_restoration(hydrating: JsValue) -> Result<JsValue, JsValue> {
+    let r = rethrow(lazuli_router::routers::scrollRestoration::createScrollRestoration(unsafe { truthy(&hydrating) }))?;
+    let o = unsafe { new_object() };
+    let (a, b, c, d, e) = (r.onPop.clone(), r.settled.clone(), r.beforeWrite.clone(), r.onPush.clone(), r.create.clone());
+    unsafe {
+        set_(&o, "onPop", &js_fn0(move || a().map(|_| JsValue::undefined())));
+        set_(&o, "settled", &js_fn0(move || { b(); Ok(JsValue::undefined()) }));
+        set_(&o, "beforeWrite", &js_fn0(move || { c(); Ok(JsValue::undefined()) }));
+        set_(&o, "onPush", &js_fn0(move || { d(); Ok(JsValue::undefined()) }));
+        set_(&o, "create", &js_fn0(move || e().map(|_| JsValue::undefined())));
+    }
+    Ok(o)
+}

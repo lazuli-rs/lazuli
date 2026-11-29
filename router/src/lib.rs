@@ -9,6 +9,7 @@ pub mod claims;
 pub mod data;
 pub mod lifecycle;
 pub mod pending;
+pub mod preload;
 pub mod preloadRoute;
 pub mod routers;
 pub mod routing;

@@ -273,6 +273,30 @@ unsafe extern "C" {
     #[link_name = "js:= ($0.preventDefault(), undefined)"] fn ev_prevent(e: Js);
     #[link_name = "js:= $0.composedPath().filter((n) => n instanceof Node)"] fn ev_path(e: Js) -> Js;
     #[link_name = "js:= ((t, f) => (document.addEventListener(t, f), () => document.removeEventListener(t, f)))($0, $1)"] fn listen_(t: &str, f: Js) -> Js;
+    // (link preloading: `focusin`, `touchstart`, `mousemove`, `pointerdown` listen passive, as the TS's)
+    #[link_name = "js:= ((t, f) => (document.addEventListener(t, f, { passive: true }), () => document.removeEventListener(t, f)))($0, $1)"] fn listen_passive_(t: &str, f: Js) -> Js;
+    // (`rootMargin` passed through, `undefined` when not given: the observer's own "0px")
+    #[link_name = "js:= typeof IntersectionObserver === \"undefined\" ? null : new IntersectionObserver((es) => es.forEach((e) => $0(e.target, e.isIntersecting)), { rootMargin: $2 ? $1 : undefined })"] fn io_new(f: Js, margin: &str, has_margin: bool) -> Js;
+    #[link_name = "js:= ($0.observe($1), undefined)"] fn io_observe(o: Js, n: Js);
+    #[link_name = "js:= ($0.unobserve($1), undefined)"] fn io_unobserve(o: Js, n: Js);
+    #[link_name = "js:= ($0.disconnect(), undefined)"] fn io_disconnect(o: Js);
+    #[link_name = "js:= ((c) => !!(c && (c.saveData || /2g/.test(c.effectiveType))))(navigator.connection)"] fn save_data_() -> bool;
+    #[link_name = "js:= ((globalThis.requestIdleCallback || setTimeout)($0), undefined)"] fn when_idle_(f: Js);
+    #[link_name = "js:= document.readyState === \"complete\""] fn loaded_() -> bool;
+    #[link_name = "js:= ((f) => (addEventListener(\"load\", f, { once: true }), () => removeEventListener(\"load\", f)))($0)"] fn on_load_(f: Js) -> Js;
+}
+struct DomViewport(Js);
+impl lazuli_universal::claims::ViewportObserver for DomViewport {
+    fn observe(&self, node: &Value) { unsafe { io_observe(self.0, js(node)) } }
+    fn unobserve(&self, node: &Value) { unsafe { io_unobserve(self.0, js(node)) } }
+    fn disconnect(&self) { unsafe { io_disconnect(self.0) } }
+}
+fn js_fn(f: impl Fn(&[Value]) -> R<()> + 'static) -> Js {
+    port::web::value_to_js(&Value::function(Func::from_rc(Rc::new(move |_this: &Value, args: &[Value]| { f(args)?; Ok(Value::undefined()) }))))
+}
+fn stopper(stop: Js) -> Func<dyn Fn() -> R<()>> {
+    let stop = value_from_js(stop);
+    Func::from_rc(Rc::new(move || stop.call(&Value::undefined(), &[]).map(|_| ())))
 }
 impl lazuli_universal::claims::RootEvent for DomEvent {
     fn default_prevented(&self) -> bool { unsafe { ev_prevented(self.0) } }
@@ -290,10 +314,23 @@ impl lazuli_universal::claims::RootEvents for DomEvents {
             if let Some(e) = args.first() { handler(&DomEvent(port::web::value_to_js(e)))?; }
             Ok(Value::undefined())
         })));
-        let stop = value_from_js(unsafe { listen_(kind, port::web::value_to_js(&f)) });
-        Func::from_rc(Rc::new(move || stop.call(&Value::undefined(), &[]).map(|_| ())))
+        let passive = matches!(kind, "focusin" | "touchstart" | "mousemove" | "pointerdown");
+        let f = port::web::value_to_js(&f);
+        stopper(unsafe { if passive { listen_passive_(kind, f) } else { listen_(kind, f) } })
     }
     fn host(&self) -> Rc<dyn lazuli_universal::claims::ElementHost> { Rc::new(DomHost) }
+    fn viewport_observer(&self, on: lazuli_universal::claims::ViewportCallback, root_margin: Option<&str>) -> R<Option<Rc<dyn lazuli_universal::claims::ViewportObserver>>> {
+        let f = js_fn(move |args| { if let (Some(n), Some(i)) = (args.first(), args.get(1)) { on(vec![(n.clone(), i.truthy())]) } Ok(()) });
+        let o = value_from_js(unsafe { io_new(f, root_margin.unwrap_or(""), root_margin.is_some()) });
+        Ok(if o.is_null() { None } else { Some(Rc::new(DomViewport(port::web::value_to_js(&o)))) })
+    }
+    fn save_data(&self) -> bool { unsafe { save_data_() } }
+    fn when_idle(&self, f: Box<dyn FnOnce()>) {
+        let once = std::cell::RefCell::new(Some(f));
+        unsafe { when_idle_(js_fn(move |_| { if let Some(f) = once.borrow_mut().take() { f() } Ok(()) })) }
+    }
+    fn loaded(&self) -> bool { unsafe { loaded_() } }
+    fn on_load(&self, f: Rc<dyn Fn()>) -> Func<dyn Fn() -> R<()>> { stopper(unsafe { on_load_(js_fn(move |_| { f(); Ok(()) })) }) }
 }
 
 /// The page's root events and the DOM's element answers, installed (the renderer does it; so does a JS edge that

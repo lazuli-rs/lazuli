@@ -31,6 +31,10 @@ thread_local! { static MODE: std::cell::Cell<Mode> = const { std::cell::Cell::ne
 #[allow(dead_code)]
 pub(crate) fn set_mode(m: Mode) { MODE.with(|c| c.set(m)) }
 fn mode() -> Mode { MODE.with(|c| c.get()) }
+/// `isHydrating()`: whether `view!` is adopting a server's nodes now (solid-js's; the router's scroll restoration
+/// leaves a server-rendered arrival to the browser)
+#[allow(non_snake_case)]
+pub fn isHydrating() -> bool { mode() == Mode::Hydrate }
 /// Whether `view!` is building a server's HTML (`render_to_string`)
 pub(crate) fn rendering_for_server() -> bool { mode() == Mode::Server }
 

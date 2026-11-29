@@ -92,8 +92,83 @@ fn qual(tag: &str) -> QualName { QualName::new(None, blitz_dom::ns!(html), Local
 /// as `.class` and `[type]` would not see it)
 fn attr_name(name: &str) -> QualName { QualName::new(None, blitz_dom::ns!(), LocalName::from(name)) }
 
+// ---- claims and the document's events (lazuli_universal::claims): what the router's links need
+
+/// What the document answers about its elements (claim handlers: the router's link state)
+struct Elements(Host);
+impl lazuli_universal::claims::ElementHost for Elements {
+    fn tag(&self, node: &Value) -> String {
+        node_id(node).and_then(|id| self.0.read().get_node(id).and_then(|n| n.element_data().map(|e| e.name.local.to_string()))).unwrap_or_default()
+    }
+    fn get_attribute(&self, node: &Value, name: &str) -> Option<String> {
+        let id = node_id(node)?;
+        let doc = self.0.read();
+        doc.get_node(id)?.element_data()?.attr(LocalName::from(name)).map(str::to_string)
+    }
+    fn set_attribute(&self, node: &Value, name: &str, value: &str) {
+        if let Some(id) = node_id(node) { self.0.document().mutate().set_attribute(id, attr_name(name), value) }
+    }
+    fn remove_attribute(&self, node: &Value, name: &str) {
+        if let Some(id) = node_id(node) { self.0.document().mutate().clear_attribute(id, attr_name(name)) }
+    }
+    fn is_connected(&self, node: &Value) -> bool {
+        let Some(mut id) = node_id(node) else { return false };
+        let doc = self.0.read();
+        let root = doc.root_node().id;
+        loop {
+            if id == root { return true }
+            match doc.get_node(id).and_then(|n| n.parent) { Some(p) => id = p, None => return false }
+        }
+    }
+    /// A native app's document has no address of its own: its links resolve against `http://localhost/` (an http
+    /// origin, so the router manages the app's own paths; another origin is an external link)
+    fn base_uri(&self) -> String { "http://localhost/".into() }
+    fn origin(&self) -> String { "http://localhost".into() }
+}
+
+/// An event as the document's listeners see it
+pub(crate) struct RootEv { pub(crate) host: Host, pub(crate) chain: Vec<NodeId>, pub(crate) dom: blitz_traits::events::DomEvent, pub(crate) prevented: Rc<std::cell::Cell<bool>> }
+impl RootEv {
+    fn pointer(&self) -> Option<&blitz_traits::events::BlitzPointerEvent> {
+        use blitz_traits::events::DomEventData as D;
+        match &self.dom.data {
+            D::Click(p) | D::DoubleClick(p) | D::ContextMenu(p) | D::PointerDown(p) | D::PointerUp(p) | D::PointerMove(p)
+            | D::MouseDown(p) | D::MouseUp(p) | D::MouseMove(p) | D::TouchStart(p) => Some(p),
+            _ => None,
+        }
+    }
+}
+impl lazuli_universal::claims::RootEvent for RootEv {
+    fn default_prevented(&self) -> bool { self.prevented.get() }
+    fn button(&self) -> i32 { self.pointer().map(|p| p.button as i32).unwrap_or(0) }
+    fn modified(&self) -> bool {
+        use keyboard_types::Modifiers as M;
+        self.pointer().is_some_and(|p| p.mods.intersects(M::META | M::ALT | M::CONTROL | M::SHIFT))
+    }
+    fn path(&self) -> Vec<Value> { self.chain.iter().map(|id| node_value(&self.host, *id)).collect() }
+    fn prevent_default(&self) { self.prevented.set(true) }
+}
+
+/// The document's events, for the router: listeners after bubbling, the document's element answers. Blitz has no
+/// viewport observer, idle callback or page load to report here yet (the trait's defaults: `viewportPreload` says
+/// so; the document counts as loaded; idle work runs on a timer).
+struct Events(Host);
+impl lazuli_universal::claims::RootEvents for Events {
+    fn listen(&self, kind: &str, handler: lazuli_universal::claims::RootListener) -> Func<dyn Fn() -> R<()>> {
+        let inner = &self.0.0;
+        let id = inner.next_root.get() + 1;
+        inner.next_root.set(id);
+        inner.root_listeners.borrow_mut().push((id, kind.to_string(), handler));
+        let host = Rc::downgrade(inner);
+        Func::from_rc(Rc::new(move || { if let Some(h) = host.upgrade() { h.root_listeners.borrow_mut().retain(|(i, _, _)| *i != id) } Ok(()) }))
+    }
+    fn host(&self) -> Rc<dyn lazuli_universal::claims::ElementHost> { Rc::new(Elements(self.0.clone())) }
+}
+
 /// The universal renderer over `host`'s document
 pub fn renderer(host: &Host) -> Renderer {
+    // (the document's events and element answers, for the router's links)
+    lazuli_universal::claims::set_root_events(Rc::new(Events(host.clone())));
     let h = host.clone();
     let set_property = {
         let h = host.clone();
@@ -145,7 +220,8 @@ pub fn renderer(host: &Host) -> Renderer {
     };
     let set_property: Func<dyn Fn(&Value, &str, &Value, &Value) -> R<()>> = Func::from_rc(Rc::new(set_property));
     let sp = set_property.clone();
-    createRenderer(RendererOptions {
+    let elements: Rc<dyn lazuli_universal::claims::ElementHost> = Rc::new(Elements(host.clone()));
+    createRenderer(lazuli_universal::claims::withClaims(RendererOptions {
         createElement: Func::from_rc({ let h = h.clone(); Rc::new(move |tag: &str, static_props: Option<&Object>| {
             let id = h.document().mutate().create_element(qual(tag), vec![]);
             let v = node_value(&h, id);
@@ -180,7 +256,7 @@ pub fn renderer(host: &Host) -> Renderer {
             });
             Ok(opt(&h, next))
         }) }),
-    })
+    }, elements))
 }
 
 /// `render(code, host.root())`: mounts what `code` returns under the document's root; returns the dispose (natively

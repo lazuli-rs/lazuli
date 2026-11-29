@@ -31,6 +31,8 @@ unexpected_cfgs = { level = "allow", check-cfg = ["cfg(limonite)"] }
 
 [dev-dependencies]
 cursor-icon = "1"
+# (tests/router.rs: the router's links in Blitz)
+lazuli-router = { path = "../router" }
 
 # (Android) winit runs in a NativeActivity there: the APK's activity, and the app's `android_main`
 [target.'cfg(target_os = "android")'.dependencies]

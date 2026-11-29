@@ -8,7 +8,10 @@
 //!   the node, the event's type, its target, and the target's `value`, `checked` and the event's `key`. Here, the
 //!   listener gets the object the Blitz host gives (`type`, `target`, `currentTarget`, `value`, `key`).
 //! * A handler runs here after the page's event is over, too late to prevent its default: the page prevents what an
-//!   app's handler would (a link's click when it has a listener: the router's `<A>`; a form's submit).
+//!   app's handler would (a link's click when it has a listener: the legacy router's `<A>`; a form's submit). The app's
+//!   page is its only page, so the page never follows a link inside the app: every such click is stopped there and
+//!   comes here as a document event, where the router navigates in the app; a link nothing in the app handles (an
+//!   external URL, a `target`, a `download`) says it can't open yet.
 //! * A node lives while it is in the page or a handle names it; then it is dropped here and in the page.
 //!
 //! Checking an app without a screen: with `LAZULI_WEBVIEW_TEST` set to a script, the host runs it in the page once the
@@ -34,9 +37,10 @@ pub type R<T> = Result<T, Thrown>;
 /// The page's script: applies the host's operations, posts events back
 const PAGE_JS: &str = include_str!("page.js");
 
-/// A node of the mirror: its parent and children (ids; 0 is the page's `#app`)
+/// A node of the mirror: its parent and children (ids; 0 is the page's `#app`), and an element's tag and attributes
+/// (what claim handlers ask: the router's link state)
 #[derive(Default)]
-struct N { parent: Option<u32>, children: Vec<u32>, text: bool }
+struct N { parent: Option<u32>, children: Vec<u32>, text: bool, tag: String, attrs: Vec<(String, String)> }
 
 struct Page {
     nodes: RefCell<HashMap<u32, N>>,
@@ -47,14 +51,25 @@ struct Page {
     listeners: RefCell<HashMap<(u32, String), Value>>,
     /// handles naming each node (a node no handle names and no parent holds is dropped)
     handles: RefCell<HashMap<u32, usize>>,
+    /// the document's listeners (the router's), by event name
+    root_listeners: RefCell<Vec<(u64, String, lazuli_universal::claims::RootListener)>>,
+    next_root: Cell<u64>,
 }
 impl Page {
     fn op(&self, o: J) { self.ops.borrow_mut().push(o) }
     fn add(&self, text: bool) -> u32 {
         let id = self.next.get();
         self.next.set(id + 1);
-        self.nodes.borrow_mut().insert(id, N { parent: None, children: vec![], text });
+        self.nodes.borrow_mut().insert(id, N { text, ..N::default() });
         id
+    }
+    /// an attribute, in the mirror and the page (`None` removes it)
+    fn set_attr(&self, id: u32, name: &str, value: Option<String>) {
+        if let Some(n) = self.nodes.borrow_mut().get_mut(&id) {
+            n.attrs.retain(|(k, _)| k != name);
+            if let Some(v) = &value { n.attrs.push((name.to_string(), v.clone())) }
+        }
+        self.op(json!(["a", id, name, value]));
     }
     fn detach(&self, id: u32) {
         let mut ns = self.nodes.borrow_mut();
@@ -131,7 +146,88 @@ fn js_value(v: &Value) -> J {
     J::Null
 }
 
+// ---- claims and the document's events (lazuli_universal::claims): what the router's links need
+
+/// What the mirror answers about elements
+struct Elements(Rc<Page>);
+impl lazuli_universal::claims::ElementHost for Elements {
+    fn tag(&self, node: &Value) -> String { node_id(node).and_then(|id| self.0.nodes.borrow().get(&id).map(|n| n.tag.clone())).unwrap_or_default() }
+    fn get_attribute(&self, node: &Value, name: &str) -> Option<String> {
+        let id = node_id(node)?;
+        self.0.nodes.borrow().get(&id)?.attrs.iter().find(|(k, _)| k == name).map(|(_, v)| v.clone())
+    }
+    fn set_attribute(&self, node: &Value, name: &str, value: &str) { if let Some(id) = node_id(node) { self.0.set_attr(id, name, Some(value.to_string())) } }
+    fn remove_attribute(&self, node: &Value, name: &str) { if let Some(id) = node_id(node) { self.0.set_attr(id, name, None) } }
+    fn is_connected(&self, node: &Value) -> bool {
+        let Some(mut id) = node_id(node) else { return false };
+        let ns = self.0.nodes.borrow();
+        loop {
+            if id == 0 { return true }
+            match ns.get(&id).and_then(|n| n.parent) { Some(p) => id = p, None => return false }
+        }
+    }
+    /// The app's page has no address of its own (wry loads it as HTML): links resolve against `http://localhost/`, as
+    /// in Blitz (an http origin, so the router manages the app's own paths; another origin is an external link)
+    fn base_uri(&self) -> String { "http://localhost/".into() }
+    fn origin(&self) -> String { "http://localhost".into() }
+}
+
+/// An event as the document's listeners see it: after the page's event is over (a link click inside the app the page
+/// has already stopped)
+struct RootEv { page: Rc<Page>, path: Vec<u32>, button: i32, modified: bool, prevented: Cell<bool> }
+impl lazuli_universal::claims::RootEvent for RootEv {
+    fn default_prevented(&self) -> bool { self.prevented.get() }
+    fn button(&self) -> i32 { self.button }
+    fn modified(&self) -> bool { self.modified }
+    fn path(&self) -> Vec<Value> { self.path.iter().map(|id| node_value(&self.page, *id)).collect() }
+    fn prevent_default(&self) { self.prevented.set(true) }
+}
+
+/// The page's document events, for the router. No viewport observer or idle callback crosses the bridge yet (the
+/// trait's defaults: `viewportPreload` says so; the page counts as loaded; idle work runs on a timer).
+struct Events(Rc<Page>);
+impl lazuli_universal::claims::RootEvents for Events {
+    fn listen(&self, kind: &str, handler: lazuli_universal::claims::RootListener) -> Func<dyn Fn() -> R<()>> {
+        let p = &self.0;
+        let id = p.next_root.get() + 1;
+        p.next_root.set(id);
+        let first = !p.root_listeners.borrow().iter().any(|(_, k, _)| k == kind);
+        p.root_listeners.borrow_mut().push((id, kind.to_string(), handler));
+        if first { p.op(json!(["dl", kind, true])) }
+        let (page, kind) = (Rc::downgrade(p), kind.to_string());
+        Func::from_rc(Rc::new(move || {
+            let Some(p) = page.upgrade() else { return Ok(()) };
+            p.root_listeners.borrow_mut().retain(|(i, _, _)| *i != id);
+            if !p.root_listeners.borrow().iter().any(|(_, k, _)| *k == kind) { p.op(json!(["dl", kind, false])) }
+            Ok(())
+        }))
+    }
+    fn host(&self) -> Rc<dyn lazuli_universal::claims::ElementHost> { Rc::new(Elements(self.0.clone())) }
+}
+
+/// A document event from the page: `["dev", type, path, { button, mods, prevented }, link, listened]` (`link`: a
+/// click on a link inside the app, which the page stopped; `listened`: a node's own click listener was on its path)
+fn deliver_root(page: &Rc<Page>, msg: &J) {
+    let Some(kind) = msg.get(1).and_then(J::as_str) else { return };
+    let path: Vec<u32> = msg.get(2).and_then(J::as_array).map(|a| a.iter().filter_map(J::as_u64).map(|i| i as u32).filter(|i| page.nodes.borrow().contains_key(i)).collect()).unwrap_or_default();
+    let info = msg.get(3).cloned().unwrap_or(J::Null);
+    let ev = RootEv {
+        page: page.clone(), path,
+        button: info.get("button").and_then(J::as_i64).unwrap_or(0) as i32,
+        modified: info.get("mods").and_then(J::as_bool).unwrap_or(false),
+        prevented: Cell::new(info.get("prevented").and_then(J::as_bool).unwrap_or(false)),
+    };
+    let ls: Vec<lazuli_universal::claims::RootListener> = page.root_listeners.borrow().iter().filter(|(_, k, _)| k == kind).map(|(_, _, f)| f.clone()).collect();
+    for f in ls { if let Err(e) = f(&ev) { port::console::error("lazuli-webview: a document listener threw:", &[Value::new(e)]) } }
+    let (link, listened) = (msg.get(4).and_then(J::as_bool).unwrap_or(false), msg.get(5).and_then(J::as_bool).unwrap_or(false));
+    if link && !listened && !ev.prevented.get() {
+        port::console::error("lazuli-webview: this link can't open from the app yet (an external URL, a `target` or a `download`, or no router to navigate: the app's page is its only page)", &[]);
+    }
+}
+
 fn renderer(page: &Rc<Page>) -> Renderer {
+    // (the page's document events and the mirror's element answers, for the router's links)
+    lazuli_universal::claims::set_root_events(Rc::new(Events(page.clone())));
     let p = page.clone();
     let set_property = move |node: &Value, name: &str, value: &Value, prev: &Value| -> R<()> {
         let id = id_of(node, "setProperty")?;
@@ -156,15 +252,17 @@ fn renderer(page: &Rc<Page>) -> Renderer {
                 }
                 for k in o.keys()? { p.op(json!(["s", id, k.as_str().unwrap_or_default(), attr_text(&o.get(&k)?)])) }
             }
-            _ => p.op(json!(["a", id, if name == "className" { "class" } else { name }, attr_text(value)])),
+            _ => p.set_attr(id, if name == "className" { "class" } else { name }, attr_text(value)),
         }
         Ok(())
     };
     let set_property: Func<dyn Fn(&Value, &str, &Value, &Value) -> R<()>> = Func::from_rc(Rc::new(set_property));
     let sp = set_property.clone();
-    createRenderer(RendererOptions {
+    let elements: Rc<dyn lazuli_universal::claims::ElementHost> = Rc::new(Elements(page.clone()));
+    createRenderer(lazuli_universal::claims::withClaims(RendererOptions {
         createElement: Func::from_rc({ let p = page.clone(); Rc::new(move |tag: &str, static_props: Option<&Object>| {
             let id = p.add(false);
+            if let Some(n) = p.nodes.borrow_mut().get_mut(&id) { n.tag = tag.to_ascii_lowercase() }
             p.op(json!(["e", id, tag]));
             let v = node_value(&p, id);
             if let Some(props) = static_props { for k in props.keys()? { sp(&v, &k.as_str().unwrap_or_default(), &props.get(&k)?, &Value::undefined())? } }
@@ -203,7 +301,7 @@ fn renderer(page: &Rc<Page>) -> Renderer {
             });
             Ok(opt(&p, next))
         }) }),
-    })
+    }, elements))
 }
 
 thread_local! { static PAGE: RefCell<Option<Rc<Page>>> = const { RefCell::new(None) }; }
@@ -246,7 +344,7 @@ pub fn launch(app: fn() -> R<Value>, set_renderer: fn(&Renderer), css: &'static 
     let proxy = event_loop.create_proxy();
     // port's queued work wakes the loop
     { let proxy = proxy.clone(); port::set_waker(move || { let _ = proxy.send_event(Msg::Wake); }); }
-    let page = Rc::new(Page { nodes: RefCell::new(HashMap::new()), next: Cell::new(1), ops: RefCell::new(vec![]), listeners: RefCell::new(HashMap::new()), handles: RefCell::new(HashMap::new()) });
+    let page = Rc::new(Page { nodes: RefCell::new(HashMap::new()), next: Cell::new(1), ops: RefCell::new(vec![]), listeners: RefCell::new(HashMap::new()), handles: RefCell::new(HashMap::new()), root_listeners: RefCell::new(vec![]), next_root: Cell::new(0) });
     page.nodes.borrow_mut().insert(0, N::default());
     PAGE.with(|p| *p.borrow_mut() = Some(page.clone()));
     let r = renderer(&page);
@@ -286,6 +384,7 @@ pub fn launch(app: fn() -> R<Value>, set_renderer: fn(&Renderer), css: &'static 
                 match msg.get(0).and_then(J::as_str) {
                     Some("ready") => ready.set(true),
                     Some("ev") => deliver(&page, &msg),
+                    Some("dev") => deliver_root(&page, &msg),
                     Some("done") => {
                         println!("lazuli-test: {}", msg.get(1).and_then(J::as_str).unwrap_or_default());
                         use std::io::Write;

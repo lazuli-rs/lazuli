@@ -2,6 +2,7 @@
 // listens on back to the host (wry's IPC). Ids are the host's; 0 is #app.
 (() => {
   const nodes = new Map([[0, document.getElementById("app")]]);
+  document.getElementById("app").__lid = 0;
   const at = (id) => nodes.get(id);
   const post = (m) => window.ipc.postMessage(JSON.stringify(m));
   // a handler runs in the host after the event is over: what it would prevent is prevented here (a link with a
@@ -12,7 +13,7 @@
     delete n.__lz[type];
     if (!on) return;
     const f = (e) => {
-      if ((type === "click" && n.tagName === "A") || type === "submit") e.preventDefault();
+      if ((type === "click" && n.tagName === "A") || type === "submit") { e.preventDefault(); e.__lzByPage = true; }
       const t = e.target;
       // (what this field said, as the host will hear it: its echo may come back after more typing)
       if (t && typeof t.value === "string") (t.__lzSent ??= []).push(t.value);
@@ -20,6 +21,29 @@
     };
     n.__lz[type] = f;
     n.addEventListener(type, f);
+  };
+  // The document's listeners (the router's): each event goes to the host with its path (the host's ids) and what
+  // the page read of it. A webview app has one page, so the page never follows a link inside the app itself: every
+  // such click is stopped here and the host decides (the router navigates in the app; a link nothing in the app
+  // handles says it can't open yet).
+  const app = document.getElementById("app");
+  const pathOf = (e) => e.composedPath().filter((n) => n && n.__lid !== undefined).map((n) => n.__lid);
+  const info = (e) => ({ button: e.button ?? 0, mods: !!(e.metaKey || e.altKey || e.ctrlKey || e.shiftKey), prevented: e.defaultPrevented && !e.__lzByPage });
+  const roots = {};
+  document.addEventListener("click", (e) => {
+    const a = e.composedPath().find((n) => n && n.tagName === "A" && n.hasAttribute("href"));
+    if (!a || !app.contains(a)) { if (roots.click) post(["dev", "click", pathOf(e), info(e), false, false]); return; }
+    const i = info(e), listened = e.composedPath().some((n) => n && n.__lz && n.__lz.click);
+    e.preventDefault();
+    post(["dev", "click", pathOf(e), i, true, listened]);
+  });
+  const rootListen = (type, on) => {
+    if (type === "click") { roots.click = on; return; }
+    if (roots[type]) document.removeEventListener(type, roots[type]);
+    delete roots[type];
+    if (!on) return;
+    roots[type] = (e) => post(["dev", type, pathOf(e), info(e), false, false]);
+    document.addEventListener(type, roots[type], { passive: true });
   };
   const step = (o) => {
     switch (o[0]) {
@@ -41,6 +65,7 @@
       }
       case "s": if (o[3] === null) at(o[1]).style.removeProperty(o[2]); else at(o[1]).style.setProperty(o[2], o[3]); break;
       case "l": listen(at(o[1]), o[2], o[3]); break;
+      case "dl": rootListen(o[1], o[2]); break;
       case "i": at(o[1]).insertBefore(at(o[2]), o[3] === null ? null : at(o[3])); break;
       case "r": at(o[1])?.remove(); break;
       case "f": at(o[1])?.focus(); break;

@@ -34,10 +34,13 @@ pub struct Event {
     /// Blitz's event, for its data (pointer position, key, ...)
     pub dom: DomEvent,
     stopped: Cell<bool>,
+    prevented: Rc<Cell<bool>>,
 }
 impl Event {
     /// `event.stopPropagation()`: ancestors' listeners do not run
     pub fn stop_propagation(&self) { self.stopped.set(true) }
+    /// `event.preventDefault()`: a document listener sees it (`defaultPrevented`; the router leaves the link alone)
+    pub fn prevent_default(&self) { self.prevented.set(true) }
 }
 pub type Listener = Rc<dyn Fn(&Event)>;
 
@@ -56,6 +59,9 @@ pub(crate) struct HostInner {
     pub(crate) handles: RefCell<HashMap<NodeId, usize>>,
     /// `<body>`, where content is mounted (as a page's `#app` is inside its body)
     pub(crate) body: NodeId,
+    /// the document's own listeners (`document.addEventListener`): after bubbling, as in a browser
+    pub(crate) root_listeners: RefCell<Vec<(u64, String, lazuli_universal::claims::RootListener)>>,
+    pub(crate) next_root: Cell<u64>,
 }
 impl Default for Host { fn default() -> Self { Host::new() } }
 impl Host {
@@ -74,7 +80,7 @@ impl Host {
             m.append_children(root, &[html]);
             body
         };
-        Host(Rc::new(HostInner { doc: RefCell::new(doc), listeners: RefCell::default(), handles: RefCell::default(), body }))
+        Host(Rc::new(HostInner { doc: RefCell::new(doc), listeners: RefCell::default(), handles: RefCell::default(), body, root_listeners: RefCell::default(), next_root: Cell::new(0) }))
     }
     /// Adds an author stylesheet (the app's: lazuli-cli's Tailwind build), as a `<style>` in the document's `<head>`,
     /// made fit for Blitz first ([`for_blitz`])
@@ -110,15 +116,23 @@ impl Host {
         for (chain, dom) in recorded {
             let Some(&target) = chain.first() else { continue };
             let name = dom.name();
+            let prevented = Rc::new(Cell::new(false));
+            let mut stopped = false;
             for &node in &chain {
                 // the handlers as they are now (a listener may add or remove listeners)
                 let ls: Vec<Listener> = self.0.listeners.borrow().get(&node)
                     .map(|v| v.iter().filter(|(n, _)| *n == name).map(|(_, f)| f.clone()).collect()).unwrap_or_default();
                 if ls.is_empty() { continue }
-                let ev = Event { name, target, current: node, dom: dom.clone(), stopped: Cell::new(false) };
+                let ev = Event { name, target, current: node, dom: dom.clone(), stopped: Cell::new(false), prevented: prevented.clone() };
                 for f in ls { f(&ev) }
-                if ev.stopped.get() { break }
+                if ev.stopped.get() { stopped = true; break }
             }
+            // the document's listeners: last, unless a node's listener stopped the event
+            if stopped { continue }
+            let roots: Vec<lazuli_universal::claims::RootListener> = self.0.root_listeners.borrow().iter().filter(|(_, n, _)| n == name).map(|(_, _, f)| f.clone()).collect();
+            if roots.is_empty() { continue }
+            let ev = render::RootEv { host: self.clone(), chain: chain.clone(), dom: dom.clone(), prevented: prevented.clone() };
+            for f in roots { if let Err(e) = f(&ev) { port::console::error("lazuli-blitz: a document listener threw:", &[port::Value::new(e)]) } }
         }
     }
 

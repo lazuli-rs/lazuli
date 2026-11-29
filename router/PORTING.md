@@ -14,8 +14,9 @@ for the rest). **Phase 2c in progress:** `claims.ts` (`src/claims.rs`), `data/ev
 `lazuli-universal` (`claims`: `withClaims`, `ElementHost`, `RootEvents`) that `lazuli-web` and `lazuli-ssr` install.
 Gated: `client-navigation` 6/6, `pending-opt-in` 6/6, `claims.spec` 33/36 (its `paths` test is 2d's; the other two
 are in the ledger), `factory.spec`'s three strategy tests, `scroll-restoration` 12/12; the strategies natively in
-`tests/preload.rs`. Still to do in 2c: Blitz's and the webview's hosts; form submits' delegation comes with phase 3's
-actions. Apps still use the router in
+`tests/preload.rs`. Blitz and the webview install the seam too (`blitz/tests/router.rs`: a click on a plain `<a href>`
+navigates and `aria-current` follows; the webview checked the same way hidden, `LAZULI_WEBVIEW_TEST`). Left from 2c:
+form submits' delegation, with phase 3's actions. Apps still use the router in
 `src/legacy.rs` until phase 2d. The decision goes into
 `docs/DESIGN.md` with phase 2.
 
@@ -210,6 +211,12 @@ As `signals/PORTING.md`'s: what differs from the TypeScript, and why.
   strategy crosses the JS edge as a marked function; one written in JS is refused (the port's context is Rust).
   `data/events.spec` mocks `document`, `URL` and the `preloadRoute` module around a router built in JS, which the port
   can't take; `tests/preload.rs` checks the strategies natively over a fake renderer instead.
+* **Native documents have no address:** Blitz's and the webview's elements resolve links against
+  `http://localhost/`, so the router manages the app's own paths and another origin is an external link. Blitz gains
+  document listeners (after bubbling) and `preventDefault`. The webview's handlers run after the page's event is over,
+  so (decided with the user) its page stops every link click inside the app and the router decides here; a link
+  nothing in the app handles says it can't open yet (phase 4 opens external links in the system browser). Neither has a
+  viewport observer or idle callback yet: `viewportPreload` says so there.
 * **Scroll restoration is the browser's:** on the web it is the TS's (inline JS for `history.scrollRestoration`,
   `sessionStorage`, `scrollY`, the page events, under the same storage keys); natively it says a native build has no
   browser. On by default only where the history is the browser's default one (natively the default is the in-app

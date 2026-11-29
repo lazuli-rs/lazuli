@@ -136,6 +136,7 @@ fn createLazyPlaceholder(pattern: &str, record: &port::Obj<crate::types::LazyBou
         matchFilters: None,
         info: None,
         lazy: Some(record.clone()),
+        search: None,
     }
 }
 
@@ -166,6 +167,7 @@ pub fn createRoutes(routeDef: &RouteDefinition, base: &str) -> R<Vec<RouteDescri
                 // (the TS's routes carry no `matchFilters`: they are the matcher's)
                 matchFilters: None,
                 lazy: None,
+                search: routeDef.search.clone(),
             });
         }
     }
@@ -370,10 +372,12 @@ pub fn useParams() -> R<Object> { Ok(useRoute()?.params) }
 /// What `useSearchParams` sets with: `(params, options?)`
 pub type SetSearchParamsFn = Func<dyn Fn(SetSearchParams, Option<NavigateOptions>) -> R<()>>;
 
-/// `useSearchParams()`: the location's query (an object of memos) and its setter. The setter merges onto the location
-/// the router is heading to, inside the write, so two calls in one tick both apply. (A route `search` schema, the TS's
-/// `useSearchParams(paths.x)`, comes with `routes!`'s typed paths.)
-pub fn useSearchParams() -> R<(Object, SetSearchParamsFn)> {
+/// `useSearchParams(path?)`: the location's query (an object of memos) and its setter. The setter merges onto the
+/// location the router is heading to, inside the write, so two calls in one tick both apply. Passing a paths node opts
+/// into schema parsing: the node is a reference (its type, in TypeScript and with `routes!`); the schemas that run are
+/// the matched routes' (root to leaf), whose outputs merge over the raw query. A schema that reports issues is
+/// skipped, leaving the raw values: search strings are user input, so defaults belong in the schema.
+pub fn useSearchParams(path: Option<&crate::paths::Path>) -> R<(Object, SetSearchParamsFn)> {
     let router = useRouter()?;
     let navigate = (router.navigatorFactory)(None)?;
     let compose = router.composeFactory.clone();
@@ -388,7 +392,25 @@ pub fn useSearchParams() -> R<(Object, SetSearchParamsFn)> {
         let o = options.unwrap_or_default();
         compose(route.clone(), build, NavigateOptions { scroll: Some(o.scroll.unwrap_or(false)), resolve: Some(o.resolve.unwrap_or(false)), ..o })
     }));
-    Ok((router.location.query.clone(), set))
+    let query = if path.is_some() {
+        let (location, matches) = (router.location.clone(), router.matches.clone());
+        let parsed = createMemo(Func::from_rc(Rc::new(move |_| {
+            let raw = Object::new();
+            for k in location.query.keys()? { raw.set(&k, location.query.get(&k)?)?; }
+            let mut result: Option<Object> = None;
+            for m in matches()? {
+                let Some(schema) = &m.route.search else { continue };
+                if let crate::types::StandardSchemaResult::Value(v) = crate::utils::validateSearch(schema, &raw.to_value())? {
+                    let r = match &result { Some(r) => r.clone(), None => { let r = Object::new(); for k in raw.keys()? { r.set(&k, raw.get(&k)?)?; } r } };
+                    if let Some(o) = Object::from_value(&v) { for k in o.keys()? { r.set(&k, o.get(&k)?)?; } }
+                    result = Some(r);
+                }
+            }
+            Ok(result.unwrap_or(raw).to_value())
+        })), None)?;
+        crate::utils::createMemoObject(Func::from_rc(Rc::new(move || Ok(Object::from_value(&parsed.get()?).unwrap_or_else(Object::new)))))
+    } else { router.location.query.clone() };
+    Ok((query, set))
 }
 
 /// `LinkState`: a link's reactive state

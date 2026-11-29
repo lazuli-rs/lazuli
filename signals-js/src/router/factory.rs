@@ -49,8 +49,19 @@ unsafe extern "C" {
     fn props_obj(params: &JsValue, location: &JsValue, data: &JsValue, children: &JsValue) -> JsValue;
     #[link_name = "js:= ({ params: $0, location: $1, intent: $2 })"]
     fn preload_obj(params: &JsValue, location: &JsValue, intent: &str) -> JsValue;
-    #[link_name = "js:= Object.assign($0, { match: $1, config: $2, routes: $3 })"]
-    fn instance(component: &JsValue, m: &JsValue, config: &JsValue, routes: &JsValue) -> JsValue;
+    #[link_name = "js:= Object.assign($0, { match: $1, config: $2, routes: $3, paths: $4 })"]
+    fn instance(component: &JsValue, m: &JsValue, config: &JsValue, routes: &JsValue, paths: &JsValue) -> JsValue;
+    // a paths node (paths.ts's proxy): property access descends, a call binds params or terminates, `toString` and
+    // `Symbol.toPrimitive` give the display href, the `solid.Href` brand the logical path; the port builds each
+    #[link_name = "js:= ((seg, call, str, href) => { const H = Symbol.for(\"solid.Href\"); return new Proxy(function () {}, { apply: (_, __, args) => call(args), get: (_, prop) => prop === \"toString\" || prop === Symbol.toPrimitive ? () => str() : typeof prop === \"symbol\" ? (prop === H ? href() : undefined) : seg(prop) }); })($0, $1, $2, $3)"]
+    fn path_proxy(seg: &JsValue, call: &JsValue, str: &JsValue, href: &JsValue) -> JsValue;
+    #[link_name = "js:= typeof $0 === \"object\" && $0 !== null"]
+    fn is_object(v: &JsValue) -> bool;
+    /// what routes as a path: a paths node's brand (its logical path), else the value as text
+    #[link_name = "js:= ((v) => typeof v === \"string\" ? v : (v != null && v[Symbol.for(\"solid.Href\")]) || String(v))($0)"]
+    pub(super) fn logical_path(v: &JsValue) -> String;
+    #[link_name = "js:= typeof $0 === \"string\""]
+    fn is_str(v: &JsValue) -> bool;
 }
 
 fn install() {
@@ -160,7 +171,7 @@ pub fn create_router(config: JsValue) -> Result<JsValue, JsValue> {
     let m = inst.r#match.clone();
     let match_fn = js_fn1(move |url| {
         let a = unsafe { crate::web::new_array() };
-        for x in m(&unsafe { to_string(&url) })? {
+        for x in m(&unsafe { logical_path(&url) })? {
             let o = unsafe { new_object() };
             let params = unsafe { new_object() };
             x.params.for_each(|k, v| unsafe { set_(&params, &k, &JsValue::from_str(&v)) });
@@ -168,7 +179,32 @@ pub fn create_router(config: JsValue) -> Result<JsValue, JsValue> {
         }
         Ok(a)
     });
-    Ok(unsafe { instance(&component, &match_fn, &config, &routes) })
+    Ok(unsafe { instance(&component, &match_fn, &config, &routes, &paths_js(inst.paths.clone())) })
+}
+
+/// A paths node as JS sees it (paths.ts's proxy over the port's `Path`)
+fn paths_js(p: lazuli_router::paths::Path) -> JsValue {
+    let (p1, p2, p3, p4) = (p.clone(), p.clone(), p.clone(), p);
+    let seg = js_fn1(move |prop| Ok(paths_js(p1.segment(&unsafe { to_string(&prop) }))));
+    let call = js_fn1(move |args| {
+        let n = unsafe { crate::web::length(&args) } as usize;
+        let mut path = p2.clone();
+        for i in 0..n {
+            let arg = unsafe { at(&args, i as f64) };
+            if unsafe { is_object(&arg) } {
+                // a search object terminates; an optional hash string may follow
+                let h = unsafe { at(&args, (i + 1) as f64) };
+                let hash = if unsafe { is_str(&h) } { Some(unsafe { to_string(&h) }) } else { None };
+                return Ok(JsValue::from_str(&path.search(&super::utils::set_search_params_of(&arg), hash.as_deref())));
+            }
+            path = path.param(unsafe { to_string(&arg) });
+        }
+        // zero-arg calls terminate; param-only calls stay chainable
+        Ok(if n > 0 { paths_js(path) } else { JsValue::from_str(&path.to_href()) })
+    });
+    let s = js_fn0(move || Ok(JsValue::from_str(&p3.to_href())));
+    let h = js_fn0(move || Ok(JsValue::from_str(&p4.href())));
+    unsafe { path_proxy(&seg, &call, &s, &h) }
 }
 
 fn navigator_js(n: lazuli_router::types::Navigator) -> JsValue {
@@ -235,7 +271,10 @@ pub fn use_match(path: JsValue, filters: JsValue) -> Result<JsValue, JsValue> {
 #[wasm_bindgen(js_name = useLinkState)]
 pub fn use_link_state(href: JsValue, options: JsValue) -> Result<JsValue, JsValue> {
     let end = if options.is_undefined() { None } else { opt_bool(prop(&options, "end")) };
-    let s = rethrow(r::useLinkState(accessor_of(&href), end))?;
+    // (a paths node's brand is its logical path; toString is the display href)
+    let g = func(&href);
+    let to: lazuli_router::types::StringAccessor = Func::from_rc(Rc::new(move || Ok(unsafe { logical_path(&out(&call0(&g)?)) })));
+    let s = rethrow(r::useLinkState(to, end))?;
     let o = unsafe { new_object() };
     let (a, c, p) = (s.active, s.current, s.pending);
     unsafe { set_(&o, "active", &js_fn0(move || Ok(JsValue::from_bool(a()?)))); set_(&o, "current", &js_fn0(move || Ok(JsValue::from_bool(c()?)))); set_(&o, "pending", &js_fn0(move || Ok(JsValue::from_bool(p()?)))) };
@@ -244,8 +283,10 @@ pub fn use_link_state(href: JsValue, options: JsValue) -> Result<JsValue, JsValu
 #[wasm_bindgen(js_name = getIntent)]
 pub fn get_intent() -> Result<JsValue, JsValue> { Ok(match rethrow(r::getIntent())? { Some(i) => JsValue::from_str(i.name()), None => JsValue::undefined() }) }
 #[wasm_bindgen(js_name = useSearchParams)]
-pub fn use_search_params() -> Result<JsValue, JsValue> {
-    let (q, set) = rethrow(r::useSearchParams())?;
+pub fn use_search_params(path: JsValue) -> Result<JsValue, JsValue> {
+    // (a paths node opts into schema parsing: only that it is given matters)
+    let node = if path.is_undefined() || path.is_null() { None } else { Some(lazuli_router::paths::createPathsProxy(None, "")) };
+    let (q, set) = rethrow(r::useSearchParams(node.as_ref()))?;
     let a = unsafe { crate::web::new_array() };
     unsafe { crate::web::push(&a, &out(&q.to_value())) };
     unsafe { crate::web::push(&a, &js_fn_args(move |args| {
@@ -337,4 +378,13 @@ pub fn create_scroll_restoration(hydrating: JsValue) -> Result<JsValue, JsValue>
         set_(&o, "create", &js_fn0(move || e().map(|_| JsValue::undefined())));
     }
     Ok(o)
+}
+
+/// `int` (paths.ts): a match filter for integer segments (in TypeScript it types the param as a number)
+#[wasm_bindgen(js_name = int, constant)]
+pub fn int_filter() -> JsValue { unsafe { int_js() } }
+#[allow(improper_ctypes)]
+unsafe extern "C" {
+    #[link_name = "js:= (globalThis.__lazuliInt ??= (s) => /^-?\\d+$/.test(s))"]
+    fn int_js() -> JsValue;
 }

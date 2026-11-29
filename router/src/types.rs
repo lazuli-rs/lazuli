@@ -77,6 +77,8 @@ pub struct RouteDescription {
     pub info: Option<Value>,
     /// present on the placeholder that stands in for an unresolved lazy subtree
     pub lazy: Option<port::Obj<LazyBoundary>>,
+    /// the definition's `search` schema (the TS reads it off `route.key`, the definition itself)
+    pub search: Option<StandardSchemaV1>,
 }
 
 /// `LazyBoundary`: a lazy subtree's resolution, shared per thunk
@@ -94,7 +96,7 @@ impl port::WeakKeyed for LazyBoundary {}
 #[cfg(not(limonite))]
 impl port::Trace for RouteDescription {
     fn trace(&self, t: &mut gcmodule::Tracer) {
-        self.key.trace(t); self.component.trace(t); self.preload.trace(t); self.matcher.trace(t); self.matchFilters.trace(t); self.info.trace(t);
+        self.key.trace(t); self.component.trace(t); self.preload.trace(t); self.matcher.trace(t); self.matchFilters.trace(t); self.info.trace(t); self.search.trace(t);
     }
     fn is_type_tracked() -> bool { true }
 }

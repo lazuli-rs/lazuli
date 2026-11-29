@@ -24,7 +24,8 @@ unsafe extern "C" {
 
 /// `string | number` (where `navigate` goes)
 pub(super) fn to_of(v: &JsValue) -> NavigateTo {
-    if unsafe { is_number(v) } { NavigateTo::Delta(v.as_f64().unwrap_or(0.0)) } else { NavigateTo::Path(unsafe { to_string(v) }) }
+    // (a paths node routes by its brand, its logical path: `toString` is the display href)
+    if unsafe { is_number(v) } { NavigateTo::Delta(v.as_f64().unwrap_or(0.0)) } else { NavigateTo::Path(unsafe { super::factory::logical_path(v) }) }
 }
 pub(super) fn to_js(t: &NavigateTo) -> JsValue { match t { NavigateTo::Delta(d) => JsValue::from_f64(*d), NavigateTo::Path(p) => JsValue::from_str(p) } }
 
@@ -81,3 +82,10 @@ pub(super) fn lifecycle_js(l: BeforeLeaveLifecycle) -> JsValue {
 
 #[wasm_bindgen(js_name = createBeforeLeave)]
 pub fn create_before_leave() -> JsValue { lifecycle_js(createBeforeLeave()) }
+
+/// `useBeforeLeave(listener)`
+#[wasm_bindgen(js_name = useBeforeLeave)]
+pub fn use_before_leave(listener: JsValue) -> Result<(), JsValue> {
+    let f = func(&listener);
+    crate::web::rethrow(lazuli_router::lifecycle::useBeforeLeave(Func::from_rc(Rc::new(move |e: &BeforeLeaveEventArgs| crate::web::call1(&f, &event_js(e)).map(|_| ())))))
+}

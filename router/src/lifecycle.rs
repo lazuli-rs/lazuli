@@ -62,3 +62,17 @@ impl BeforeLeaveLifecycle {
 
 // `useBeforeLeave(listener)`: needs the router's context (`useRouter`, `useLocation`, `useNavigate`), which comes with
 // phase 2 (routing.ts's hooks).
+
+/// `useBeforeLeave(listener)`: `listener` runs before the router leaves this route (`e.preventDefault()` blocks the
+/// navigation, `e.retry(force?)` tries it again). Installing the guard here, instead of eagerly in the router or the
+/// history, keeps `createBeforeLeave` out of apps that never block leaves.
+pub fn useBeforeLeave(listener: Func<dyn Fn(&BeforeLeaveEventArgs) -> R<()>>) -> R<()> {
+    let slot = crate::routing::useRouter()?.beforeLeave;
+    let lifecycle = { let mut s = slot.borrow_mut(); s.get_or_insert_with(createBeforeLeave).clone() };
+    let location = crate::routing::useLocation()?;
+    // (`from` in the listener's events: the location as the app's code sees it; on the JS edge, the TS's object)
+    let location = match crate::types::js_conversions() { Some(c) => (c.location)(&location), None => port::Value::new(location) };
+    let s = lifecycle.subscribe(BeforeLeaveListener { listener, location, navigate: crate::routing::useNavigate()? });
+    lazuli::signals::signals::onCleanup(Func::from_rc(Rc::new(move || { s(); Ok(()) })))?;
+    Ok(())
+}

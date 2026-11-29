@@ -63,8 +63,7 @@ fn definition_of(d: &JsValue, pathless: bool) -> R<RouteDefinition> {
         preload: preload_of(prop(d, "preload")),
         children,
         component: component_of(prop(d, "component")),
-        // (search params: their schema comes with useSearchParams, phase 2)
-        search: None,
+        search: schema_of(&prop(d, "search")),
         info: opt(prop(d, "info")),
     })
 }
@@ -111,6 +110,8 @@ fn route_of(o: &JsValue) -> RouteDescription {
         info: opt(prop(o, "info")),
         matchFilters: None,
         lazy: None,
+        // (a JS route reads its schema off its definition, `key.search`)
+        search: schema_of(&prop(&prop(o, "key"), "search")),
         matcher: Func::from_rc(Rc::new(move |location: &str| {
             let f = func(&prop(&obj, "matcher"));
             Ok(path_match_of(&out(&call1(&f, &JsValue::from_str(location))?)))
@@ -366,4 +367,27 @@ pub fn routing_state(router: JsValue) -> Result<JsValue, JsValue> {
 pub(super) fn definition_list(d: &JsValue) -> R<Vec<RouteDefinition>> {
     if unsafe { is_array(d) } { items(d).iter().filter(|x| unsafe { is_object(x) }).map(|x| definition_of(x, true)).collect() }
     else if unsafe { is_object(d) } { Ok(vec![definition_of(d, true)?]) } else { Ok(vec![]) }
+}
+
+/// A JS Standard Schema (`schema["~standard"].validate`), synchronous as `validateSearch` requires: `{ value }`, or
+/// `{ issues }`; a promise is refused, as the TS's `validateSearch` refuses one
+fn schema_of(v: &JsValue) -> Option<lazuli_router::types::StandardSchemaV1> {
+    if v.is_undefined() || v.is_null() { return None }
+    let s = v.clone();
+    Some(Func::from_rc(Rc::new(move |raw: &Value| {
+        let r = unsafe { validate_(&s, &out(raw)) };
+        if unsafe { is_promise_(&r) } { return Err(port::Thrown::new(lazuli_signals::core::error::JsError("Async Standard Schema validation is not supported for search params".into()))) }
+        let issues = prop(&r, "issues");
+        Ok(if unsafe { crate::web::truthy(&issues) } {
+            let n = unsafe { crate::web::length(&issues) } as usize;
+            lazuli_router::types::StandardSchemaResult::Issues((0..n).map(|i| unsafe { to_string(&prop(&crate::web::at(&issues, i as f64), "message")) }).collect())
+        } else { lazuli_router::types::StandardSchemaResult::Value(val(&prop(&r, "value"))) })
+    })))
+}
+#[allow(improper_ctypes)]
+unsafe extern "C" {
+    #[link_name = "js:= $0[\"~standard\"].validate($1)"]
+    fn validate_(schema: &JsValue, value: &JsValue) -> JsValue;
+    #[link_name = "js:= $0 instanceof Promise"]
+    fn is_promise_(v: &JsValue) -> bool;
 }

@@ -162,11 +162,15 @@ const ROUTER_TESTS = [
   // (2c: links the renderer claims, link clicks through the root events)
   ["index,routing,pending,claims", "test/client-navigation.spec.tsx"],
   ["index,routing,pending,claims", "test/pending-opt-in.spec.tsx"],
-  // (a third element: the tests to run, a vitest -t pattern. claims.spec without its `paths` test (2d's: it halts
-  // reactivity for the file) and the two that hand setupLinkClaims a router built in JS (router/PORTING.md's ledger))
-  ["index,routing,pending,claims", "test/claims.spec.tsx", "^(?!.*(marks prefix matches active|consume a hydration child id)).*$"],
-  // (link preload strategies; the rest of factory.spec waits for `paths`, 2d)
-  ["index,routing,pending,claims,preload", "test/factory.spec.tsx", "link preload strategy|ambient strategies|preloadLinks is a boolean"],
+  // (a third element: the tests to run, a vitest -t pattern. claims.spec without the two that hand setupLinkClaims
+  // a router built in JS; factory.spec without its dev-tier warning (Solid's production build fails it too) and the
+  // non-Proxy history wrappers the JS edge doesn't pass (router/PORTING.md's ledger))
+  ["index,routing,pending,claims,paths", "test/claims.spec.tsx", "^(?!.*consume a hydration child id).*$"],
+  ["index,routing,pending,claims,preload,paths", "test/factory.spec.tsx", "^(?!.*(warns when mounted inside another router|work without Proxy via history utils)).*$"],
+  // (2d: typed paths)
+  ["index,routing,pending,claims,paths", "test/paths-base.spec.tsx"],
+  ["index,routing,pending,claims,paths", "test/base-trailing-slash.spec.tsx"],
+  ["index,routing,pending,claims,paths", "test/hash-history.spec.tsx"],
   ["index,routing,pending,claims,preload,routers/scrollRestoration", "test/scroll-restoration.spec.tsx"],
 ];
 

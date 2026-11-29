@@ -8,6 +8,7 @@ pub use legacy::*;
 pub mod claims;
 pub mod data;
 pub mod lifecycle;
+pub mod paths;
 pub mod pending;
 pub mod preload;
 pub mod preloadRoute;

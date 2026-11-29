@@ -16,7 +16,12 @@ Gated: `client-navigation` 6/6, `pending-opt-in` 6/6, `claims.spec` 33/36 (its `
 are in the ledger), `factory.spec`'s three strategy tests, `scroll-restoration` 12/12; the strategies natively in
 `tests/preload.rs`. Blitz and the webview install the seam too (`blitz/tests/router.rs`: a click on a plain `<a href>`
 navigates and `aria-current` follows; the webview checked the same way hidden, `LAZULI_WEBVIEW_TEST`). Left from 2c:
-form submits' delegation, with phase 3's actions. Apps still use the router in
+form submits' delegation, with phase 3's actions. **Phase 2d in progress:** `paths.ts`'s runtime (`src/paths.rs`:
+a node per path, `Router.paths`, the `HREF` brand that `navigate`, `useLinkState` and `Router.match` route by),
+`useBeforeLeave` (2a's, missed then), and route `search` schemas in `useSearchParams(path)`; gated: `claims.spec` 34/36,
+`factory.spec` 25/27 (Solid's own production build passes 25 too), `paths-base` 4/4, `base-trailing-slash` 4/4,
+`hash-history` 5/5. Next: `routes!` (decided with the user: Solid's config tree, with typed `paths`), then the apps.
+Apps still use the router in
 `src/legacy.rs` until phase 2d. The decision goes into
 `docs/DESIGN.md` with phase 2.
 
@@ -217,6 +222,11 @@ As `signals/PORTING.md`'s: what differs from the TypeScript, and why.
   so (decided with the user) its page stops every link click inside the app and the router decides here; a link
   nothing in the app handles says it can't open yet (phase 4 opens external links in the system browser). Neither has a
   viewport observer or idle callback yet: `viewportPreload` says so there.
+* **The non-`Proxy` wrappers** (`utils.paramsWrapper`, `utils.queryWrapper`, for JS engines without `Proxy`) are
+  ported, but the JS edge doesn't pass a JS history's yet (they take the branches as JS objects): `factory.spec`'s
+  test of them is left out of the gate.
+* **A route keeps its `search` schema** (`RouteDescription::search`): the TS reads it off `route.key`, the definition.
+  On the JS edge a JS Standard Schema validates synchronously, as `validateSearch` requires.
 * **Scroll restoration is the browser's:** on the web it is the TS's (inline JS for `history.scrollRestoration`,
   `sessionStorage`, `scrollY`, the page events, under the same storage keys); natively it says a native build has no
   browser. On by default only where the history is the browser's default one (natively the default is the in-app

@@ -1,7 +1,7 @@
 //! Port of `src/routers/factory.tsx` (Solid Router 2.0.1): `createRouter`, the router instance and its component.
 //!
-//! Not here yet: single-flight data (`setupFlightDataConsumer`, the data layer's, phase 3). The typed `paths`
-//! come with `routes!` (phase 2d). `defineRoutes`/`defineRoute` are TypeScript's typing devices (identity functions).
+//! Not here yet: single-flight data (`setupFlightDataConsumer`, the data layer's, phase 3). `defineRoutes`/
+//! `defineRoute` are TypeScript's typing devices (identity functions).
 use super::components::{provide, Root, Routes};
 use super::history::{memoryHistory, RouterHistory};
 use crate::routing::{createBranches, createRouterContext, getRouteMatches, resolveLocationWrite, RouterContext, RouterContextObj, RouterContextOptions};
@@ -63,6 +63,8 @@ pub struct RouterInstance {
     pub config: RouterConfig,
     /// `match(url)`: the routes a URL matches, outermost first
     pub r#match: Func<dyn Fn(&str) -> R<Vec<OutputMatch>>>,
+    /// the typed paths' root node (`routes!` builds its typed constructors on it); `Router.paths`
+    pub paths: crate::paths::Path,
 }
 
 // The URL a server render is for: lazuli-server sets it for the request (the TS's request event); the provider's
@@ -259,8 +261,11 @@ pub fn createRouter(config: RouterConfig) -> R<RouterInstance> {
     }));
 
     let mp = matchPath.clone();
+    let renderPath = config.history.as_ref().and_then(|h| h.utils.as_ref()).and_then(|u| u.renderPath.clone());
+    let paths = crate::paths::createPathsProxy(renderPath, &basePath_of(&config));
     Ok(RouterInstance {
         component: RouterComponent,
+        paths,
         config,
         r#match: Func::from_rc(Rc::new(move |url: &str| {
             let pathname = URL::new(url, Some(mockBase))?.pathname();

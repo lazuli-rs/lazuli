@@ -361,6 +361,15 @@ pub fn routing_state(router: JsValue) -> Result<JsValue, JsValue> {
     let read = rethrow(lazuli_router::pending::routingState(&r))?;
     Ok(f0(move || Ok(JsValue::from_bool(read()?))))
 }
+#[wasm_bindgen(js_name = pendingTarget)]
+pub fn pending_target(router: JsValue) -> Result<JsValue, JsValue> {
+    let r = rethrow(router_of(&router))?;
+    Ok(match rethrow(lazuli_router::pending::pendingTarget(&r))? { Some(c) => change_js(&c), None => JsValue::undefined() })
+}
+#[wasm_bindgen(js_name = getInPreloadFn)]
+pub fn get_in_preload_fn() -> bool { lazuli_router::routing::getInPreloadFn() }
+#[wasm_bindgen(js_name = setInPreloadFn)]
+pub fn set_in_preload_fn(value: bool) { lazuli_router::routing::setInPreloadFn(value) }
 
 /// A JS route definition, or an array of them, as definitions (objects only, as the TS's `def && typeof def ===
 /// "object"`); a definition with no path gets `path = ""` written back, as `createBranches` does

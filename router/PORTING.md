@@ -24,7 +24,15 @@ schemas in `useSearchParams(path)`; gated: `claims.spec` 34/36, `factory.spec` 2
 passes 25 too), `paths-base` 4/4, `base-trailing-slash` 4/4, `hash-history` 5/5. Then `routes!` (decided with the
 user: Solid's config tree, with typed `paths`; `macros/src/routes.rs`, `src/app.rs`), and every app on the port:
 `examples/router`, `ssr`, `data`, `install` and the site, their checks passing in Chrome and Blitz. The old router
-(`legacy.rs`) is gone. Phase 3 (the data layer) is next. The decision is in `docs/DESIGN.md`.
+(`legacy.rs`) is gone.
+
+**Phase 3a done (2026-11-29):** `data/query.ts` (`src/data/query.rs`: `query`, its cache and the sweep of old entries,
+`revalidate`, `cacheKeyOp`, `hashKey`, the keys of `X-Revalidate`, hydration through a seam), with its JS edge.
+Gated: `cached-error` 3/3, `gated-query` 1/1, `query-preload-adoption-rerun` 1/1, `navigation-pending` 28/30,
+`preload-throw` 1/2, `full-path-base` 14/18 (the ones left out redirect from a query's `Response`: 3c's). The unit
+specs (`data/query.spec`, `query-stale-write`) mock the routing module, which can't reach the port's: their tests are
+`tests/query.rs`. Lazuli's typed queries are lazuli-server's (`query(name, load)`, `Query::get(args) -> Loaded<T>`),
+and `resource` is one now; `examples/data` passes in Chrome on it. Next: 3b, actions.
 
 Lazuli's router was its own (about 200 lines, in Solid Router 0.8's shape: `<Routes>`, `<Route>`, `<A>`). This plan
 replaced it with a port of **`@solidjs/router` 2.0.1** (github.com/solidjs/solid-router at
@@ -161,10 +169,17 @@ listener on the web, Blitz's bubbling host events, the webview's event bridge).
 Decided with the user (2026-11-28): **links are plain `<a href>`**, claimed by `view!` as Solid 2.0's compiler claims
 them (`aria-current`, `data-active`); `<A>` goes. **`routes!` comes with phase 2**, not phase 4.
 
-## Open questions
+### Phase 3, in steps (decided with the user, 2026-11-29)
 
-* **Data:** Solid Router's `query` and `action`, or Lazuli's `resource` and server functions? Port Solid's and
-  build `resource` on `query`, or map Solid's onto what Lazuli has?
+**Port Solid Router's `query` and `action`, and build Lazuli's `resource` on `query`**, rather than map Solid's onto
+`resource`: navigation waits on data only through `query`, the preload strategies warm it, and its tests check the
+port.
+
+* **3a, `query`:** the cache, revalidation, hydration from the page; lazuli-server's typed queries, `resource` on them.
+* **3b, `action`:** submissions and forms (`<form action>` submits through the renderers' root events, 2c's leftover).
+* **3c, the server's side** in lazuli-server: a query's or action's response (redirects, `X-Revalidate`, cookies,
+  `respond()`), the flash cookie, single flight, data-only requests. Then `liveQuery`, which needs a streaming
+  transport.
 
 ## Necessary differences (the ledger)
 
@@ -232,4 +247,26 @@ As `signals/PORTING.md`'s: what differs from the TypeScript, and why.
   `sessionStorage`, `scrollY`, the page events, under the same storage keys); natively it says a native build has no
   browser. On by default only where the history is the browser's default one (natively the default is the in-app
   `memoryHistory`). `isHydrating()` is the facade's (`lazuli::view`), solid-js's analogue.
+* **The query cache's hydration is a seam** (`setHydration`): the TS imports `takeHydrationValue`,
+  `getHydrationWriter` and `isHydrating` from `@solidjs/web` and `solid-js`. In an app it is lazuli's page data (JSON
+  text by key, which lazuli-server's typed queries install: the cache adopts what the page carried); on the JS edge
+  it is Solid's own, which the harness hands over (`lazuli.setup.mts`).
+* **A server's request cache** is made per request (`setRequestCache`, which `app::set_request_url` calls): the TS
+  keeps it on the request event (`getRequestEvent().router.cache`).
+* **A query's function is the port's** (`QueryFn`: JS's arguments as `Value`s): server functions are lazuli-server's,
+  so the TS's `GET` declaration of a server function handed to `query` isn't made (`query.spec`'s three tests of it).
+  A typed query's arguments are its key's JSON, and its value crosses the cache as JSON text.
+* **A response a query returns** (a `Response`, `respond()`'s envelope, a redirect, `X-Revalidate`, cookies) is 3c's:
+  until then it is a value like any other, and the tests that redirect from a query are left out of the gate.
+  A server's data-only request (`dataOnly`) is 3c's too.
+* **`"then" in v`** throws on a primitive in the TS; a value that isn't a thenable settles as a value here.
+* **`hashKey`'s replacer** is applied as JSON is written: a plain object inside an array or a plain object has its
+  keys sorted, as the TS's; one inside a value that isn't plain (a class instance's field) is written as
+  `JSON.stringify` writes it.
+* **Not ported:** the observe tier's flight stamps (`OBSERVE`, `query-flight-stamp.spec`), and the dev tier's names
+  (`query:${key}` is the version signal's name all the same).
+* **The query unit specs** (`data/query.spec`, `query-stale-write`, `query-flight-consumption`) replace the routing
+  module with mocks (`vi.mock("../../src/routing.js")`), which can't reach the port's module: `tests/query.rs` ports
+  `query.spec`'s and `query-stale-write`'s tests natively; `query-flight-consumption` (freshness windows, by moving
+  the system clock) is still to port.
 * Expected later: `routes!` in place of TypeScript's inference (phase 2d); generators as step types (phase 3).

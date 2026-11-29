@@ -2191,6 +2191,7 @@ dependencies = [
  "axum",
  "inventory",
  "lazuli",
+ "lazuli-router",
  "lazuli-server-macros",
  "limonite-port",
  "serde",

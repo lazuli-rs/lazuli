@@ -15,6 +15,8 @@ server = ["dep:axum", "dep:inventory"]
 lazuli-server-macros = { path = "macros" }
 # (resource: views that load data, kept by the facade so a server render and its client see the same)
 lazuli = { path = "../facade", default-features = false }
+# (query: typed queries over the router's query cache, Solid Router's `query`)
+lazuli-router = { path = "../router" }
 limonite-port = { version = "0.1", features = ["fetch"] }
 serde = { version = "1", features = ["derive"] }
 # `raw_value`: ErrorDetails is its JSON text (serde_json's RawValue protocol). `float_roundtrip`: floats read

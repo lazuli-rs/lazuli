@@ -22,11 +22,14 @@ mod client;
 mod data;
 mod error;
 pub mod json;
+mod query;
 #[cfg(feature = "server")]
 mod server;
 
 pub use client::{base_url, set_base_url};
 pub use data::{resource, Loaded, Resource};
+pub use lazuli_router::data::query::revalidate;
+pub use query::{query, LoadFailed, Query};
 pub use error::{ErrorDetails, ErrorPayload, RequestError, ServerFnError, ServerFnResult};
 pub use lazuli_server_macros::{delete, get, patch, post, put};
 #[cfg(feature = "server")]

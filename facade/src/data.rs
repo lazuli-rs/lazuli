@@ -25,6 +25,11 @@ pub fn cached(key: &str) -> Option<Result<String, String>> {
     if crate::view::rendering_for_server() { USED.with(|u| { let mut u = u.borrow_mut(); if !u.iter().any(|k| k == key) { u.push(key.to_string()) } }) }
     CACHE.with(|c| c.borrow().iter().find(|e| e.0 == key).map(|e| e.1.clone()))
 }
+/// (the client) What is loaded for `key`, taken: a cache that adopts it (the router's query cache, hydrating) holds
+/// it from then on, and a later load of the key is a new fetch
+pub fn take(key: &str) -> Option<Result<String, String>> {
+    CACHE.with(|c| { let mut c = c.borrow_mut(); let i = c.iter().position(|e| e.0 == key)?; Some(c.remove(i).1) })
+}
 /// Keeps what was loaded for `key`
 pub fn put(key: &str, v: Result<String, String>) {
     CACHE.with(|c| { let mut c = c.borrow_mut(); match c.iter_mut().find(|e| e.0 == key) { Some(e) => e.1 = v, None => c.push((key.to_string(), v)) } })

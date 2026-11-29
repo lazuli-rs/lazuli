@@ -106,8 +106,12 @@ pub fn mount(config: impl FnOnce() -> RouterConfig, routes: fn() -> Vec<RouteDef
 /// The paths root of the app's router (before one is made: no base, no `renderPath`)
 pub fn paths_root() -> Path { ROUTER.with(|r| r.borrow().as_ref().map(|i| i.paths.clone())).unwrap_or_else(|| createPathsProxy(None, "")) }
 
-/// (a server rendering a request) the URL the app's router renders: `render_to_string` after it gives that page
-pub fn set_request_url(url: &str) { crate::routers::factory::set_request_url(Some(url.to_string())) }
+/// (a server rendering a request) the URL the app's router renders: `render_to_string` after it gives that page. A
+/// new request: the query cache starts empty (the TS keeps it on the request event).
+pub fn set_request_url(url: &str) {
+    crate::routers::factory::set_request_url(Some(url.to_string()));
+    crate::data::query::setRequestCache(true);
+}
 
 /// The HTTP status of `url` (a server sends it with the page it rendered): 404 when no route matches it, or the one
 /// that does is the app's `#[not_found]` page; else 200. Before the app's router is made: 200.

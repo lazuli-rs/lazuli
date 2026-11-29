@@ -1257,12 +1257,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "lazuli-router"
+version = "0.1.0"
+dependencies = [
+ "gcmodule",
+ "lazuli",
+ "lazuli-macros",
+ "limonite-port",
+]
+
+[[package]]
 name = "lazuli-server"
 version = "0.1.0"
 dependencies = [
  "axum",
  "inventory",
  "lazuli",
+ "lazuli-router",
  "lazuli-server-macros",
  "limonite-port",
  "serde",

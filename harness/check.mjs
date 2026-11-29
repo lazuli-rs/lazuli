@@ -172,6 +172,13 @@ const ROUTER_TESTS = [
   ["index,routing,pending,claims,paths", "test/base-trailing-slash.spec.tsx"],
   ["index,routing,pending,claims,paths", "test/hash-history.spec.tsx"],
   ["index,routing,pending,claims,preload,routers/scrollRestoration", "test/scroll-restoration.spec.tsx"],
+  // (phase 3a: query. Without the tests of a response's redirect, which is 3c's: lazuli-server's responses)
+  ["index,routing,pending,claims,preload,paths,data/query", "test/cached-error.spec.tsx"],
+  ["index,routing,pending,claims,preload,paths,data/query", "test/gated-query.spec.tsx"],
+  ["index,routing,pending,claims,preload,paths,data/query", "test/query-preload-adoption-rerun.spec.tsx"],
+  ["index,routing,pending,claims,preload,paths,data/query", "test/navigation-pending.spec.tsx", "^(?!.*(redirect chain from queries|redirect loop past)).*$"],
+  ["index,routing,pending,claims,preload,paths,data/query", "test/preload-throw.spec.tsx", "^(?!.*does not leave later query reads in preload mode).*$"],
+  ["index,routing,pending,claims,preload,paths,data/query", "test/full-path-base.spec.tsx", "^(?!.*a query redirect).*$"],
 ];
 
 function router() {

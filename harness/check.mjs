@@ -40,9 +40,7 @@ const ci = !!process.env.GITHUB_ACTIONS;
 const testEnv = process.env.CHECK_TARGET_DIR ? { CARGO_TARGET_DIR: path.resolve(process.env.CHECK_TARGET_DIR) } : {};
 
 // Crates whose `cargo test` checks something (the others are built by the examples)
-// (ui/kobalte joins when its native tests can pass: they need getters on native objects, port's next release;
-// ui/PORTING.md's ledger)
-const CRATES = ["signals", "universal", "facade", "router", "server", "blitz"];
+const CRATES = ["signals", "universal", "facade", "router", "server", "blitz", "ui/kobalte"];
 // Examples whose web-check.mjs builds with `lazuli build` itself
 const SELF_BUILT = new Set(["install", "data", "styled", "daisy"]);
 // Solid's suite: the pinned commit (Solid 2.0.4); what may fail is listed in harness/solid-suite

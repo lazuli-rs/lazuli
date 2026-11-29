@@ -9,7 +9,7 @@ publish = false
 [dependencies]
 lazuli = { path = "../../facade", default-features = false }
 lazuli-signals = { path = "../../signals" }
-limonite-port = "0.1.5"
+limonite-port = "0.1.6"
 
 [dev-dependencies]
 lazuli = { path = "../../facade" }

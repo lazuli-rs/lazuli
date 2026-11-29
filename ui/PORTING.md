@@ -2,8 +2,8 @@
 
 Status (2026-11-29): **begun.** `polymorphic/`, `separator/` and `button/` are ported (`ui/kobalte`, crate
 `lazuli-kobalte`), with `primitives/create-tag-name`; Kobalte's own tests for them pass on the port's JS build:
-`polymorphic.test` 2/2, `separator.test` 8/8, `button.test` 15/15 (`node harness/check.mjs kobalte`). Natively they
-wait on getters (below).
+`polymorphic.test` 2/2, `separator.test` 8/8, `button.test` 15/15 (`node harness/check.mjs kobalte`), and natively in
+Blitz (`tests/`: Separator 8, Button 16).
 
 ## What and why
 
@@ -58,9 +58,8 @@ beside it as they're reached), `@internationalized/number`.
 
 ## Ledger: where the port differs, and why
 
-* **Native getters (waiting on port).** `props!`'s `"key" => expr` is a getter property, as Solid's compiled props
-  are. Natively port 0.1.5's objects have data properties only (`define_property` says so), so a component with a
-  reactive prop can't render natively yet; asked of Limonite (accessor properties on native `port::Object`). Until
-  then `ui/kobalte`'s native tests fail at the first getter, saying so, and the crate is not in `check.mjs crates`.
+* **Native getters** (port 0.1.6). `props!`'s `"key" => expr` is a getter property, as Solid's compiled props are;
+  port's native objects have had accessor properties since 0.1.6 (asked of Limonite for this port), so the
+  components render natively as on the web.
 * **`Dynamic`'s unported parts:** server components' bindings and a component that is a promise fail clearly
   (lazuli-universal's `dynamicCore`). A spread's `children` go into any element, a void one too, as in Solid.

@@ -7,7 +7,7 @@ license = "MIT OR Apache-2.0"
 publish = false
 
 [dependencies]
-limonite-port = "0.1.5"
+limonite-port = "0.1.6"
 # (a link out of the app opens in the system browser)
 webbrowser = "1"
 lazuli-signals = { path = "../signals" }

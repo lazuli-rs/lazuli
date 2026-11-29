@@ -1,0 +1,23 @@
+[package]
+name = "lazuli-kobalte"
+version = "0.1.0"
+edition = "2021"
+description = "Kobalte 2.0's headless, accessible components for Lazuli: Kobalte ported to Rust close to its source (ui/PORTING.md)"
+license = "MIT"
+publish = false
+
+[dependencies]
+lazuli = { path = "../../facade", default-features = false }
+lazuli-signals = { path = "../../signals" }
+limonite-port = "0.1.5"
+
+[dev-dependencies]
+lazuli = { path = "../../facade" }
+
+[target.'cfg(not(limonite))'.dev-dependencies]
+blitz-dom = { version = "=0.3.0-beta.6", default-features = false }
+
+[lints.rust]
+unexpected_cfgs = { level = "allow", check-cfg = ["cfg(limonite)"] }
+
+[workspace]

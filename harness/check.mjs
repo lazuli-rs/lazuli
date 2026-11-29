@@ -9,6 +9,9 @@
 //   router    Solid Router's own tests for the files the port has (harness/solid-router; router/PORTING.md), each
 //             run with those files swapped for Lazuli's build: every one must pass. Needs `ROUTER_WORK`, a work folder
 //             outside the repository; set up there (Solid Router cloned beside it) if empty.
+//   kobalte   Kobalte's own tests for the files the port has (harness/kobalte; ui/PORTING.md), each run with those
+//             files swapped for Lazuli's build: every one must pass. Needs `KOBALTE_WORK`, a work folder outside the
+//             repository; set up there (Kobalte cloned beside it, its pnpm workspace installed) if empty.
 //   suite     Solid's own tests (harness/solid-suite): only the known failures may fail (known-failures-*.txt
 //             there); a timing test (timing.txt) that fails gets one more run on its own. Needs `SOLID_WORK`, a work
 //             folder outside the repository; set up there (Solid cloned beside it) if empty. Each part's report is
@@ -37,6 +40,8 @@ const ci = !!process.env.GITHUB_ACTIONS;
 const testEnv = process.env.CHECK_TARGET_DIR ? { CARGO_TARGET_DIR: path.resolve(process.env.CHECK_TARGET_DIR) } : {};
 
 // Crates whose `cargo test` checks something (the others are built by the examples)
+// (ui/kobalte joins when its native tests can pass: they need getters on native objects, port's next release;
+// ui/PORTING.md's ledger)
 const CRATES = ["signals", "universal", "facade", "router", "server", "blitz"];
 // Examples whose web-check.mjs builds with `lazuli build` itself
 const SELF_BUILT = new Set(["install", "data", "styled", "daisy"]);
@@ -212,7 +217,40 @@ function router() {
   }
 }
 
-const all = { crates, examples, site, suite, router };
+// Kobalte's tests for the port's files: (the files, PORTED; the tests, a vitest filter). ui/PORTING.md.
+const KOBALTE_COMMIT = "e3b5697";
+const KOBALTE_TESTS = [
+  ["polymorphic/polymorphic", "src/polymorphic/"],
+  ["separator/index", "src/separator/"],
+];
+
+function kobalte() {
+  const work = process.env.KOBALTE_WORK;
+  if (!work) { failed.push("kobalte: KOBALTE_WORK is not set"); console.log("kobalte: set KOBALTE_WORK to a work folder outside the repository"); return; }
+  const here = path.join(root, "harness/kobalte");
+  if (!fs.existsSync(path.join(work, "packages/core/vitest.lazuli.config.mts"))) {
+    const checkout = path.join(path.dirname(path.resolve(work)), "kobalte");
+    if (!fs.existsSync(checkout) && !step("kobalte: clone Kobalte", "git", ["clone", "--quiet", "https://github.com/kobaltedev/kobalte.git", checkout], root)) return;
+    if (!step(`kobalte: Kobalte at ${KOBALTE_COMMIT}`, "git", ["-C", checkout, "checkout", "--quiet", KOBALTE_COMMIT], root)) return;
+    if (!step("kobalte: setup", "sh", [path.join(here, "setup.sh"), checkout, work], root)) return;
+  }
+  for (const [ported, test] of KOBALTE_TESTS) {
+    const name = `kobalte: ${test} (the port's ${ported})`;
+    if (ci) console.log(`::group::${name}`); else console.log(`\n== ${name}`);
+    const r = spawnSync("sh", [path.join(here, "run.sh"), work, test], { cwd: root, encoding: "utf8", env: { ...process.env, LIMONITE: limonite(), PORTED: ported } });
+    process.stdout.write(r.stdout); process.stderr.write(r.stderr);
+    const res = path.join(work, "packages/core/results.json");
+    const report = fs.existsSync(res) ? JSON.parse(fs.readFileSync(res, "utf8")) : null;
+    const fails = report ? failing(res) : [];
+    for (const t of fails) console.log(`FAILS: ${t}`);
+    if (ci) console.log("::endgroup::");
+    const ok = r.status === 0 && report && report.numPassedTests > 0 && fails.length === 0 && report.numFailedTestSuites === 0;
+    times.push(`${ok ? "ok  " : "FAIL"} ${name}: ${report ? `${report.numPassedTests} of ${report.numTotalTests} pass` : "no report"}`);
+    if (!ok) { failed.push(name); if (ci) console.log(`::error::${name}: ${fails.length} failing`); }
+  }
+}
+
+const all = { crates, examples, site, suite, router, kobalte };
 const asked = process.argv.slice(2);
 if (asked[0] === "failing") { for (const f of asked.slice(1)) console.log(failing(f).join("\n")); process.exit(0); }
 for (const a of asked) if (!all[a]) { console.error(`check.mjs: no check named ${a} (${Object.keys(all).join(", ")})`); process.exit(2); }

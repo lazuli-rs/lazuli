@@ -23,6 +23,8 @@ mod dev_exports;
 mod universal;
 #[cfg(all(limonite, feature = "router"))]
 pub mod router;
+#[cfg(all(limonite, feature = "kobalte"))]
+pub mod kobalte;
 #[cfg(limonite)]
 pub use web::*;
 #[cfg(limonite)]

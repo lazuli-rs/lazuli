@@ -69,9 +69,12 @@ platforms, runtime capabilities, page data. Next:
 
 ## Components
 
-* **A component library in the shadcn style.** solid-ui (shadcn for Solid) is built on Kobalte and corvu, the
-  libraries that handle focus, keyboard, ARIA and positioning. Port those first, on `limonite-port`, close to their
-  source as Solid was; then solid-ui's components. They'd be the first crates on the site's Ecosystem page.
+* **Kobalte, then a component library in the shadcn style** (begun: `ui/PORTING.md`). Kobalte 2.0, the headless
+  layer (focus, keyboard, ARIA, dismissal, positioning), ported close to its source, its tests gating it; then a styled
+  layer on it, shadcn-solid's Kobalte components the model; then charts, drawn as SVG so every renderer has them.
+  They'd be the first crates on the site's Ecosystem page.
+* **UI SDK** (vercel-labs/ui, which solid-ui now builds on) once Blitz can carry whole apps: its behaviors read the
+  page synchronously inside handlers, which Blitz (the tree in-process) can answer and a webview can't.
 
 ## The reactive core
 

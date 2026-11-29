@@ -1159,6 +1159,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "lazuli-kobalte"
+version = "0.1.0"
+dependencies = [
+ "lazuli",
+ "lazuli-signals",
+ "limonite-port",
+]
+
+[[package]]
 name = "lazuli-macros"
 version = "0.1.0"
 dependencies = [
@@ -1192,6 +1201,8 @@ name = "lazuli-signals-js"
 version = "0.1.0"
 dependencies = [
  "js-sys",
+ "lazuli",
+ "lazuli-kobalte",
  "lazuli-router",
  "lazuli-signals",
  "lazuli-universal",

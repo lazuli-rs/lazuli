@@ -4,7 +4,8 @@
 #   crates    each crate's tests and the CLI's
 #   examples  each example in headless Chrome and natively (Blitz offscreen), then the site's static build
 #   suite     Solid's own tests against Lazuli's JS build of lazuli-signals: only the known failures may fail; and
-#             Solid Router's tests for the files the router's port has: all must pass
+#             Solid Router's tests for the files the router's port has, and Kobalte's for the files ui/'s port has:
+#             all must pass
 # Native webviews (`LAZULI_WEBVIEW_TEST`) and the simulators need macOS: not run here.
 name: check
 on:
@@ -78,6 +79,8 @@ jobs:
         with: { node-version: 22 }
       - name: Limonite
         run: cargo install limonite-cli --version '^0.1' --locked && limonite install
-      - name: Solid's suite, and Solid Router's tests on the router's port
-        run: node lazuli/harness/check.mjs suite router
-        env: { SOLID_WORK: "${{ runner.temp }}/solid-work", ROUTER_WORK: "${{ runner.temp }}/router-work" }
+      # (Kobalte's workspace is pnpm's: corepack brings the version its package.json names)
+      - run: corepack enable
+      - name: Solid's suite, Solid Router's tests on the router's port, Kobalte's on ui/'s
+        run: node lazuli/harness/check.mjs suite router kobalte
+        env: { SOLID_WORK: "${{ runner.temp }}/solid-work", ROUTER_WORK: "${{ runner.temp }}/router-work", KOBALTE_WORK: "${{ runner.temp }}/kobalte-work" }

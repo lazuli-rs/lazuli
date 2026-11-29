@@ -25,6 +25,8 @@ on Linux, `.github/workflows/check.yml`):
   `SOLID_WORK=<folder outside the repository> node harness/check.mjs suite` (6,666 of 7,218 on 2026-11-27): only the
   tests in `harness/solid-suite/known-failures-*.txt` may fail. A test that starts passing comes out of that list; one
   is never added to it to make a check pass;
+* the router's port (`router/PORTING.md`): `ROUTER_WORK=<folder outside the repository> node harness/check.mjs router`
+  runs Solid Router's own tests for the files ported so far, which must all pass;
 * the site: `lazuli build --static` in `site/`, then open its pages.
 
 ## Rules

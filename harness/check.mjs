@@ -6,6 +6,9 @@
 //             (headless Chrome: `CHROME`, else macOS's), then its native tests (`cargo test`, Blitz offscreen;
 //             first `lazuli css --platform macos` for an app with a stylesheet)
 //   site      `lazuli build --static` in site/
+//   router    Solid Router's own tests for the files the port has (harness/solid-router; router/PORTING.md), each
+//             run with those files swapped for Lazuli's build: every one must pass. Needs `ROUTER_WORK`, a work folder
+//             outside the repository; set up there (Solid Router cloned beside it) if empty.
 //   suite     Solid's own tests (harness/solid-suite): only the known failures may fail (known-failures-*.txt
 //             there); a timing test (timing.txt) that fails gets one more run on its own. Needs `SOLID_WORK`, a work
 //             folder outside the repository; set up there (Solid cloned beside it) if empty. Each part's report is
@@ -140,7 +143,45 @@ function failing(file) {
     .map((a) => `${path.relative(dir, f.name)} > ${a.fullName}`)).sort();
 }
 
-const all = { crates, examples, site, suite };
+// Solid Router's tests for the port's files: (the files, PORTED; the test file). Phase 1 of router/PORTING.md.
+const ROUTER_COMMIT = "7347290";
+const ROUTER_TESTS = [
+  ["utils", "test/utils.spec.ts"],
+  ["utils,routing", "test/route.spec.ts"],
+  ["lifecycle", "test/lifecycle.spec.ts"],
+  ["routers/history", "test/integration.spec.ts"],
+  ["index", "test/browser-history.spec.ts"],
+];
+
+function router() {
+  const work = process.env.ROUTER_WORK;
+  if (!work) { failed.push("router: ROUTER_WORK is not set"); console.log("router: set ROUTER_WORK to a work folder outside the repository"); return; }
+  const here = path.join(root, "harness/solid-router");
+  if (!fs.existsSync(path.join(work, "vitest.lazuli.config.mts"))) {
+    const checkout = path.join(path.dirname(path.resolve(work)), "solid-router");
+    if (!fs.existsSync(checkout) && !step("router: clone Solid Router", "git", ["clone", "--quiet", "https://github.com/solidjs/solid-router.git", checkout], root)) return;
+    if (!step(`router: Solid Router at ${ROUTER_COMMIT}`, "git", ["-C", checkout, "checkout", "--quiet", ROUTER_COMMIT], root)) return;
+    if (!step("router: setup", "sh", [path.join(here, "setup.sh"), checkout, work], root)) return;
+  }
+  // (the config is this repository's: a work folder set up earlier gets the current one)
+  fs.copyFileSync(path.join(here, "vitest.config.mts"), path.join(work, "vitest.lazuli.config.mts"));
+  for (const [ported, test] of ROUTER_TESTS) {
+    const name = `router: ${test} (the port's ${ported})`;
+    if (ci) console.log(`::group::${name}`); else console.log(`\n== ${name}`);
+    const r = spawnSync("sh", [path.join(here, "run.sh"), work, test], { cwd: root, encoding: "utf8", env: { ...process.env, LIMONITE: limonite(), PORTED: ported } });
+    process.stdout.write(r.stdout); process.stderr.write(r.stderr);
+    const res = path.join(work, "results.json");
+    const report = fs.existsSync(res) ? JSON.parse(fs.readFileSync(res, "utf8")) : null;
+    const fails = report ? failing(res) : [];
+    for (const t of fails) console.log(`FAILS: ${t}`);
+    if (ci) console.log("::endgroup::");
+    const ok = r.status === 0 && report && report.numPassedTests > 0 && fails.length === 0 && report.numFailedTestSuites === 0;
+    times.push(`${ok ? "ok  " : "FAIL"} ${name}: ${report ? `${report.numPassedTests} of ${report.numTotalTests} pass` : "no report"}`);
+    if (!ok) { failed.push(name); if (ci) console.log(`::error::${name}: ${fails.length} failing`); }
+  }
+}
+
+const all = { crates, examples, site, suite, router };
 const asked = process.argv.slice(2);
 if (asked[0] === "failing") { for (const f of asked.slice(1)) console.log(failing(f).join("\n")); process.exit(0); }
 for (const a of asked) if (!all[a]) { console.error(`check.mjs: no check named ${a} (${Object.keys(all).join(", ")})`); process.exit(2); }

@@ -131,3 +131,80 @@ pub struct Branch {
     pub score: i64,
     pub matcher: BranchMatcher,
 }
+
+/// `NavigateOptions` (all optional: `Partial<NavigateOptions>`, which is what callers give)
+#[derive(Clone, Default)]
+pub struct NavigateOptions {
+    /// resolve the target like an href (leading `/`: under the base; else against the current location); `false`:
+    /// the string is the final path. Defaults to `true`.
+    pub resolve: Option<bool>,
+    pub replace: Option<bool>,
+    pub scroll: Option<bool>,
+    pub state: Option<Value>,
+}
+
+/// Where `navigate` goes: a path, or a number of steps in the history
+#[derive(Clone, Debug, PartialEq)]
+pub enum NavigateTo { Path(String), Delta(f64) }
+
+/// `Navigator`: `(to: string | number, options?: Partial<NavigateOptions>) => void`
+pub type Navigator = Func<dyn Fn(NavigateTo, Option<NavigateOptions>) -> R<()>>;
+
+/// `LocationChange`
+#[derive(Clone, Default)]
+pub struct LocationChange {
+    pub value: String,
+    pub replace: Option<bool>,
+    pub scroll: Option<bool>,
+    pub state: Option<Value>,
+    pub rawPath: Option<String>,
+    /// (internal) positive for programmatic navigation depth; `-1` for native history
+    pub _navigation: Option<f64>,
+}
+
+/// What a history's `get` gives: `string | LocationChange`
+#[derive(Clone)]
+pub enum HistoryValue { Path(String), Change(LocationChange) }
+
+/// What `init` is given: `(value?: string | LocationChange) => void`
+pub type HistoryNotify = Func<dyn Fn(Option<HistoryValue>) -> R<()>>;
+
+/// `BeforeLeaveEventArgs`: what a leave listener gets. `defaultPrevented` is shared by every listener of one
+/// `confirm`, so earlier listeners see later ones' `preventDefault`.
+#[derive(Clone)]
+pub struct BeforeLeaveEventArgs {
+    /// the location being left (the listener's)
+    pub from: Value,
+    pub to: NavigateTo,
+    pub options: Option<NavigateOptions>,
+    pub prevented: Rc<std::cell::Cell<bool>>,
+    /// `retry(force?)`: the same navigation again; with `force`, without asking the listeners
+    pub retry: Func<dyn Fn(Option<bool>) -> R<()>>,
+}
+impl BeforeLeaveEventArgs {
+    /// `defaultPrevented`
+    pub fn defaultPrevented(&self) -> bool { self.prevented.get() }
+    /// `preventDefault()`
+    pub fn preventDefault(&self) { self.prevented.set(true) }
+}
+
+/// `BeforeLeaveListener`
+#[derive(Clone)]
+pub struct BeforeLeaveListener {
+    pub listener: Func<dyn Fn(&BeforeLeaveEventArgs) -> R<()>>,
+    /// the `Location` the listener's component had (`useLocation()`): `from` in its events
+    pub location: Value,
+    pub navigate: Navigator,
+}
+
+/// `BeforeLeaveSlot`: `{ current?: BeforeLeaveLifecycle }`, filled the first time a leave is guarded
+pub type BeforeLeaveSlot = Rc<std::cell::RefCell<Option<crate::lifecycle::BeforeLeaveLifecycle>>>;
+
+/// `Partial<RouterUtils>`: what a history adapter may bring
+#[derive(Clone, Default)]
+pub struct RouterUtilsPartial {
+    pub renderPath: Option<Func<dyn Fn(&str) -> String>>,
+    pub parsePath: Option<Func<dyn Fn(&str) -> R<String>>>,
+    pub go: Option<Func<dyn Fn(f64) -> R<()>>>,
+    pub beforeLeave: Option<BeforeLeaveSlot>,
+}

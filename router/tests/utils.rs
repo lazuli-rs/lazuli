@@ -68,3 +68,49 @@ fn paths() {
     assert!(isUnderBase("/app/x", "/app") && !isUnderBase("/apple", "/app"));
     assert_eq!(plainHref("/a/b?x=1").map(|p| p.comparable), Some("/a/b".to_string()));
 }
+
+#[test]
+fn memory_history() {
+    use lazuli_router::routers::history::memoryHistory;
+    use lazuli_router::types::{HistoryValue, LocationChange};
+    use std::cell::RefCell;
+    let m = memoryHistory("/");
+    let seen = Rc::new(RefCell::new(vec![]));
+    let s = seen.clone();
+    let stop = (m.listen)(port::Func::from_rc(Rc::new(move |v: &str| { s.borrow_mut().push(v.to_string()); Ok(()) })));
+    (m.history.set)(&LocationChange { value: "/a".into(), ..Default::default() }).unwrap();
+    (m.history.set)(&LocationChange { value: "/b".into(), ..Default::default() }).unwrap();
+    (m.back)().unwrap();
+    (m.history.set)(&LocationChange { value: "/c".into(), replace: Some(true), ..Default::default() }).unwrap();
+    (m.forward)().unwrap();
+    stop().unwrap();
+    (m.go)(-5.0).unwrap();
+    assert_eq!(*seen.borrow(), ["/a", "/b", "/a", "/c", "/b"]);
+    assert!(matches!((m.history.get)().unwrap(), HistoryValue::Path(p) if p == "/"));
+}
+
+#[test]
+fn browser_history_is_the_browsers() {
+    let e = lazuli_router::routers::history::browserHistory().err().expect("natively there is no browser");
+    assert!(format!("{e:?}").contains("memoryHistory"));
+}
+
+#[test]
+fn before_leave() {
+    use lazuli_router::lifecycle::createBeforeLeave;
+    use lazuli_router::types::{BeforeLeaveEventArgs, BeforeLeaveListener, NavigateTo};
+    use std::cell::Cell;
+    let b = createBeforeLeave();
+    let earlier = Rc::new(Cell::new(false));
+    let e2 = earlier.clone();
+    let nav: lazuli_router::types::Navigator = port::Func::from_rc(Rc::new(|_, _| Ok(())));
+    // (an earlier listener sees a later one's preventDefault: the event is shared)
+    let seen: Rc<std::cell::RefCell<Option<BeforeLeaveEventArgs>>> = Rc::new(std::cell::RefCell::new(None));
+    let s = seen.clone();
+    b.subscribe(BeforeLeaveListener { listener: port::Func::from_rc(Rc::new(move |e: &BeforeLeaveEventArgs| { *s.borrow_mut() = Some(e.clone()); Ok(()) })), location: port::Value::undefined(), navigate: nav.clone() });
+    let off = b.subscribe(BeforeLeaveListener { listener: port::Func::from_rc(Rc::new(move |e: &BeforeLeaveEventArgs| { e.preventDefault(); e2.set(true); Ok(()) })), location: port::Value::undefined(), navigate: nav });
+    assert!(!b.confirm(NavigateTo::Path("/next".into()), None).unwrap());
+    assert!(earlier.get() && seen.borrow().as_ref().unwrap().defaultPrevented());
+    off();
+    assert!(b.confirm(NavigateTo::Path("/next".into()), None).unwrap());
+}

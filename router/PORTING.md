@@ -1,6 +1,10 @@
 # Porting Solid Router 2.0 to Rust: the plan
 
-Status: a plan (2026-11-28), not started. When phase 1 lands, the decision goes into `docs/DESIGN.md`.
+Status (2026-11-28): **phase 1 done.** `utils.ts`, `routing.ts`'s route tables, `lifecycle.ts` and
+`routers/history.ts` are ported (`src/utils.rs`, `routing.rs`, `lifecycle.rs`, `routers/history.rs`, with `types.rs`),
+and Solid Router's own tests for them pass on the port: `utils.spec` 90, `route.spec` 30, `lifecycle.spec` 3,
+`integration` 7, `browser-history` 5 (`node harness/check.mjs router`, in CI). Apps still use the router in
+`src/legacy.rs` until phase 2. The decision goes into `docs/DESIGN.md` with phase 2.
 
 Lazuli's router is its own today (`src/lib.rs`, about 200 lines, in Solid Router 0.8's shape: `<Routes>`, `<Route>`,
 `<A>`). This plan replaces it with a port of **`@solidjs/router` 2.0.1** (github.com/solidjs/solid-router at
@@ -124,5 +128,26 @@ site.
 
 ## Necessary differences (the ledger)
 
-Filled in as the port goes, as `signals/PORTING.md`'s is. Expected: `routes!` in place of TypeScript's inference;
-`R<T>` for what throws; generators as step types.
+As `signals/PORTING.md`'s: what differs from the TypeScript, and why.
+
+* **Unions are enums**, converted at the JS edge: `MatchFilter` (a string, a list, a `RegExp`, a function),
+  `RoutePath`, `RouteChildren`, `SearchValue`, `SetSearchValue` (a value already as `String(v)`), `NavigateTo`
+  (a path or a number of steps), `HistoryValue` (`string | LocationChange`).
+* **Records are `port::Map`s** (`Params`, `SearchParams`, `MatchFilters`), in insertion order, as objects iterate.
+* **`throw` is `R<T>`**: a matcher (an app's filter function can throw), `createRoutes`, `createBranches`, the leave
+  listeners, the history adapters.
+* **`isServer`** is `utils::isServer()`, false until a server says otherwise (`set_server`): only a shortcut depends
+  on it (`comparablePath` skipping `URL` for a plain path).
+* **The browser** (`browserHistory`, `hashHistory`, `hashParser`'s in-page anchors) is small inline JS on the web;
+  natively each says there is no browser and points at `memoryHistory`. Scrolling to a `#hash` natively is the
+  renderer's, through `set_scroller`: until one installs it, a native app has no page to scroll.
+* **`createBranches` writes `def.path = ""`** to a definition with no path: the port reads `None` as `""`, and the JS
+  edge writes it back to the JS object.
+* **Not ported:** `setFunctionName` (it names a JS function for devtools; Rust has no runtime name to set).
+* **Until phase 2:** lazy subtrees are refused where they are met (`children: () => import(..)`);
+  `BeforeLeaveListener::location` is a `Value` (the `Location` type comes with `createLocation`); the JS edge's
+  `utils.beforeLeave` is a plain slot.
+* **The JS edge lives in `signals-js`** (feature `router`, the default), not a crate of its own: one module with
+  `@solidjs/signals`' exports, so the tests and the router share one reactive core. (A second crate re-exporting
+  signals-js made rustc crash: `module_children` of its `web` module.)
+* Expected later: `routes!` in place of TypeScript's inference (phase 4); generators as step types (phase 3).

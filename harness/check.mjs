@@ -143,7 +143,7 @@ function failing(file) {
     .map((a) => `${path.relative(dir, f.name)} > ${a.fullName}`)).sort();
 }
 
-// Solid Router's tests for the port's files: (the files, PORTED; the test file). Phase 1 of router/PORTING.md.
+// Solid Router's tests for the port's files: (the files, PORTED; the test file). router/PORTING.md's phases.
 const ROUTER_COMMIT = "7347290";
 const ROUTER_TESTS = [
   ["utils", "test/utils.spec.ts"],
@@ -151,6 +151,8 @@ const ROUTER_TESTS = [
   ["lifecycle", "test/lifecycle.spec.ts"],
   ["routers/history", "test/integration.spec.ts"],
   ["index", "test/browser-history.spec.ts"],
+  // (phase 2a: the router's context and pending state; its createRouter tests still use Solid Router's factory)
+  ["routing,pending", "test/router.spec.ts"],
 ];
 
 function router() {

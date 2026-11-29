@@ -54,6 +54,9 @@ pub struct PathMatch {
     pub path: String,
 }
 
+#[cfg(not(limonite))]
+impl port::Trace for PathMatch { fn trace(&self, t: &mut gcmodule::Tracer) { self.params.trace(t) } fn is_type_tracked() -> bool { true } }
+
 /// A route's matcher: `(location: string) => PathMatch | null` (a filter can throw)
 pub type Matcher = Func<dyn Fn(&str) -> R<Option<PathMatch>>>;
 
@@ -65,14 +68,22 @@ pub struct RouteDescription {
     pub originalPath: String,
     pub pattern: String,
     /// `component?: Component<RouteSectionProps>`
-    pub component: Option<Value>,
+    pub component: Option<RouteComponent>,
     /// `preload?: RoutePreloadFunc`
-    pub preload: Option<Value>,
+    pub preload: Option<RoutePreload>,
     pub matcher: Matcher,
     pub matchFilters: Option<MatchFilters>,
     /// `info?: RouteInfo`: the app's own data
     pub info: Option<Value>,
     // `lazy?: LazyBoundary`: lazy subtrees come with phase 2
+}
+
+#[cfg(not(limonite))]
+impl port::Trace for RouteDescription {
+    fn trace(&self, t: &mut gcmodule::Tracer) {
+        self.key.trace(t); self.component.trace(t); self.preload.trace(t); self.matcher.trace(t); self.matchFilters.trace(t); self.info.trace(t);
+    }
+    fn is_type_tracked() -> bool { true }
 }
 
 /// `StandardSchemaResult<Output>`: a value, or issues
@@ -104,10 +115,10 @@ pub struct RouteDefinition {
     pub path: Option<RoutePath>,
     pub matchFilters: Option<MatchFilters>,
     /// `preload?: RoutePreloadFunc`
-    pub preload: Option<Value>,
+    pub preload: Option<RoutePreload>,
     pub children: Option<RouteChildren>,
     /// `component?: RouteSectionComponent`
-    pub component: Option<Value>,
+    pub component: Option<RouteComponent>,
     /// `search?: StandardSchemaV1`
     pub search: Option<StandardSchemaV1>,
     pub info: Option<Value>,
@@ -121,6 +132,9 @@ pub struct RouteMatch {
     pub route: RouteDescription,
 }
 
+#[cfg(not(limonite))]
+impl port::Trace for RouteMatch { fn trace(&self, t: &mut gcmodule::Tracer) { self.params.trace(t); self.route.trace(t) } fn is_type_tracked() -> bool { true } }
+
 /// A branch's matcher: `(location: string) => RouteMatch[] | null`
 pub type BranchMatcher = Func<dyn Fn(&str) -> R<Option<Vec<RouteMatch>>>>;
 
@@ -131,6 +145,8 @@ pub struct Branch {
     pub score: i64,
     pub matcher: BranchMatcher,
 }
+#[cfg(not(limonite))]
+impl port::Trace for Branch { fn trace(&self, t: &mut gcmodule::Tracer) { self.routes.trace(t); self.matcher.trace(t) } fn is_type_tracked() -> bool { true } }
 
 /// `NavigateOptions` (all optional: `Partial<NavigateOptions>`, which is what callers give)
 #[derive(Clone, Default)]
@@ -207,4 +223,177 @@ pub struct RouterUtilsPartial {
     pub parsePath: Option<Func<dyn Fn(&str) -> R<String>>>,
     pub go: Option<Func<dyn Fn(f64) -> R<()>>>,
     pub beforeLeave: Option<BeforeLeaveSlot>,
+}
+
+#[cfg(not(limonite))]
+impl port::Trace for LocationChange { fn trace(&self, t: &mut gcmodule::Tracer) { self.state.trace(t) } fn is_type_tracked() -> bool { true } }
+
+/// `LocationWrite`: a `LocationChange` whose `value` may be composed on the location the router is heading to
+#[derive(Clone)]
+pub enum WriteValue {
+    Path(String),
+    /// `(headed) => string | undefined`: resolved inside the integration's write (`setSearchParams`)
+    Compose(Func<dyn Fn(&LocationChange) -> R<Option<String>>>),
+}
+#[derive(Clone)]
+pub struct LocationWrite {
+    pub value: WriteValue,
+    pub replace: Option<bool>,
+    pub scroll: Option<bool>,
+    pub state: Option<Value>,
+    pub rawPath: Option<String>,
+    pub _navigation: Option<f64>,
+}
+
+/// `Intent`
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Intent { Initial, Native, Navigate, Preload }
+impl Intent {
+    pub fn name(self) -> &'static str { match self { Intent::Initial => "initial", Intent::Native => "native", Intent::Navigate => "navigate", Intent::Preload => "preload" } }
+}
+
+/// A reactive string read: `() => string`
+pub type StringAccessor = Func<dyn Fn() -> R<String>>;
+
+/// `Location`: each part a reactive read (the TS's getters); `query` the memo object of the search params
+#[derive(Clone)]
+pub struct Location {
+    pub pathname: StringAccessor,
+    pub search: StringAccessor,
+    pub hash: StringAccessor,
+    pub state: Func<dyn Fn() -> R<Value>>,
+    /// `query: SearchParams`: an object whose every key is a memo (`createMemoObject`), or the integration's
+    pub query: port::Object,
+}
+impl Location {
+    pub fn pathname(&self) -> R<String> { (self.pathname)() }
+    pub fn search(&self) -> R<String> { (self.search)() }
+    pub fn hash(&self) -> R<String> { (self.hash)() }
+    pub fn state(&self) -> R<Value> { (self.state)() }
+    /// `key`: always `""` (the TS's)
+    pub fn key(&self) -> String { String::new() }
+}
+#[cfg(not(limonite))]
+impl port::Trace for Location {
+    fn trace(&self, t: &mut gcmodule::Tracer) { self.pathname.trace(t); self.search.trace(t); self.hash.trace(t); self.state.trace(t); self.query.trace(t) }
+    fn is_type_tracked() -> bool { true }
+}
+
+/// `RouteContext`: a matched route's place in the tree
+#[derive(Clone)]
+pub struct RouteContext {
+    pub parent: Option<Rc<RouteContext>>,
+    pub child: Rc<std::cell::RefCell<Option<Rc<RouteContext>>>>,
+    pub pattern: String,
+    /// `params: Params`: the memo object of the params so far
+    pub params: port::Object,
+    pub path: StringAccessor,
+    pub outlet: Func<dyn Fn() -> R<Value>>,
+    pub resolvePath: Func<dyn Fn(&str) -> R<Option<String>>>,
+}
+#[cfg(not(limonite))]
+impl port::Trace for RouteContext {
+    fn trace(&self, t: &mut gcmodule::Tracer) { self.params.trace(t); self.path.trace(t); self.outlet.trace(t); self.resolvePath.trace(t) }
+    fn is_type_tracked() -> bool { true }
+}
+
+/// `RouterIntegration`: the location signal the router reads and writes, and what the history brings
+#[derive(Clone)]
+pub struct RouterIntegration {
+    /// `signal: [get, set]`
+    pub get: Func<dyn Fn() -> R<LocationChange>>,
+    pub set: Func<dyn Fn(LocationWrite) -> R<()>>,
+    /// whether a navigation write's settle has run (Solid's `onSettled` for the transition that carried it)
+    pub settled: Option<Func<dyn Fn(&LocationChange) -> bool>>,
+    pub utils: RouterUtilsPartial,
+    /// `utils.paramsWrapper(getParams, branches)`
+    pub paramsWrapper: Option<Func<dyn Fn(Func<dyn Fn() -> R<Params>>, Func<dyn Fn() -> R<Vec<Branch>>>) -> R<port::Object>>>,
+    /// `utils.queryWrapper(getQuery)`
+    pub queryWrapper: Option<Func<dyn Fn(Func<dyn Fn() -> R<port::Object>>) -> R<port::Object>>>,
+}
+
+/// `RouteSectionProps`: what a route's component gets
+#[derive(Clone)]
+pub struct RouteSectionProps {
+    pub params: port::Object,
+    pub location: Location,
+    /// what the route's `preload` returned
+    pub data: Value,
+    /// `children`: the matched child route's outlet, read when it is rendered
+    pub children: Func<dyn Fn() -> R<Value>>,
+}
+
+/// `RoutePreloadFuncArgs`
+#[derive(Clone)]
+pub struct RoutePreloadArgs {
+    pub params: port::Object,
+    pub location: Location,
+    pub intent: Intent,
+}
+
+/// A route's component: a Rust function (an app's, `routes!`), or a component value from elsewhere (on the web, a
+/// JS function: the JS edge gives it its props as the TS's object, through [`set_js_props`])
+#[derive(Clone)]
+pub enum RouteComponent {
+    Rust(Func<dyn Fn(&RouteSectionProps) -> R<Value>>),
+    Value(Value),
+}
+
+/// A route's `preload`: a Rust function, or a function value from elsewhere (the JS edge's, as for components)
+#[derive(Clone)]
+pub enum RoutePreload {
+    Rust(Func<dyn Fn(&RoutePreloadArgs) -> R<Value>>),
+    Value(Value),
+}
+
+#[cfg(not(limonite))]
+impl port::Trace for RouteComponent { fn trace(&self, t: &mut gcmodule::Tracer) { match self { RouteComponent::Rust(f) => f.trace(t), RouteComponent::Value(v) => v.trace(t) } } fn is_type_tracked() -> bool { true } }
+#[cfg(not(limonite))]
+impl port::Trace for RoutePreload { fn trace(&self, t: &mut gcmodule::Tracer) { match self { RoutePreload::Rust(f) => f.trace(t), RoutePreload::Value(v) => v.trace(t) } } fn is_type_tracked() -> bool { true } }
+
+/// How a component or preload value from elsewhere gets its argument: the JS edge installs these, turning the typed
+/// props or args into the TS's JS objects (getters and all). Without them, such a value is refused.
+pub struct JsConversions {
+    pub props: Rc<dyn Fn(&RouteSectionProps) -> Value>,
+    pub preloadArgs: Rc<dyn Fn(&RoutePreloadArgs) -> Value>,
+    pub location: Rc<dyn Fn(&Location) -> Value>,
+}
+thread_local! { static JS: std::cell::RefCell<Option<Rc<JsConversions>>> = const { std::cell::RefCell::new(None) }; }
+/// (the JS edge) how props, preload arguments and locations look to JS
+pub fn set_js_conversions(c: JsConversions) { JS.with(|j| *j.borrow_mut() = Some(Rc::new(c))) }
+pub fn js_conversions() -> Option<Rc<JsConversions>> { JS.with(|j| j.borrow().clone()) }
+
+impl RouteComponent {
+    /// `createComponent(component, props)`'s call
+    pub fn call(&self, props: &RouteSectionProps) -> R<Value> {
+        match self {
+            RouteComponent::Rust(f) => f(props),
+            RouteComponent::Value(v) => {
+                let js = js_conversions().ok_or_else(|| port::Thrown::new(port::TypeError("lazuli-router: a route component that is not a Rust function needs the JS edge (lazuli-signals-js)".into())))?;
+                let c: lazuli::universal::component::Component = Func::from_rc(Rc::new({ let v = v.clone(); move |p: Value| v.call(&Value::undefined(), &[p]) }));
+                lazuli::universal::component::createComponent(&c, (js.props)(props))
+            }
+        }
+    }
+    /// `component.preload?.()`: a lazy component's code, loaded ahead
+    pub fn preload(&self) -> R<()> {
+        if let RouteComponent::Value(v) = self {
+            if let Some(o) = port::Object::from_value(v) {
+                let p = o.get(&port::PropertyKey::str("preload"))?;
+                if p.is_function() { p.call(v, &[])?; }
+            }
+        }
+        Ok(())
+    }
+}
+impl RoutePreload {
+    pub fn call(&self, args: &RoutePreloadArgs) -> R<Value> {
+        match self {
+            RoutePreload::Rust(f) => f(args),
+            RoutePreload::Value(v) => {
+                let js = js_conversions().ok_or_else(|| port::Thrown::new(port::TypeError("lazuli-router: a route preload that is not a Rust function needs the JS edge (lazuli-signals-js)".into())))?;
+                v.call(&Value::undefined(), &[(js.preloadArgs)(args)])
+            }
+        }
+    }
 }

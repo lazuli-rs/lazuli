@@ -3,8 +3,10 @@
 Status (2026-11-28): **phase 1 done.** `utils.ts`, `routing.ts`'s route tables, `lifecycle.ts` and
 `routers/history.ts` are ported (`src/utils.rs`, `routing.rs`, `lifecycle.rs`, `routers/history.rs`, with `types.rs`),
 and Solid Router's own tests for them pass on the port: `utils.spec` 90, `route.spec` 30, `lifecycle.spec` 3,
-`integration` 7, `browser-history` 5 (`node harness/check.mjs router`, in CI). Apps still use the router in
-`src/legacy.rs` until phase 2. The decision goes into `docs/DESIGN.md` with phase 2.
+`integration` 7, `browser-history` 5 (`node harness/check.mjs router`, in CI). **Phase 2a done:** `routing.ts`'s
+core (contexts, hooks, `createLocation`, `createRouterContext` and navigation, `createRouteContext`) and `pending.ts`;
+`router.spec` passes 28 of 28 on it. Apps still use the router in `src/legacy.rs` until phase 2d. The decision goes into
+`docs/DESIGN.md` with phase 2.
 
 Lazuli's router is its own today (`src/lib.rs`, about 200 lines, in Solid Router 0.8's shape: `<Routes>`, `<Route>`,
 `<A>`). This plan replaces it with a port of **`@solidjs/router` 2.0.1** (github.com/solidjs/solid-router at
@@ -120,11 +122,26 @@ Each in a module of its own, through the router's own extension points, so the p
 Then the old router goes, and the apps that use it move over: `examples/router`, `ssr`, `data`, `install`, and the
 site.
 
+### Phase 2, in steps (decided 2026-11-28)
+
+* **2a, `routing.ts`'s core:** the contexts and hooks (`useRouter`, `useRoute`, `useNavigate`, `useLocation`,
+  `useParams`, `useSearchParams`, `useMatch`, `useRouteMatches`, `useHref`, `useResolvedPath`, `useLinkState`),
+  `createLocation`, `createRouterContext` and navigation, `createRouteContext`, `pending.ts` (`useIsRouting`),
+  `useBeforeLeave`. The flash cookie and submissions are the data layer's (phase 3).
+* **2b, `routers/factory.tsx` and `components.tsx`:** `createRouter`, rendering the route tree, the history a platform
+  starts with. Gate: Solid Router's router, factory and navigation tests where they run.
+* **2c, links and forms:** `claims.ts` (`view!` claims `<a href>` and `<form action>`), `data/events.ts`, `preload.ts`,
+  scroll restoration.
+* **2d, the apps:** `routes!` (pulled forward from phase 4, so apps move once: the route tree and typed `paths`), then
+  `examples/router`, `ssr`, `data`, `install` and the site; `legacy.rs` goes.
+
+Decided with the user (2026-11-28): **links are plain `<a href>`**, claimed by `view!` as Solid 2.0's compiler claims
+them (`aria-current`, `data-active`); `<A>` goes. **`routes!` comes with phase 2**, not phase 4.
+
 ## Open questions
 
 * **Data:** Solid Router's `query` and `action`, or Lazuli's `resource` and server functions? Port Solid's and
   build `resource` on `query`, or map Solid's onto what Lazuli has?
-* **Links:** plain `<a href>`, claimed by `view!`, as Solid 2 does, with no `<A>`?
 
 ## Necessary differences (the ledger)
 
@@ -150,4 +167,12 @@ As `signals/PORTING.md`'s: what differs from the TypeScript, and why.
 * **The JS edge lives in `signals-js`** (feature `router`, the default), not a crate of its own: one module with
   `@solidjs/signals`' exports, so the tests and the router share one reactive core. (A second crate re-exporting
   signals-js made rustc crash: `module_children` of its `web` module.)
-* Expected later: `routes!` in place of TypeScript's inference (phase 4); generators as step types (phase 3).
+* **Typed props, not getter objects:** natively `port::Object` has no getters, so a route component gets
+  `RouteSectionProps` (and a preload `RoutePreloadArgs`) as Rust structs, and `Location` is a struct of reactive reads.
+  A component or preload that is a value from elsewhere (`RouteComponent::Value`: on the web, a JS function) gets the
+  TS's JS objects, which the JS edge builds (`set_js_conversions`); without the edge it is refused.
+* **A server render's redirect** is written through `set_server_redirect` (lazuli-server's); a navigation while
+  rendering with none installed says so. **A path outside the base** natively says a native app has no browser.
+* **Left for phase 3:** the flash cookie and `submissions` (the data layer's), and the submissions clear on every
+  location write.
+* Expected later: `routes!` in place of TypeScript's inference (phase 2d); generators as step types (phase 3).

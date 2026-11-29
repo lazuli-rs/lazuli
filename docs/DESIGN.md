@@ -148,7 +148,9 @@ crates (`dioxus-cli-opt` for asset optimization when a 0.8 release exists; it wa
   through the router (its fields read with serde as the input), the form is `aria-busy` until the action's
   transition commits, and every query loads again when it is done; `submissions()` are its results and errors. A
   server function redirects with `return Err(redirect("/login"))` and names what to revalidate with
-  `revalidate(["todos"])` (just those load again); a page whose data redirects is the server's 302. A
+  `revalidate(["todos"])` (just those load again); a page whose data redirects is the server's 302. A form bound
+  to a server function itself (`server_action::<api::add_todo>()`) works without a script too: the browser posts it
+  to the function, which redirects back with the outcome in a flash cookie the next page shows. A
   server renders with `render_to_string_async`: render, wait for the loads the render started, render again with
   them; the page carries what it loaded, and the client hydrates with it (no second fetch); later loads happen in the
   background. Installed, a typed URL gets only its data (`render_data_async`): the service worker asks the server for
@@ -163,7 +165,8 @@ crates (`dioxus-cli-opt` for asset optimization when a 0.8 release exists; it wa
   the renderer's root events. The History API on the web (deep links), an in-app history natively; scroll
   restoration and link preloading (intent, tap, viewport, eager) on the web. `examples/router` checked in Chrome and
   Blitz. The data layer: `query` (phase 3a) and actions (3b), Solid's own tests for them passing on the port; forms
-  submit to actions on the web, in Blitz and in the webview. Not yet: a server's responses to queries and actions (redirects, revalidation headers, the flash cookie: 3c), the platforms'
+  submit to actions on the web, in Blitz and in the webview; a server function's redirect and revalidation reach
+  them; forms work without a script (the flash cookie). Not yet: single flight and data-only requests, the platforms'
   histories (Android's back, deep links: phase 4).
 * Code splitting: `lazy!(Page)` is a component whose code loads on the web when it is first shown: `Page` and what
   only it reaches are a module of their own (`port::split!`, which the backend splits at; `router.Page.js` beside

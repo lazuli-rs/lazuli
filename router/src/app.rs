@@ -94,6 +94,8 @@ pub fn instance(config: impl FnOnce() -> RouterConfig, routes: fn() -> Vec<Route
     if let Some(i) = ROUTER.with(|r| r.borrow().clone()) { return Ok(i) }
     let mut c = config();
     c.routes = routes();
+    // (an app's forms post to its server functions' own paths: every POST form is the router's to look up)
+    if c.actionBase.is_none() { c.actionBase = Some("/".into()) }
     let i = createRouter(c)?;
     ROUTER.with(|r| *r.borrow_mut() = Some(i.clone()));
     Ok(i)
@@ -113,10 +115,49 @@ pub fn set_request_url(url: &str) {
     crate::data::query::setRequestCache(true);
     // (a navigation while rendering, a query's redirect: the response's redirect, for `redirect_of`)
     REDIRECT.with(|r| *r.borrow_mut() = None);
+    FLASH.with(|f| *f.borrow_mut() = None);
     crate::routing::set_server_redirect(Some(Rc::new(|href: &str| { record_redirect(href); Ok(()) })));
 }
 
-thread_local! { static REDIRECT: RefCell<Option<String>> = const { RefCell::new(None) }; }
+thread_local! {
+    static REDIRECT: RefCell<Option<String>> = const { RefCell::new(None) };
+    /// (a server rendering a request) the flash a form posted without a script left: the submission's JSON
+    static FLASH: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+/// The page data's key for the flash submission a server's page carries to its client
+const FLASH_KEY: &str = "lazuli-router:flash";
+
+/// (a server rendering a request) the flash a form posted without a script left (`lazuli_server::flash_of(cookie)`:
+/// `{ url, input, result, error }`): the router's submissions start with it, as Solid's do from its flash cookie, and
+/// the page carries it to the client, whose hydration starts with it too. Set it after [`set_request_url`].
+pub fn set_request_flash(json: Option<String>) { FLASH.with(|f| *f.borrow_mut() = json) }
+
+/// `initSubmissions()`: what a router's submissions start with: a server render's flash; a hydrating client's, from
+/// the page; else none
+pub(crate) fn initialSubmissions() -> port::Array<Value> {
+    let out = port::Array::new();
+    let json = if crate::utils::isServer() {
+        let j = FLASH.with(|f| f.borrow().clone());
+        // (the page carries it: its client's first render shows the same)
+        if let Some(j) = &j { lazuli::data::put(FLASH_KEY, Ok(j.clone())); let _ = lazuli::data::cached(FLASH_KEY); }
+        j
+    } else if lazuli::view::isHydrating() { lazuli::data::take(FLASH_KEY).and_then(Result::ok) } else { None };
+    if let Some(s) = json.and_then(|j| flashSubmission(&j)) { out.push(Value::new(s)) }
+    out
+}
+fn flashSubmission(json: &str) -> Option<crate::types::Submission> {
+    let o = Object::from_value(&port::json::parse(json).ok()?)?;
+    let get = |k: &str| o.get(&PropertyKey::str(k)).ok().filter(|v| !v.is_undefined() && !v.is_null());
+    let input = get("input").and_then(|a| Object::from_value(&a)).map(|a| {
+        let n = a.get(&PropertyKey::str("length")).map(|l| l.to_number() as usize).unwrap_or(0);
+        (0..n).filter_map(|i| a.get(&PropertyKey::str(&i.to_string())).ok()).collect()
+    }).unwrap_or_default();
+    let noop: Func<dyn Fn() -> R<()>> = Func::from_rc(Rc::new(|| Ok(())));
+    Some(crate::types::Submission {
+        id: 0, input, url: get("url")?.as_string()?, result: get("result"), error: get("error"), clear: noop,
+        retry: Func::from_rc(Rc::new(|| Ok(port::Promise::resolve(Value::undefined())))),
+    })
+}
 /// (a server rendering a request) the page redirects to `location` (a navigation while rendering, a query's
 /// server function returning `redirect(..)`): the first one wins
 pub fn record_redirect(location: &str) { REDIRECT.with(|r| { let mut r = r.borrow_mut(); if r.is_none() { *r = Some(location.to_string()) } }) }

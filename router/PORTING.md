@@ -62,7 +62,15 @@ JS edge. Every test left out for it now passes: `query-redirect` 90/90, `redirec
 the router a response (`ServerResponse`): a redirect navigates in the app, an action revalidates just the keys
 named. A server rendering a page records a redirect (`app::redirect_of`) and answers with it. `examples/data`: the
 add form's function revalidates `todos`; `/secret`'s data redirects home (Chrome: in the app; the server: 302).
-Next in 3c: forms posted to server functions without JS (the flash cookie).
+
+**Forms without a script** (Solid's convention): `server_action::<api::add_todo>()` binds a form to the server
+function itself (its `action` the function's path, its fields the function's arguments by name). With the app's
+script the router submits it; without one the browser posts the fields to the function, which answers `303` back with
+the outcome in a one-shot flash cookie; the next page's render seeds the router's submissions from it
+(`app::set_request_flash`, Solid's `initSubmissions`), carries it to the client in the page's data (the hydration
+starts with the same), and clears it. `examples/data`: its server test posts the form as a browser would; its browser
+check posts it, loads `/`, and the page hydrates showing the submission. **Phase 3 done** but single flight and
+data-only requests (decided with the user: later, ROADMAP) and `liveQuery`.
 
 Lazuli's router was its own (about 200 lines, in Solid Router 0.8's shape: `<Routes>`, `<Route>`, `<A>`). This plan
 replaced it with a port of **`@solidjs/router` 2.0.1** (github.com/solidjs/solid-router at
@@ -321,4 +329,16 @@ As `signals/PORTING.md`'s: what differs from the TypeScript, and why.
 * **`busyForms` and `ownedBusy`** are `port::Map`/`port::Set` keyed by `Value` (a URL's text, else the element), as
   the TS's `Map` and `WeakSet` are keyed: on the web by the JS object.
 * **A submission's identity** is an id (`Submission::id`): `clear` removes that record (the TS compares objects).
+* **A form's server function** is a type named as the function (its `#[post]` generates one, for a non-GET function
+  whose arguments are all its body's, implementing `FormFunction`: its path, its input struct, a call), which
+  `server_action::<f>()` takes: Rust has no function value carrying its URL, as a Solid server function reference
+  does.
+* **Lazuli apps' `actionBase` is `/`** (`app::instance`): their server functions are at the app's own paths
+  (`/api/..`), not under Solid's `/_server`; a POST form whose URL is a registered action is the router's.
+* **The flash cookie isn't encrypted** (Solid encrypts its own with WebCrypto): it is the user's own submission in
+  their own browser, `HttpOnly`, `SameSite=Lax`, a minute long. An outcome too large for a cookie drops its input
+  (`truncated`), as Solid's does.
+* **A server's flash reaches the client in the page's data** (`lazuli-router:flash`): Solid's client seeds its
+  submissions empty, and Lazuli's hydration refuses a page that doesn't match, so the client starts with what the
+  server rendered.
 * Expected later: `routes!` in place of TypeScript's inference (phase 2d); generators as step types (phase 3).

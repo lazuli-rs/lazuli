@@ -56,10 +56,17 @@ link("Secret").click();
 await until(() => asked("/api/secret") > 0 && location.pathname === "/" && $(".state")?.textContent === "4 todos");
 await w(100);
 log.push("link /secret: redirected to " + location.pathname + ", " + $(".state").textContent);
-// installed: the service worker caches the app
-await navigator.serviceWorker.register("/sw.js");
-log.push("installed " + await until(() => !!navigator.serviceWorker.controller, 800));
-save("2", "/todos/3");
+// a form posted as a browser without a script posts it: the server answers with a redirect back and a flash cookie
+await fetch("/api/todos", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: "title=Plant+a+tree", redirect: "manual" });
+save("flash", "/");
+} else if (step === "flash") {
+  // the page the server rendered shows the outcome, and the client hydrates it with the same
+  await until(() => $(".added")?.textContent.startsWith("added"));
+  log.push("no-JS post, then /: " + $(".added").textContent + ", " + $(".state").textContent + ", adopted " + ($(".added").closest("[data-hk]") !== null || !!document.querySelector("[data-hk]")));
+  // installed: the service worker caches the app
+  await navigator.serviceWorker.register("/sw.js");
+  log.push("installed " + await until(() => !!navigator.serviceWorker.controller, 800));
+  save("2", "/todos/3");
 } else if (step === "2") {
   await until(() => $("h2.title")?.textContent === "Walk the dog");
   log.push("installed, typed /todos/3: " + $("h2.title").textContent + ", rendered here " + !document.querySelector("[data-hk]") + ", asked /api/todos/3 " + asked("/api/todos/3") + ", " + await stats());
@@ -100,9 +107,10 @@ const want = [
   "link /todos/2: Write <docs> & tests, asked /api/todos/2 0",
   "action add: busy true, 4 todos, last Feed the cat, added #4, busy after null",
   "link /secret: redirected to /, 4 todos",
+  "no-JS post, then /: added #5, 5 todos, adopted true",
   "installed true",
-  "installed, typed /todos/3: Walk the dog, rendered here true, asked /api/todos/3 0, pages 1 data 1",
-  "installed, typed /todos/9: error: error running server function: no todo #9, asked /api/todos/9 0, pages 1 data 2",
+  "installed, typed /todos/3: Walk the dog, rendered here true, asked /api/todos/3 0, pages 2 data 1",
+  "installed, typed /todos/9: error: error running server function: no todo #9, asked /api/todos/9 0, pages 2 data 2",
 ];
 console.log(result.map((x) => "  " + x).join("\n"));
 const ok = JSON.stringify(result) === JSON.stringify(want);

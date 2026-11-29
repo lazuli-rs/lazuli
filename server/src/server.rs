@@ -66,12 +66,15 @@ pub const REDIRECT_HEADER: &str = "x-server-function-redirect";
 pub const REVALIDATE_HEADER: &str = "x-revalidate";
 
 /// (macro) runs the function and answers with its result and what it declared: a redirect masked to 200 with its
-/// target in `X-Server-Function-Redirect` (as Solid's transport masks one), the keys it revalidates in `X-Revalidate`
-pub async fn respond_with<T: Serialize>(f: impl std::future::Future<Output = Result<T, ServerFnError>> + Send) -> Response {
+/// target in `X-Server-Function-Redirect` (as Solid's transport masks one), the keys it revalidates in `X-Revalidate`.
+/// A browser's own form post (`form`: no script submitted it) is answered as Solid answers one: `303` back to the page
+/// it came from (or to the function's redirect), the outcome in a one-shot flash cookie the next render reads.
+pub async fn respond_with<T: Serialize>(f: impl std::future::Future<Output = Result<T, ServerFnError>> + Send, form: Option<FormPost>) -> Response {
     let (r, keys) = REVALIDATE.scope(std::cell::RefCell::new(Vec::new()), async {
         let r = f.await;
         (r, REVALIDATE.with(|k| k.borrow().clone()))
     }).await;
+    if let Some(form) = form { return crate::flash::answer(form, r) }
     let mut resp = match r {
         Err(ServerFnError::Redirect { status, location }) => {
             let mut resp = json(StatusCode::OK, "null".into());
@@ -104,6 +107,34 @@ fn json(status: StatusCode, body: String) -> Response {
     let mut r = (status, body).into_response();
     r.headers_mut().insert(header::CONTENT_TYPE, HeaderValue::from_static("application/json"));
     r
+}
+
+/// A browser's own form post to a server function (no script submitted it): where it came from, and its fields
+pub struct FormPost { pub path: &'static str, pub referer: Option<String>, pub fields: Vec<(String, String)> }
+
+/// (macro) a body as JSON (the client's call) or as a browser form's fields (`application/x-www-form-urlencoded`:
+/// a form posted without a script), and in that case the post, for the answer
+pub struct Body<T>(pub T, pub Option<FormPost>);
+/// (macro) [`Body`] for a function at `path`
+pub async fn body<T: DeserializeOwned>(path: &'static str, req: axum::extract::Request) -> Result<Body<T>, Response> {
+    let form = req.headers().get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).is_some_and(|c| c.starts_with("application/x-www-form-urlencoded"));
+    if !form {
+        return match axum::Json::<T>::from_request(req, &()).await {
+            Ok(j) => Ok(Body(j.0, None)),
+            Err(e) => Err(error_response(ServerFnError::Args(e.body_text()), Some(e.status()))),
+        };
+    }
+    let referer = req.headers().get(header::REFERER).and_then(|v| v.to_str().ok()).map(str::to_string);
+    let bytes = match axum::body::to_bytes(req.into_body(), 1 << 20).await {
+        Ok(b) => b,
+        Err(e) => return Err(error_response(ServerFnError::Args(e.to_string()), Some(StatusCode::BAD_REQUEST))),
+    };
+    let text = String::from_utf8_lossy(&bytes);
+    let fields: Vec<(String, String)> = serde_urlencoded::from_str(&text).unwrap_or_default();
+    match serde_urlencoded::from_str::<T>(&text) {
+        Ok(v) => Ok(Body(v, Some(FormPost { path, referer, fields }))),
+        Err(e) => Err(error_response(ServerFnError::Args(e.to_string()), Some(StatusCode::BAD_REQUEST))),
+    }
 }
 
 /// axum's `Path`, `Query` and `Json`, whose rejections are `ServerFnError::Args` payloads (with the rejection's

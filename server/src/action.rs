@@ -62,6 +62,35 @@ where
     F: Future<Output = Result<T, E>> + 'static,
     E: Display + 'static,
 {
+    action_with(ActionOptions { name: Some(name.to_string()), url: None }, mutate)
+}
+
+/// A server function a form can post to: a non-GET one whose arguments are all its body's. Its `#[post]` (`#[put]`,
+/// ..) implements this for a type named as the function, which [`server_action`] takes.
+pub trait FormFunction: 'static {
+    /// its route (`/api/todos`): the form's `action`, and its submissions' `url`
+    const PATH: &'static str;
+    /// its arguments, by name: the form's fields
+    type Input: Serialize + DeserializeOwned + 'static;
+    type Output: Serialize + DeserializeOwned + 'static;
+    fn call(input: Self::Input) -> std::pin::Pin<Box<dyn Future<Output = Result<Self::Output, crate::ServerFnError>>>>;
+}
+
+/// `server_action::<api::add_todo>()`: an action whose mutation is the server function itself, and whose form
+/// posts to it: with the app's script the router submits it (as any action's), without one the browser posts the
+/// form's fields to the function, which answers with a redirect back and the outcome in a flash cookie (the next
+/// page's `submissions()` have it). The form's fields are the function's arguments, by name.
+pub fn server_action<F: FormFunction>() -> Action<F::Input, F::Output> {
+    action_with(ActionOptions { name: None, url: Some(F::PATH.to_string()) }, |i: F::Input| F::call(i))
+}
+
+fn action_with<A, T, F, E>(options: ActionOptions, mutate: impl Fn(A) -> F + 'static) -> Action<A, T>
+where
+    A: Serialize + DeserializeOwned + 'static,
+    T: Serialize + DeserializeOwned + 'static,
+    F: Future<Output = Result<T, E>> + 'static,
+    E: Display + 'static,
+{
     let m: a::Mutation = Func::from_rc(Rc::new(move |args: &[Value]| {
         let fut = input_of::<A>(args.first()).map(&mutate);
         let (p, r) = Promise::<Value>::with_resolvers();
@@ -73,7 +102,7 @@ where
         });
         Ok(Value::new(Flight::Promise(p)))
     }));
-    let fa = a::formAction(m, ActionOptions { name: Some(name.to_string()), url: None });
+    let fa = a::formAction(m, options);
     Action { fa, router: useRouter().ok(), _t: PhantomData }
 }
 

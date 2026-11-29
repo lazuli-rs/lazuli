@@ -13,6 +13,11 @@ behind the framework; Limonite's own roadmap is in the limonite repository.
 
 ## Routing and static sites
 
+* **Single flight** (Solid Router's): an action's response carries the next page's data (the server runs the
+  destination's preloads after the mutation), one round trip instead of two. With it, **data-only requests**
+  (`dataOnly`: the server answers just the named queries' data). Both are speed: actions are correct without them.
+* **`liveQuery`**: queries kept current by the server, which needs a streaming transport for server functions.
+
 * **Nested routes.** A parent route carrying a section's layout (navigation, footer, theme), its children rendered
   inside it. The site's `/limonite` section does this today by checking the location.
 * **Base paths.** Apps served under a path, as a GitHub project site is (`<user>.github.io/<repo>/`): a `base` setting

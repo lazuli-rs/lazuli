@@ -194,7 +194,8 @@ fn route_impl(method: &str, attr: TokenStream2, item: TokenStream2) -> syn::Resu
     };
     let query_ext = if let Some((n, t, _)) = catch_all { Some(quote! { #lz::Query(#n): #lz::Query<#t> }) }
         else if !q_fields.is_empty() { Some(quote! { #lz::Query(__q): #lz::Query<__Query> }) } else { None };
-    let body_ext = if method == "GET" { None } else { Some(quote! { #lz::Json(__b): #lz::Json<__Body> }) };
+    // (the body is read last, from the request: JSON from the client, or a browser form's fields)
+    let body_ext = if method == "GET" { None } else { Some(quote! { __req: #lz::Request }) };
     let extractors: Vec<_> = [path_ext, query_ext, body_ext].into_iter().flatten().collect();
     let call_args = args.iter().map(|(n, _, r)| match r { Role::Path | Role::QueryAll => quote! { #n }, Role::Query => quote! { __q.#n }, Role::Body => quote! { __b.#n } });
     let server_query_struct = if catch_all.is_none() && !q_fields.is_empty() {
@@ -209,8 +210,44 @@ fn route_impl(method: &str, attr: TokenStream2, item: TokenStream2) -> syn::Resu
         Segment::Wildcard(i) => format!("/{{*{i}}}"),
     }).collect::<String>(), lit.span());
     let block = &f.block;
+    let route_lit = LitStr::new(&segments.iter().map(|s| match s {
+        Segment::Static(t) => format!("/{t}"),
+        Segment::Capture(i) => format!("/{{{i}}}"),
+        Segment::Wildcard(i) => format!("/{{*{i}}}"),
+    }).collect::<String>(), lit.span());
+    let read_body = if method == "GET" { quote! { let __form: Option<#lz::FormPost> = None; } } else {
+        quote! { let #lz::Body(__b, __form) = match #lz::body::<__Body>(#route_lit, __req).await { Ok(b) => b, Err(r) => return r }; }
+    };
+    // a form's target: a non-GET function whose arguments are all its body's (a type named as the function, which
+    // `server_action::<f>()` takes)
+    let form_fn = if method != "GET" && args.iter().all(|a| a.2 == Role::Body) {
+        let input = syn::Ident::new(&format!("__{name}_form"), name.span());
+        let fields = body_args.iter().map(|(n, t, _)| quote! { pub #n: #t });
+        let names = body_args.iter().map(|a| &a.0);
+        let fdoc = LitStr::new(&format!(" `{name}` as a form's target: `server_action::<{name}>()`"), Span::call_site());
+        quote! {
+            #[doc = #fdoc]
+            #[allow(non_camel_case_types, dead_code)]
+            #vis struct #name {}
+            #[doc(hidden)]
+            #[allow(non_camel_case_types)]
+            #[derive(#lz::serde::Serialize, #lz::serde::Deserialize)]
+            #[serde(crate = #serde_crate)]
+            #vis struct #input { #(#fields,)* }
+            impl ::lazuli_server::FormFunction for #name {
+                const PATH: &'static str = #route_lit;
+                type Input = #input;
+                type Output = #ok_ty;
+                fn call(i: #input) -> ::std::pin::Pin<::std::boxed::Box<dyn ::std::future::Future<Output = ::std::result::Result<#ok_ty, ::lazuli_server::ServerFnError>>>> {
+                    ::std::boxed::Box::pin(#name(#(i.#names),*))
+                }
+            }
+        }
+    } else { quote! {} };
 
     Ok(quote! {
+        #form_fn
+
         #(#attrs)*
         #[doc = #doc]
         #[cfg(feature = "server")]
@@ -222,7 +259,8 @@ fn route_impl(method: &str, attr: TokenStream2, item: TokenStream2) -> syn::Resu
             #server_body_struct
             fn __router() -> #lz::MethodRouter {
                 #lz::method_router(#method_lit, |#(#extractors),*| async move {
-                    #lz::respond_with::<#ok_ty>(#name(#(#call_args),*)).await
+                    #read_body
+                    #lz::respond_with::<#ok_ty>(#name(#(#call_args),*), __form).await
                 })
             }
             #lz::inventory::submit! { #lz::ServerFunction::new(#method_lit, #axum_path, __router) }

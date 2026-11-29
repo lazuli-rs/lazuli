@@ -845,10 +845,11 @@ pub fn createRouterContext(integration: RouterIntegration, branches: Func<dyn Fn
         parsePath,
         beforeLeave,
         singleFlight: options.singleFlight.unwrap_or(true),
-        // (a server's first render seeds them from the flash cookie: 3c's)
+        // (a server's render starts with the flash a form posted without a script left; a hydrating client with what
+        // its page carried)
         submissions: Func::from_rc(Rc::new(move || {
             if let Some(s) = submissions.borrow().clone() { return Ok(s) }
-            let s = lazuli::signals::signals::createSignal(Value::new(port::Array::<Value>::new()), Some(&lazuli::signals::core::types::NodeOptions { ownedWrite: true, ..Default::default() }));
+            let s = lazuli::signals::signals::createSignal(Value::new(crate::app::initialSubmissions()), Some(&lazuli::signals::core::types::NodeOptions { ownedWrite: true, ..Default::default() }));
             *submissions.borrow_mut() = Some(s.clone());
             Ok(s)
         })),

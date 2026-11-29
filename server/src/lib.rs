@@ -19,6 +19,8 @@
 //! the server; query parameters (`?page&limit`, `?name=binding`, or a whole struct as `?{params}`) and the other
 //! arguments (a JSON object of them, the request's body; `GET` has none) are serde types.
 mod action;
+#[cfg(feature = "server")]
+mod flash;
 mod client;
 mod data;
 mod error;
@@ -27,7 +29,9 @@ mod query;
 #[cfg(feature = "server")]
 mod server;
 
-pub use action::{action, Action, Submitted};
+pub use action::{action, server_action, Action, FormFunction, Submitted};
+#[cfg(feature = "server")]
+pub use flash::{flash_of, CLEAR_FLASH, FLASH_COOKIE};
 pub use client::{base_url, set_base_url};
 pub use data::{resource, Loaded, Resource};
 pub use query::{query, LoadFailed, Query};
@@ -54,7 +58,9 @@ pub mod __private {
     pub use crate::client::{call, decode, json_body, push_segment, push_wildcard, query_string};
     pub use serde;
     #[cfg(feature = "server")]
-    pub use crate::server::{error_response, method_router, respond, respond_with, Json, Path, Query, ServerFunction};
+    pub use crate::server::{body, error_response, method_router, respond, respond_with, Body, FormPost, Json, Path, Query, ServerFunction};
+    #[cfg(feature = "server")]
+    pub use axum::extract::Request;
     #[cfg(feature = "server")]
     pub use axum::routing::MethodRouter;
     #[cfg(feature = "server")]

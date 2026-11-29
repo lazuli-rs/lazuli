@@ -8,19 +8,16 @@ use lazuli::{view, For, Item, Value, R};
 use lazuli_router::app::use_params;
 use lazuli_router::routes;
 use lazuli_router::types::RouteSectionProps;
-use lazuli_server::{action, query, resource, Loaded};
-use serde::{Deserialize, Serialize};
-
-/// The add form's fields
-#[derive(Serialize, Deserialize)]
-struct NewTodo { title: String }
+use lazuli_server::{query, resource, server_action, Loaded};
 
 fn Home() -> R<Value> {
     // (a query named `todos`: what `revalidate(["todos"])` names)
     let list = query("todos", |_: ()| api::list_todos());
     let todos = { let l = list.clone(); move || l.get(()) };
     let rows = move || list.get(()).ready().cloned().unwrap_or_default().into_iter().map(|t| t.title).collect::<Vec<String>>();
-    let add = action("add-todo", |t: NewTodo| api::add_todo(t.title));
+    // (the form posts to the server function itself: with the app's script the router submits it; without one the
+    // browser does, and the next page shows the outcome)
+    let add = server_action::<api::add_todo>();
     let added = add.submissions()?;
     view! {
         <section>
@@ -85,10 +82,12 @@ routes! {
 pub fn app() -> R<Value> { view! { <Router/> } }
 
 /// (the server) The page for `path`, rendered with its data, and its status; or where it redirects (its data's
-/// server function sent the app elsewhere): `302` and that `Location`
+/// server function sent the app elsewhere): `302` and that `Location`. `flash`: what a form posted without a script
+/// left (`lazuli_server::flash_of(cookie)`), which the page shows.
 #[cfg(feature = "server")]
-pub async fn page(path: &str) -> (u16, String, Option<String>) {
+pub async fn page(path: &str, flash: Option<String>) -> (u16, String, Option<String>) {
     lazuli_router::app::set_request_url(path);
+    lazuli_router::app::set_request_flash(flash);
     let body = lazuli::render_to_string_async(app).await.unwrap_or_else(|e| format!("<pre>render failed: {e:?}</pre>"));
     if let Some(to) = lazuli_router::app::redirect_of() { return (302, String::new(), Some(to)) }
     (lazuli_router::app::status_of(path).unwrap_or(500), shell(&body), None)

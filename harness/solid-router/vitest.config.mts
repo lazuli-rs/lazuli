@@ -5,6 +5,10 @@
 import { defineConfig, Plugin } from "vitest/config";
 import solidPlugin from "@solidjs/vite-plugin";
 const lazuli = process.env.LAZULI;
+// The router's files the port replaces (PORTED=utils,routing,..): the tests' imports of `../src/<file>.js` get
+// Lazuli's build instead of Solid Router's source (router/PORTING.md)
+const ported = lazuli ? (process.env.PORTED ?? "").split(",").filter(Boolean) : [];
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 export default defineConfig({
   plugins: [solidPlugin({ dev: false }) as Plugin],
   define: { __SOLID_SERVER_COMPONENTS__: "true" },
@@ -12,6 +16,7 @@ export default defineConfig({
     conditions: ["module", "browser"],
     alias: [
       ...(lazuli ? [{ find: /^@solidjs\/signals$/, replacement: lazuli }] : []),
+      ...ported.map((f) => ({ find: new RegExp(`^(?:\\.\\./)+src/${escape(f)}\\.jsx?$`), replacement: lazuli! })),
       { find: "filesystem-routing/flags", replacement: "/test/fixtures/fs-flags.ts" },
     ],
   },

@@ -16,19 +16,19 @@ use std::rc::Rc;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
 
-pub(crate) type R<T> = Result<T, Thrown>;
+pub type R<T> = Result<T, Thrown>;
 
 // ---- crossing the edge
 
-pub(crate) fn raw(v: &JsValue) -> Js { unsafe { core::mem::transmute_copy(v) } }
-pub(crate) fn js(r: Js) -> JsValue { unsafe { core::mem::transmute(r) } }
+pub fn raw(v: &JsValue) -> Js { unsafe { core::mem::transmute_copy(v) } }
+pub fn js(r: Js) -> JsValue { unsafe { core::mem::transmute(r) } }
 /// a JS value as a `Value`
-pub(crate) fn val(v: &JsValue) -> Value { value_from_js(raw(v)) }
+pub fn val(v: &JsValue) -> Value { value_from_js(raw(v)) }
 /// a `Value` as the JS value it is
 /// (a caught error held as a value is the thrown JS value)
 /// (a Rust array, an accessor or a flight as the JS array, function or promise/iterable JS sees: the same JS object
 /// for the same `Value` each time, and the JS value it came from for one that came from JS)
-pub(crate) fn out(v: &Value) -> JsValue {
+pub fn out(v: &Value) -> JsValue {
     if v.is::<JsAny>() { return js(v.get::<JsAny>().0) }
     if v.is::<Thrown>() { return err_out(v.get::<Thrown>()) }
     if v.is::<port::Array<Value>>() || v.is::<SourceAccessor>() || v.is::<s::Accessor>() || v.is::<Flight>() {
@@ -48,7 +48,7 @@ pub(crate) fn out(v: &Value) -> JsValue {
 }
 /// what a JS promise of a computation (or an action's yield) settles with: an async iterable is the stream the core
 /// consumes (a thenable resolving to one, `flattenIfIterable`); anything else as `val` makes it
-pub(crate) fn settled_in(j: Js) -> Value {
+pub fn settled_in(j: Js) -> Value {
     let j = js(j);
     let inner = unsafe { get_prop(&j, &class("ITERABLE")) };
     if !inner.is_undefined() { return val(&inner) }
@@ -58,7 +58,7 @@ pub(crate) fn settled_in(j: Js) -> Value {
 /// A promise the core made, for JS: the promise itself. A Rust error it rejects with crosses as a box
 /// (`{ "@port/rust": .. }`, port's `thrown_to_js`); a handler attached first, which runs before any JS code's, makes
 /// that box the error object JS should see (an instance of Solid's class, `err_out`'s), so awaiting it costs no tick.
-pub(crate) fn promise_js<T: Clone + 'static>(p: &Promise<T>) -> JsValue {
+pub fn promise_js<T: Clone + 'static>(p: &Promise<T>) -> JsValue {
     let j = js(p.as_js());
     unsafe { upgrade_rejection(&j, &upgrade_fn()) }
     j
@@ -89,10 +89,10 @@ fn upgrade_fn() -> JsValue {
     f
 }
 /// `v` crosses to JS as `j` from now on
-pub(crate) fn remember(v: &Value, j: &JsValue) { CONV.with(|m| m.set(v.clone(), JsAny(raw(j)))) }
+pub fn remember(v: &Value, j: &JsValue) { CONV.with(|m| m.set(v.clone(), JsAny(raw(j)))) }
 /// a node (an owner, a signal) as JS sees it: the object itself
-pub(crate) fn node_js(n: &N) -> JsValue { unsafe { core::mem::transmute_copy::<N, JsValue>(n) } }
-pub(crate) fn node_of(v: &JsValue) -> N { unsafe { core::mem::transmute_copy::<JsValue, N>(v) } }
+pub fn node_js(n: &N) -> JsValue { unsafe { core::mem::transmute_copy::<N, JsValue>(n) } }
+pub fn node_of(v: &JsValue) -> N { unsafe { core::mem::transmute_copy::<JsValue, N>(v) } }
 
 thread_local! {
     /// the same Rust error crosses as the same JS object every time
@@ -128,30 +128,30 @@ unsafe extern "C" {
     #[link_name = "js:= new ($0)($1, $2, $3)"]
     fn new3(class: &JsValue, a: &JsValue, b: &JsValue, m: &str) -> JsValue;
     #[link_name = "js:= typeof $0 === \"function\""]
-    pub(crate) fn is_fn(v: &JsValue) -> bool;
+    pub fn is_fn(v: &JsValue) -> bool;
     #[link_name = "js:= $0 !== null && typeof $0 === \"object\""]
-    pub(crate) fn is_object(v: &JsValue) -> bool;
+    pub fn is_object(v: &JsValue) -> bool;
     #[link_name = "js:= $0 !== null && (typeof $0 === \"object\" || typeof $0 === \"function\") && typeof $0.then === \"function\""]
-    pub(crate) fn is_thenable(v: &JsValue) -> bool;
+    pub fn is_thenable(v: &JsValue) -> bool;
     #[link_name = "js:= $0 === false"]
-    pub(crate) fn is_false(v: &JsValue) -> bool;
+    pub fn is_false(v: &JsValue) -> bool;
     #[link_name = "js:= $0 !== undefined && $0 !== null && $1 in $0"]
-    pub(crate) fn has(o: &JsValue, k: &str) -> bool;
+    pub fn has(o: &JsValue, k: &str) -> bool;
     #[link_name = "js:= !!$0"]
-    pub(crate) fn truthy(v: &JsValue) -> bool;
+    pub fn truthy(v: &JsValue) -> bool;
     #[link_name = "js:= ($0[$1] = $2, undefined)"]
-    pub(crate) fn set_prop(o: &JsValue, k: &JsValue, v: &JsValue);
+    pub fn set_prop(o: &JsValue, k: &JsValue, v: &JsValue);
     #[link_name = "js:= $0 === undefined || $0 === null ? undefined : $0[$1]"]
-    pub(crate) fn get_prop(o: &JsValue, k: &JsValue) -> JsValue;
+    pub fn get_prop(o: &JsValue, k: &JsValue) -> JsValue;
 }
-pub(crate) fn class(name: &str) -> JsValue {
+pub fn class(name: &str) -> JsValue {
     let all = CLASSES.with(|c| c.get()).unwrap_or_else(|| { let v = unsafe { classes(dev()) }; CLASSES.with(|c| c.set(Some(v.clone()))); install_errors(); v });
     Reflect::get(&all, &JsValue::from_str(name)).unwrap_or(JsValue::undefined())
 }
 
 /// what a Rust error is to JS: a JS value thrown by JS code as it was; Solid's errors as their classes; the same
 /// object each time, carrying the Rust error so it comes back as itself
-pub(crate) fn err_out(e: Thrown) -> JsValue {
+pub fn err_out(e: Thrown) -> JsValue {
     if let Some(v) = ERRORS.with(|m| m.get(&e)) { return out(&v) }
     // (the error object stands for the Rust error: thrown back by JS code, it is that error again)
     let make = |v: JsValue| js(port::web::mark_thrown(raw(&v), &e));
@@ -170,7 +170,7 @@ pub(crate) fn err_out(e: Thrown) -> JsValue {
 }
 /// The core's errors cross into JS as `err_out` makes them wherever they are thrown — a store proxy's trap, a function
 /// value — not only from an export's return (port's default would be an opaque box).
-pub(crate) fn install_errors() { port::web::set_thrown_out(thrown_out) }
+pub fn install_errors() { port::web::set_thrown_out(thrown_out) }
 fn thrown_out(e: &Thrown) -> Option<Js> {
     let known = e.is::<NotReadyError>() || e.is::<StatusError>() || e.is::<TimeoutError>() || e.is::<NoOwnerError>()
         || e.is::<ContextNotFoundError>() || e.is::<JsError>() || e.is::<port::TypeError>() || e.is::<Value>();
@@ -183,7 +183,7 @@ fn thrown_out(e: &Thrown) -> Option<Js> {
 /// does) is the core's `NotReadyError` (`instanceof` is what Solid's core asks), standing for it from then on as the
 /// ones `err_out` makes do. Its `source` is the core's only when it is a node the core made; a JS value (Solid's tests
 /// pass an accessor) is no node of the core's, as in Solid, where it then matches no node: `None`.
-pub(crate) fn err_in(e: JsValue) -> Thrown {
+pub fn err_in(e: JsValue) -> Thrown {
     if unsafe { is_js_made(&e, &class("NotReadyError")) } {
         let t = Thrown::traced(NotReadyError::new(None));
         port::web::mark_thrown(raw(&e), &t);
@@ -199,7 +199,7 @@ unsafe extern "C" {
 }
 /// Whether the core was built with its development tier (`createContext(undefined)` remembers the explicit
 /// `undefined` only there)
-pub(crate) fn dev() -> bool {
+pub fn dev() -> bool {
     thread_local! { static DEV: Cell<Option<bool>> = Cell::new(None); }
     DEV.with(|d| match d.get() { Some(b) => b, None => {
         let b = lazuli_signals::core::context::createContext(Some(Value::undefined()), None)._undefinedDefault;
@@ -208,20 +208,20 @@ pub(crate) fn dev() -> bool {
     } })
 }
 /// Dev: a callback's return that is neither a cleanup nor `undefined` (the core's types cannot hold one)
-pub(crate) fn invalid_cleanup(r: &JsValue, label: &str) -> R<()> {
+pub fn invalid_cleanup(r: &JsValue, label: &str) -> R<()> {
     if dev() && !r.is_undefined() && !unsafe { is_fn(r) } {
         return Err(Thrown::new(JsError(format!("{label} callback returned an invalid cleanup value. Return a cleanup function or undefined."))));
     }
     Ok(())
 }
-pub(crate) fn rethrow<T>(r: R<T>) -> Result<T, JsValue> { r.map_err(err_out) }
+pub fn rethrow<T>(r: R<T>) -> Result<T, JsValue> { r.map_err(err_out) }
 
 // ---- calling JS functions from Rust
 
-pub(crate) fn call0(f: &Function) -> R<Value> { f.call0(&JsValue::undefined()).map(|v| val(&v)).map_err(err_in) }
-pub(crate) fn call1(f: &Function, a: &JsValue) -> R<Value> { f.call1(&JsValue::undefined(), a).map(|v| val(&v)).map_err(err_in) }
-pub(crate) fn call2(f: &Function, a: &JsValue, b: &JsValue) -> R<Value> { f.call2(&JsValue::undefined(), a, b).map(|v| val(&v)).map_err(err_in) }
-pub(crate) fn func(v: &JsValue) -> Function { v.clone().unchecked_into() }
+pub fn call0(f: &Function) -> R<Value> { f.call0(&JsValue::undefined()).map(|v| val(&v)).map_err(err_in) }
+pub fn call1(f: &Function, a: &JsValue) -> R<Value> { f.call1(&JsValue::undefined(), a).map(|v| val(&v)).map_err(err_in) }
+pub fn call2(f: &Function, a: &JsValue, b: &JsValue) -> R<Value> { f.call2(&JsValue::undefined(), a, b).map(|v| val(&v)).map_err(err_in) }
+pub fn func(v: &JsValue) -> Function { v.clone().unchecked_into() }
 /// what a compute function returned: a value, or a promise (a thenable) or an async iterable the core waits for
 /// a thenable as a JS promise (see `own_promise`); `then` throwing is the error
 fn thenable(r: &JsValue) -> R<JsValue> {
@@ -230,7 +230,7 @@ fn thenable(r: &JsValue) -> R<JsValue> {
 }
 /// (core `handleAsync`'s shape probe: `[Symbol.asyncIterator]`, then `then`, read under `untrack` — on a store proxy
 /// they are trap reads that pull its derive, and a throw there is the computation's)
-pub(crate) fn computed_result(v: Value) -> R<Value> {
+pub fn computed_result(v: Value) -> R<Value> {
     if !v.is::<JsAny>() { return Ok(v) }
     let j = out(&v);
     let shape = lazuli_signals::core::core::untrack(|| {
@@ -250,7 +250,7 @@ pub(crate) fn computed_result(v: Value) -> R<Value> {
 }
 unsafe extern "C" {
     #[link_name = "js:= $0 !== null && (typeof $0 === \"object\" || typeof $0 === \"function\") && typeof $0[Symbol.asyncIterator] === \"function\""]
-    pub(crate) fn is_async_iterable(v: &JsValue) -> bool;
+    pub fn is_async_iterable(v: &JsValue) -> bool;
     // (each protocol call can throw: it comes back as `{ e }`, a value as `{ v }`)
     #[link_name = "js:= (() => { try { return { v: $0[Symbol.asyncIterator]() }; } catch (e) { return { e }; } })()"]
     fn get_iterator(v: &JsValue) -> JsValue;
@@ -289,7 +289,7 @@ fn iter_result(r: Js) -> lazuli_signals::core::r#async::IterResult {
 }
 /// a JS async iterable, as the core's: `[Symbol.asyncIterator]()`, `next()` (a promise of `{ done, value }`, or such
 /// an object itself), `return()`
-pub(crate) fn async_iterable(src: JsValue) -> lazuli_signals::core::r#async::AsyncIterable {
+pub fn async_iterable(src: JsValue) -> lazuli_signals::core::r#async::AsyncIterable {
     use lazuli_signals::core::r#async::{AsyncIterator, IterStep};
     /// what a protocol call returned, or what it threw
     fn protocol(r: JsValue) -> R<JsValue> { if unsafe { threw_(&r) } { Err(err_in(unsafe { thrown_(&r) })) } else { Ok(unsafe { returned_(&r) }) } }
@@ -311,15 +311,15 @@ pub(crate) fn async_iterable(src: JsValue) -> lazuli_signals::core::r#async::Asy
     }))
 }
 /// `(prev) => T | Promise<T>`
-pub(crate) fn compute_fn(f: &JsValue) -> lazuli_signals::core::types::ComputeFn {
+pub fn compute_fn(f: &JsValue) -> lazuli_signals::core::types::ComputeFn {
     let f = func(f);
     Func::from_rc(Rc::new(move |prev: Option<Value>| call1(&f, &prev.map(|p| out(&p)).unwrap_or(JsValue::undefined())).and_then(computed_result)))
 }
 /// `() => void` (a cleanup): what it returns is ignored
-pub(crate) fn void_fn(f: &JsValue) -> Disposable { let f = func(f); disposable(move || call0(&f).map(|_| ())) }
+pub fn void_fn(f: &JsValue) -> Disposable { let f = func(f); disposable(move || call0(&f).map(|_| ())) }
 /// `(value, prev) => void | (() => void)`
 /// (`label` names it in the dev error for an invalid cleanup)
-pub(crate) fn effect_fn(f: &JsValue, label: &str) -> s::EffectFunction {
+pub fn effect_fn(f: &JsValue, label: &str) -> s::EffectFunction {
     let f = func(f);
     let label = label.to_string();
     Func::from_rc(Rc::new(move |v: Value, prev: Value| {
@@ -333,10 +333,10 @@ fn effect_label(options: &JsValue) -> String { opt_str(options, "name").filter(|
 
 // ---- options objects
 
-pub(crate) fn prop(o: &JsValue, k: &str) -> JsValue { unsafe { get_prop(o, &JsValue::from_str(k)) } }
-pub(crate) fn opt_str(o: &JsValue, k: &str) -> Option<String> { prop(o, k).as_string() }
-pub(crate) fn opt_bool(o: &JsValue, k: &str) -> bool { unsafe { truthy(&prop(o, k)) } }
-pub(crate) fn node_options(o: &JsValue) -> Option<NodeOptions> {
+pub fn prop(o: &JsValue, k: &str) -> JsValue { unsafe { get_prop(o, &JsValue::from_str(k)) } }
+pub fn opt_str(o: &JsValue, k: &str) -> Option<String> { prop(o, k).as_string() }
+pub fn opt_bool(o: &JsValue, k: &str) -> bool { unsafe { truthy(&prop(o, k)) } }
+pub fn node_options(o: &JsValue) -> Option<NodeOptions> {
     if !unsafe { is_object(o) } { return None }
     let equals = prop(o, "equals");
     Some(NodeOptions {
@@ -361,7 +361,7 @@ pub(crate) fn node_options(o: &JsValue) -> Option<NodeOptions> {
         _extraConfig: prop(o, "_extraConfig").as_f64().unwrap_or(0.0) as u32,
     })
 }
-pub(crate) fn effect_options(o: &JsValue) -> Option<EffectOptions> {
+pub fn effect_options(o: &JsValue) -> Option<EffectOptions> {
     if !unsafe { is_object(o) } { return None }
     Some(EffectOptions { name: opt_str(o, "name"), loc: opt_str(o, "loc"), defer: opt_bool(o, "defer"), schedule: opt_bool(o, "schedule"),
         sync: opt_bool(o, "sync"), transparent: opt_bool(o, "transparent") })
@@ -370,46 +370,46 @@ pub(crate) fn effect_options(o: &JsValue) -> Option<EffectOptions> {
 // ---- accessors and setters
 
 /// `read.bind(null, node)` with `[$REFRESH] = node`
-pub(crate) fn accessor_js(a: &SourceAccessor) -> JsValue {
+pub fn accessor_js(a: &SourceAccessor) -> JsValue {
     let n = a.node.clone();
     let f = Closure::<dyn FnMut() -> JsValue>::new(move || match c::read(&n) { Ok(v) => out(&v), Err(e) => wasm_bindgen::throw_val(err_out(e)) }).into_js_value();
     unsafe { set_prop(&f, &refresh_symbol(), &node_js(&a.node)) }
     f
 }
-pub(crate) fn setter_js(set: s::Setter) -> JsValue {
+pub fn setter_js(set: s::Setter) -> JsValue {
     Closure::<dyn FnMut(JsValue) -> JsValue>::new(move |v: JsValue| {
         let arg = if unsafe { is_fn(&v) } { let f = func(&v); WriteArg::Update(Func::from_rc(Rc::new(move |prev: Value| call1(&f, &out(&prev))))) } else { WriteArg::Value(val(&v)) };
         match set(arg) { Ok(v) => out(&v), Err(e) => wasm_bindgen::throw_val(err_out(e)) }
     }).into_js_value()
 }
 /// `$REFRESH`: the core's symbol, the one a store proxy answers too
-pub(crate) fn refresh_symbol() -> JsValue { crate::exports::sym_js(&lazuli_signals::core::constants::REFRESH()) }
-pub(crate) fn pair(a: JsValue, b: JsValue) -> JsValue { unsafe extern "C" { #[link_name = "js:= [$0, $1]"] fn arr2(a: &JsValue, b: &JsValue) -> JsValue; } unsafe { arr2(&a, &b) } }
+pub fn refresh_symbol() -> JsValue { crate::exports::sym_js(&lazuli_signals::core::constants::REFRESH()) }
+pub fn pair(a: JsValue, b: JsValue) -> JsValue { unsafe extern "C" { #[link_name = "js:= [$0, $1]"] fn arr2(a: &JsValue, b: &JsValue) -> JsValue; } unsafe { arr2(&a, &b) } }
 
 unsafe extern "C" {
     #[link_name = "js:= []"]
-    pub(crate) fn new_array() -> JsValue;
+    pub fn new_array() -> JsValue;
     #[link_name = "js:= ($0.push($1), undefined)"]
-    pub(crate) fn push(a: &JsValue, v: &JsValue);
+    pub fn push(a: &JsValue, v: &JsValue);
     #[link_name = "js:= Array.isArray($0)"]
-    pub(crate) fn is_array(v: &JsValue) -> bool;
+    pub fn is_array(v: &JsValue) -> bool;
     #[link_name = "js:= $0.length"]
-    pub(crate) fn length(v: &JsValue) -> f64;
+    pub fn length(v: &JsValue) -> f64;
     #[link_name = "js:= $0[$1]"]
-    pub(crate) fn at(a: &JsValue, i: f64) -> JsValue;
+    pub fn at(a: &JsValue, i: f64) -> JsValue;
     #[link_name = "js:= ((__f) => (...__a) => __f(__a))($0)"]
     fn variadic(f: &JsValue) -> JsValue;
 }
 /// what a Rust callback JS calls returns: its value, or (an `Err`) a throw
 fn ret(r: R<JsValue>) -> JsValue { match r { Ok(v) => v, Err(e) => wasm_bindgen::throw_val(err_out(e)) } }
 /// a JS function of no argument
-pub(crate) fn js_fn0(f: impl Fn() -> R<JsValue> + 'static) -> JsValue { Closure::<dyn Fn() -> JsValue>::new(move || ret(f())).into_js_value() }
+pub fn js_fn0(f: impl Fn() -> R<JsValue> + 'static) -> JsValue { Closure::<dyn Fn() -> JsValue>::new(move || ret(f())).into_js_value() }
 /// a JS function of one argument
-pub(crate) fn js_fn1(f: impl Fn(JsValue) -> R<JsValue> + 'static) -> JsValue { Closure::<dyn Fn(JsValue) -> JsValue>::new(move |a| ret(f(a))).into_js_value() }
+pub fn js_fn1(f: impl Fn(JsValue) -> R<JsValue> + 'static) -> JsValue { Closure::<dyn Fn(JsValue) -> JsValue>::new(move |a| ret(f(a))).into_js_value() }
 /// a JS function of any number of arguments: `f` gets them as an array
-pub(crate) fn js_fn_args(f: impl Fn(JsValue) -> R<JsValue> + 'static) -> JsValue { unsafe { variadic(&js_fn1(f)) } }
+pub fn js_fn_args(f: impl Fn(JsValue) -> R<JsValue> + 'static) -> JsValue { unsafe { variadic(&js_fn1(f)) } }
 /// `f.call(this, ...args)`, its result as it is
-pub(crate) fn call_js(f: &JsValue, this: &JsValue, args: &[&JsValue]) -> R<JsValue> {
+pub fn call_js(f: &JsValue, this: &JsValue, args: &[&JsValue]) -> R<JsValue> {
     let f = func(f);
     match args { [] => f.call0(this), [a] => f.call1(this, a), [a, b] => f.call2(this, a, b), [a, b, c] => f.call3(this, a, b, c),
         _ => { let arr = unsafe { new_array() }; for a in args { unsafe { push(&arr, a) } } f.apply(this, arr.unchecked_ref()) } }.map_err(err_in)
@@ -455,7 +455,7 @@ pub fn create_effect(compute: JsValue, effect: JsValue, options: JsValue) -> Res
     }
 }
 /// the `error(err, cleanup)` of an effect bundle, if it is a function
-pub(crate) fn error_fn(error: &JsValue) -> Option<c::ErrorFn> {
+pub fn error_fn(error: &JsValue) -> Option<c::ErrorFn> {
     if !unsafe { is_fn(error) } { return None }
     let f = func(error);
     Some(Func::from_rc(Rc::new(move |e: Thrown, cleanup: Disposable| {

@@ -1546,7 +1546,9 @@ name = "lazuli-router"
 version = "0.1.0"
 dependencies = [
  "blitz-dom",
+ "gcmodule",
  "lazuli",
+ "limonite-port",
 ]
 
 [[package]]

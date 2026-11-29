@@ -9,6 +9,11 @@ publish = false
 [dependencies]
 # (no default features: an app or a server picks blitz or ssr through its own lazuli dependency)
 lazuli = { path = "../facade", default-features = false }
+# (the port of Solid Router 2.0: JS's built-ins, as lazuli-signals uses them)
+limonite-port = "0.1"
+
+[target.'cfg(not(limonite))'.dependencies]
+gcmodule = { version = "0.3", default-features = false, features = ["derive"] }
 
 [target.'cfg(not(limonite))'.dev-dependencies]
 blitz-dom = { version = "=0.3.0-beta.6", default-features = false }

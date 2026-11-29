@@ -35,6 +35,9 @@ fn mode() -> Mode { MODE.with(|c| c.get()) }
 /// leaves a server-rendered arrival to the browser)
 #[allow(non_snake_case)]
 pub fn isHydrating() -> bool { mode() == Mode::Hydrate }
+/// `isServer`: whether this is a server's render (`render_to_string`): solid-js's (there a build constant)
+#[allow(non_snake_case)]
+pub fn isServer() -> bool { mode() == Mode::Server }
 /// Whether `view!` is building a server's HTML (`render_to_string`)
 pub(crate) fn rendering_for_server() -> bool { mode() == Mode::Server }
 

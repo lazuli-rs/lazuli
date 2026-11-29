@@ -30,6 +30,7 @@ thread_local! { static SCROLLER: RefCell<Option<Scroller>> = const { RefCell::ne
 /// (natively) what scrolls the page to a `#hash` (with `fallbackTop`, to the top when no element has that id)
 pub fn set_scroller(f: Scroller) { SCROLLER.with(|s| *s.borrow_mut() = Some(f)) }
 
+#[cfg(not(limonite))]
 fn noBrowser(what: &str) -> Thrown {
     Thrown::new(TypeError(format!("lazuli-router: {what} is the browser's history, and a native build has no browser: use memoryHistory() (or the platform's history)")))
 }

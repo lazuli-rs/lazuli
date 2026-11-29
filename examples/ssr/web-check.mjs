@@ -77,7 +77,7 @@ try {
   errors = await visit(url + "/todos/7");
 } finally { collector.close(); stop(); }
 try { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch {}
-const before = served.includes("<h2>Todo <!--[-->7<!--]--></h2>") && served.includes("Todo 3<!--]--></a>");
+const before = served.includes("<h2>Todo <!--[-->7<!--]--></h2>") && served.includes(">Todo 3</a>");
 console.log("  served HTML has the page: " + before);
 const want = ["Todo 7", "apps: 1", "lazy chunk: true", "adopted: true", "regions opened: 0", "2 clicks", "same button: true", "Todo 3", "/todos/3", "same page"];
 console.log(result.map((x) => "  " + x).join("\n"));

@@ -5,10 +5,12 @@
 fn pages_render_to_html() {
     let home = ssr::page("/");
     // (what the client adopts: template roots carry `data-hk`, dynamic regions are between `<!--[-->` and `<!--]-->`)
-    assert!(home.contains("<div data-hk=\"0\" class=\"app\">"), "{home}");
+    assert!(home.contains("class=\"app\">") && home.contains("<div data-hk="), "{home}");
     assert!(home.contains("<h2>Home</h2>"), "{home}");
     assert!(home.contains("<li data-hk=") && home.contains("<!--[-->milk<!--]--></li>"), "a <For> list rendered: {home}");
-    assert!(home.contains("<!--[-->Todo 3<!--]--></a>") && home.contains("href=\"/todos/3\""), "links: {home}");
+    // plain links, with the router's state rendered on the server (the current page's link)
+    assert!(home.contains("<a href=\"/todos/3\">Todo 3</a>"), "links: {home}");
+    assert!(home.contains("<a href=\"/\" data-active aria-current=\"page\">Home</a>"), "link state: {home}");
     assert!(home.contains("<button class=\"clicks\"><!--[-->0<!--]--> clicks</button>"), "a region, then text: {home}");
     assert!(!home.contains("onclick") && !home.contains("on:click"), "no event handlers in the HTML");
     let todo = ssr::page("/todos/7");

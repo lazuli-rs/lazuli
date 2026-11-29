@@ -4,38 +4,52 @@
 //! loads that chunk before hydrating.
 #![allow(non_snake_case)]
 use lazuli::{lazy, signal, view, For, Item, Value, R};
-use lazuli_router::{location, use_param, Route, Router, Routes, A};
+use lazuli_router::app::use_params;
+use lazuli_router::routes;
+use lazuli_router::routing::useLocation;
+use lazuli_router::types::RouteSectionProps;
 
 fn Home() -> R<Value> {
     let items = signal(vec!["milk".to_string(), "dog".to_string(), "docs".to_string()]);
     view! { <main><h2>"Home"</h2><ul><For each={move || items.get()}>{|t: Item<String>| view! { <li>{t}</li> }}</For></ul></main> }
 }
-fn TodoPage() -> R<Value> { view! { <main><h2>"Todo " {move || use_param("id").unwrap_or_default()}</h2></main> } }
-fn NotFound() -> R<Value> { view! { <main><h2>"Not found: " {move || location()}</h2></main> } }
+fn TodoPage() -> R<Value> {
+    let params = use_params::<paths::TodosParams>()?;
+    view! { <main><h2>"Todo " {move || params().map(|p| p.id.to_string()).unwrap_or_default()}</h2></main> }
+}
+fn NotFound() -> R<Value> {
+    let location = useLocation()?;
+    view! { <main><h2>"Not found: " {move || location.pathname().unwrap_or_default()}</h2></main> }
+}
 
-pub fn app() -> R<Value> {
+fn Layout(props: &RouteSectionProps) -> R<Value> {
     let clicks = signal(0);
+    let page = props.children.clone();
     view! {
         <div class="app">
-            <Router>
-                <nav>
-                    <A href="/">"Home"</A> <A href="/todos/3">"Todo 3"</A> <A href="/todos/7">"Todo 7"</A>
-                    <button class="clicks" on:click={move |_| clicks.update(|n| *n += 1)}>{clicks} " clicks"</button>
-                </nav>
-                <Routes>
-                    <Route path="/" view={Home}/>
-                    <Route path="/todos/:id" view={lazy!(TodoPage)}/>
-                    <Route path="/*rest" view={NotFound}/>
-                </Routes>
-            </Router>
+            <nav>
+                <a href={paths::root()}>"Home"</a> <a href={paths::todos(3)}>"Todo 3"</a> <a href={paths::todos(7)}>"Todo 7"</a>
+                <button class="clicks" on:click={move |_| clicks.update(|n| *n += 1)}>{clicks} " clicks"</button>
+            </nav>
+            {page}
         </div>
     }
 }
 
+routes! {
+    Layout {
+        "/" => Home,
+        "/todos/:id" (id: int) => lazy!(TodoPage),
+        #[not_found] "/*rest" => NotFound,
+    }
+}
+
+pub fn app() -> R<Value> { view! { <Router/> } }
+
 /// (the server) The page for `path`: its HTML rendered here, and the client script
 #[cfg(feature = "server")]
 pub fn page(path: &str) -> String {
-    lazuli_router::set_location(path);
+    lazuli_router::app::set_request_url(path);
     let body = lazuli::render_to_string(app).unwrap_or_else(|e| format!("<pre>render failed: {e:?}</pre>"));
     format!("<!doctype html><html><head><meta charset=utf-8><title>Lazuli SSR</title></head><body><div id=app>{body}</div><script type=module src=/ssr.js></script></body></html>")
 }

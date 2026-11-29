@@ -47,9 +47,9 @@ fn beforeQuery(path: &str) -> String {
     queryOrHashAnywhere().split(path, Some(1)).into_iter().next().flatten().unwrap_or_default()
 }
 
-/// Whether this build renders on a server (`isServer` from `@solidjs/web`). Only a shortcut depends on it
-/// (`comparablePath` skips `URL` for a plain path); a server that renders pages says so with [`set_server`].
-pub fn isServer() -> bool { SERVER.with(|s| s.get()) }
+/// Whether this is a server's render (`isServer` from `@solidjs/web`, there a build constant): the facade's
+/// `render_to_string` is, or a server said so with [`set_server`]
+pub fn isServer() -> bool { SERVER.with(|s| s.get()) || lazuli::view::isServer() }
 thread_local! { static SERVER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
 /// (a server rendering pages) `isServer` is true on this thread
 pub fn set_server(on: bool) { SERVER.with(|s| s.set(on)) }

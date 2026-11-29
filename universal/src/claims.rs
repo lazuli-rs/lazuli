@@ -99,6 +99,15 @@ pub trait RootEvent {
     /// the nodes from the target up to the root (`composedPath()`)
     fn path(&self) -> Vec<Value>;
     fn prevent_default(&self);
+    /// the event's target (a submit's: the form)
+    fn target(&self) -> Option<Value> { self.path().into_iter().next() }
+    /// (a submit) the button that submitted the form (`submitter`), if any
+    fn submitter(&self) -> Option<Value> { None }
+    /// (a submit) the form's fields as the browser would send them (`new FormData(form, submitter)`); a renderer that
+    /// can't read them says so
+    fn form_data(&self) -> R<port::FormData> {
+        Err(port::Thrown::new(port::TypeError("this renderer can't read a form's fields yet, so a form can't submit to an action here (lazuli_universal::claims::RootEvent::form_data)".into())))
+    }
 }
 /// A root listener: and the function that removes it
 pub type RootListener = Rc<dyn Fn(&dyn RootEvent) -> R<()>>;

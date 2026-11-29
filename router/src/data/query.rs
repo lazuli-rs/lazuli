@@ -58,7 +58,7 @@ thread_local! {
     /// when this client booted: the age of what the hydration registry holds (the server computed it for this page)
     static bootTime: OnceCell<f64> = const { OnceCell::new() };
     /// the sweep of old entries, set once
-    static sweep: Cell<bool> = const { Cell::new(false) };
+    static sweepSet: Cell<bool> = const { Cell::new(false) };
     static revalidateHooks: RefCell<Vec<RevalidateHook>> = const { RefCell::new(Vec::new()) };
     static flightHooks: RefCell<Vec<FlightHook>> = const { RefCell::new(Vec::new()) };
     static hydration: RefCell<Option<Hydration>> = const { RefCell::new(None) };
@@ -97,7 +97,7 @@ fn getCache() -> R<Map<String, CacheEntry>> {
     if !isServer() {
         // cleanup forward/back cache (the TS's module-level `setInterval`, set by the first read; unref'd, so a
         // native loop isn't kept alive by it)
-        if !sweep.with(|s| s.replace(true)) {
+        if !sweepSet.with(|s| s.replace(true)) {
             port::set_interval(|| {
                 let now = port::Date::now();
                 let mut old = vec![];
@@ -354,6 +354,85 @@ pub fn queryClear() -> R<()> { getCache()?.clear(); Ok(()) }
 
 /// The reserved `X-Revalidate` key meaning every entry
 pub const REVALIDATE_ALL: &str = "*";
+/// `@solidjs/web`'s `REVALIDATE_HEADER`: the keys a response revalidates
+pub const REVALIDATE_HEADER: &str = "X-Revalidate";
+/// `@solidjs/web`'s `REDIRECT_HEADER`: the transport masks redirects to 200 and carries their target here
+pub const REDIRECT_HEADER: &str = "X-Server-Function-Redirect";
+const REDIRECT_STATUSES: [u16; 5] = [301, 302, 303, 307, 308];
+
+/// `decodeRedirectHeaderValue(value)`: the URL a redirect carrier names. The transport's, per target (server
+/// functions are lazuli-server's): none installed, a carrier is not read.
+pub type RedirectDecoder = Rc<dyn Fn(&str) -> Option<String>>;
+thread_local! {
+    static redirectDecoder: RefCell<Option<RedirectDecoder>> = const { RefCell::new(None) };
+    /// `flightApplications`: how many times the single-flight consumer applied a response (an action compares it
+    /// across its mutation to learn whether its metadata was applied already)
+    pub static flightApplications: Cell<u64> = const { Cell::new(0) };
+}
+pub fn setRedirectDecoder(d: Option<RedirectDecoder>) { redirectDecoder.with(|r| *r.borrow_mut() = d) }
+
+/// the document's address, where a redirect's URL resolves: the renderer's base (`window.location.href` on the web)
+fn documentHref() -> String {
+    lazuli::universal::claims::root_events().map(|e| e.host().base_uri()).unwrap_or_else(|| "http://localhost/".into())
+}
+
+/// `applyServerResponse(v, router, navigate, mutation, e, flightData)`: a response's routing metadata, shared by
+/// query reads and the single-flight consumer. The redirect carrier (or a real redirect status's `Location`)
+/// navigates (softly within the router base, otherwise as a document load), and `X-Revalidate` keys are invalidated
+/// before the navigation (so the destination's preloads miss and fetch fresh) and swept after it, so surviving
+/// consumers refetch. Flight data, when delivered, seeds the cache between the two. A read declares nothing by
+/// default; a mutation with no header revalidates everything. Returns whether the response redirected. (`e`, a
+/// server's request event whose status a redirect sets, is lazuli-server's: phase 3c.)
+pub fn applyServerResponse(v: Option<&port::Response>, router: Option<&crate::routing::RouterContext>, navigate: Option<&crate::types::Navigator>, mutation: bool, flightData: Option<&Object>) -> R<bool> {
+    use crate::types::{NavigateOptions, NavigateTo};
+    let mut url = v.and_then(|r| r.headers.get("Location").map(str::to_string));
+    let mut carried = false;
+    let mut declared: Option<String> = None;
+    // The transport masks redirects to 200 and carries their target in a header. A local Location only redirects on
+    // an actual redirect status.
+    if let Some(v) = v.filter(|_| !isServer()) {
+        let c = v.headers.get(REDIRECT_HEADER).and_then(|h| redirectDecoder.with(|d| d.borrow().clone()).and_then(|d| d(h)));
+        carried = c.is_some();
+        url = c.or(if REDIRECT_STATUSES.contains(&v.status) { url } else { None });
+        declared = v.headers.get(REVALIDATE_HEADER).map(str::to_string);
+    }
+    if url.is_none() && !mutation { return Ok(false) }
+    let sweep = mutation || declared.is_some();
+    let keys = declared.as_deref().and_then(readRevalidateKeys);
+    if sweep { cacheKeyOp(keys.as_deref(), |e| { e.stamp.set(0.0); Ok(()) })? }
+    if let Some(url) = &url {
+        if !isServer() {
+            let here = documentHref();
+            let target = port::URL::new(url, Some(&here))?;
+            let same = port::URL::new(&here, None).map(|h| h.origin() == target.origin()).unwrap_or(false);
+            match (navigate, router) {
+                (Some(navigate), Some(router)) if same => {
+                    // A carried redirect or a local leading slash is a full logical path (the base is never added).
+                    // Other URLs need the integration's parser (hash history), and must round-trip to the same
+                    // document URL. Either way it navigates softly only under the base.
+                    let local = carried || (url.starts_with('/') && !url.starts_with("//"));
+                    let resolved = target.pathname() + &target.search() + &target.hash();
+                    let path = if local { resolved } else { (router.parsePath)(&resolved)? };
+                    if crate::utils::isUnderBase(&path, &(router.base.path)()?)
+                        && (local || port::URL::new(&(router.renderPath)(&path), Some(&here))?.href() == target.href())
+                    {
+                        navigate(NavigateTo::Path(path), Some(NavigateOptions { replace: Some(true), resolve: Some(false), ..Default::default() }))?;
+                    } else { crate::routing::leaveApp(&target.href())? }
+                }
+                _ => crate::routing::leaveApp(&target.href())?,
+            }
+        } else if let (Some(navigate), true) = (navigate, url.starts_with('/')) {
+            navigate(NavigateTo::Path(url.clone()), Some(NavigateOptions { replace: Some(true), ..Default::default() }))?;
+        }
+    }
+    // seed the cache, and fan the payload out to other keyed stores
+    if let Some(fd) = flightData {
+        for k in fd.keys()? { if let Some(name) = k.as_str() { querySet(&name, fd.get(&k)?)?; } }
+        deliverFlightData(fd);
+    }
+    if sweep { revalidate(keys.as_deref(), false)? }
+    Ok(url.is_some())
+}
 
 /// `readRevalidateKeys(value)`: an `X-Revalidate` header value as the keys the cache ops take. Named keys are
 /// prefix-matched; an empty declaration yields `[""]`, which matches nothing; `*` yields `None` (everything).

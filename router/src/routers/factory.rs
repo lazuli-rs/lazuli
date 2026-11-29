@@ -34,6 +34,8 @@ pub struct RouterConfig {
     pub transformUrl: Option<Func<dyn Fn(&str) -> String>>,
     /// only anchors with a `link` attribute are the router's
     pub explicitLinks: bool,
+    /// where server-function actions post (`"/_server"`): a form under it is the router's
+    pub actionBase: Option<String>,
     /// a links plugin: more state on claimed anchors (`pendingLinks`: `data-pending`)
     pub links: Option<crate::claims::LinksPlugin>,
     /// explicit scroll restoration for back/forward navigation (`routers/scrollRestoration`): on by default where
@@ -240,7 +242,7 @@ pub fn createRouter(config: RouterConfig) -> R<RouterInstance> {
             transformUrl: cfg.transformUrl.clone(),
         })?;
         if !isServer() {
-            crate::data::events::setupNativeEvents(&cfg.preloadLinks, cfg.explicitLinks, &routerState)?;
+            crate::data::events::setupNativeEvents(&cfg.preloadLinks, cfg.explicitLinks, cfg.actionBase.as_deref().unwrap_or("/_server"), &routerState)?;
             crate::claims::setupLinkClaims(&routerState, cfg.explicitLinks, cfg.links.clone())?;
             // (single-flight data: the data layer's, phase 3)
             if let Some(r) = &restoration { (r.create)()? }

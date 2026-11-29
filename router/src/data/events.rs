@@ -7,7 +7,7 @@ use crate::types::{LinkPreload, LinkPreloadContext, NavigateOptions, NavigateTo}
 use crate::utils::isUnderBase;
 use lazuli::signals::core::R;
 use lazuli::signals::signals::onCleanup;
-use lazuli::universal::claims::{root_events, Element, RootEvent};
+use lazuli::universal::claims::{root_events, Element, RootEvent, RootListener};
 use port::{Thrown, TypeError, URL};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -18,8 +18,14 @@ pub type LinkPreloader = Rc<dyn Fn(&RouterContext, &URL, bool) -> R<()>>;
 thread_local! { static LINK_PRELOADER: RefCell<Option<LinkPreloader>> = const { RefCell::new(None) }; }
 pub fn setLinkPreloader(preloader: Option<LinkPreloader>) { LINK_PRELOADER.with(|l| *l.borrow_mut() = preloader) }
 
-/// `setupNativeEvents({ preload, explicitLinks })(router)`
-pub fn setupNativeEvents(preload: &[LinkPreload], explicitLinks: bool, router: &RouterContext) -> R<()> {
+/// The router's submit handler for action forms, through a slot rather than an import: the action module installs
+/// it when the first action is made (`action.rs`), so an app with no action never ships form handling.
+pub type RouterFormHandler = Rc<dyn Fn(&dyn RootEvent, &Rc<dyn lazuli::universal::claims::ElementHost>, &RouterContext, &str) -> R<()>>;
+thread_local! { static FORM_HANDLER: RefCell<Option<RouterFormHandler>> = const { RefCell::new(None) }; }
+pub fn setRouterFormHandler(handler: Option<RouterFormHandler>) { FORM_HANDLER.with(|f| *f.borrow_mut() = handler) }
+
+/// `setupNativeEvents({ preload, explicitLinks, actionBase = "/_server" })(router)`
+pub fn setupNativeEvents(preload: &[LinkPreload], explicitLinks: bool, actionBase: &str, router: &RouterContext) -> R<()> {
     let Some(events) = root_events() else {
         return Err(Thrown::new(TypeError("lazuli-router: this renderer delivers no root events, so links cannot navigate in the app (lazuli_universal::claims::set_root_events)".into())));
     };
@@ -65,8 +71,14 @@ pub fn setupNativeEvents(preload: &[LinkPreload], explicitLinks: bool, router: &
         }))
     });
     let stop = events.listen("click", handleAnchorClick);
-    // (submit: `formHandler`, the data layer's, phase 3)
     onCleanup(stop)?;
+    // Form submits go to the action module's handler. (With none installed, the TS loads its server-forms fallback
+    // for a POST under `actionBase`: a form bound straight to a server function, 3c's.)
+    let (rf, base, h) = (router.clone(), actionBase.to_string(), host.clone());
+    let handleSubmit: RootListener = Rc::new(move |evt: &dyn RootEvent| {
+        match FORM_HANDLER.with(|f| f.borrow().clone()) { Some(f) => f(evt, &h, &rf, &base), None => Ok(()) }
+    });
+    onCleanup(events.listen("submit", handleSubmit))?;
     let r2 = router.clone();
     let ctx = LinkPreloadContext {
         anchor: findAnchor,

@@ -32,7 +32,16 @@ Gated: `cached-error` 3/3, `gated-query` 1/1, `query-preload-adoption-rerun` 1/1
 `preload-throw` 1/2, `full-path-base` 14/18 (the ones left out redirect from a query's `Response`: 3c's). The unit
 specs (`data/query.spec`, `query-stale-write`) mock the routing module, which can't reach the port's: their tests are
 `tests/query.rs`. Lazuli's typed queries are lazuli-server's (`query(name, load)`, `Query::get(args) -> Loaded<T>`),
-and `resource` is one now; `examples/data` passes in Chrome on it. Next: 3b, actions.
+and `resource` is one now; `examples/data` passes in Chrome on it.
+
+**Phase 3b, the port done (2026-11-29):** `data/action.ts` (`src/data/action.rs`: `formAction`, `.with`, `onSubmit`,
+`onSettled`, the registry, `aria-busy`, `useSubmissions`, `useAction`), the router's `submissions` (cleared by every
+client navigation), form submits delegated through the renderer's root events (`RootEvent::submitter`,
+`form_data`), and `query.ts`'s `applyServerResponse` (an action's default revalidation). Gated:
+`submissions-clear-on-navigation` 3/3, `optimistic-action-atomic-commit` 4/4, `optimistic-action-settle` 3/5,
+`action-commit-release` 14/16 (left out: a mutation's `Response`, its redirect or body, 3c's); `data/action.spec`'s
+core natively in `tests/action.rs`. Next in 3b: actions for Lazuli apps (typed, over server functions) and forms in
+Blitz and the webview.
 
 Lazuli's router was its own (about 200 lines, in Solid Router 0.8's shape: `<Routes>`, `<Route>`, `<A>`). This plan
 replaced it with a port of **`@solidjs/router` 2.0.1** (github.com/solidjs/solid-router at
@@ -269,4 +278,21 @@ As `signals/PORTING.md`'s: what differs from the TypeScript, and why.
   module with mocks (`vi.mock("../../src/routing.js")`), which can't reach the port's module: `tests/query.rs` ports
   `query.spec`'s and `query-stale-write`'s tests natively; `query-flight-consumption` (freshness windows, by moving
   the system clock) is still to port.
+* **An action's mutation is the port's** (`Mutation`, as a query's function): the JS edge wraps a JS function, and a
+  form's fields reach it as `FormDataValue` or `SearchParamsValue` (the browser's `FormData` or `URLSearchParams`
+  on the edge). The body is lazuli-signals' `action` over an `ActionGenerator` (the TS's `async function*`).
+* **An unnamed client action** is named by a hash of its source in the TS (`fn.toString()`); a Rust function has no
+  source text, so a Rust action is named (`ActionOptions`), and the JS edge hashes the JS function's source as the TS.
+* **`deprecated.ts`'s `action`** (`formAction`'s old name) isn't exported by the JS edge: its module is
+  `@solidjs/signals` too, whose `action` is the core primitive.
+* **A throwing `onSettled` hook** is rethrown on its own microtask, as the TS (`utils::rethrowLater`: on the web a JS
+  throw there; natively the port's uncaught, a panic).
+* **Forms need the renderer to read their fields** (`RootEvent::form_data`): the DOM's `new FormData(form,
+  submitter)` on the web; Blitz and the webview don't yet, and say so where a form submits to an action.
+* **A form posted to a server function with no action in the graph** (`createServerFormAction`, `submitServerForm`,
+  the TS's lazy server-forms fallback) is 3c's; so is a mutation's response (`readResponse`'s `Response` and
+  envelope: here a value is the data). `data/action.spec`'s tests of them are left out of `tests/action.rs`.
+* **`busyForms` and `ownedBusy`** are `port::Map`/`port::Set` keyed by `Value` (a URL's text, else the element), as
+  the TS's `Map` and `WeakSet` are keyed: on the web by the JS object.
+* **A submission's identity** is an id (`Submission::id`): `clear` removes that record (the TS compares objects).
 * Expected later: `routes!` in place of TypeScript's inference (phase 2d); generators as step types (phase 3).

@@ -271,6 +271,8 @@ unsafe extern "C" {
     #[link_name = "js:= $0.button ?? 0"] fn ev_button(e: Js) -> f64;
     #[link_name = "js:= !!($0.metaKey || $0.altKey || $0.ctrlKey || $0.shiftKey)"] fn ev_modified(e: Js) -> bool;
     #[link_name = "js:= ($0.preventDefault(), undefined)"] fn ev_prevent(e: Js);
+    #[link_name = "js:= $0.target"] fn ev_target(e: Js) -> Js;
+    #[link_name = "js:= $0.submitter ?? undefined"] fn ev_submitter(e: Js) -> Js;
     #[link_name = "js:= $0.composedPath().filter((n) => n instanceof Node)"] fn ev_path(e: Js) -> Js;
     #[link_name = "js:= ((t, f) => (document.addEventListener(t, f), () => document.removeEventListener(t, f)))($0, $1)"] fn listen_(t: &str, f: Js) -> Js;
     // (link preloading: `focusin`, `touchstart`, `mousemove`, `pointerdown` listen passive, as the TS's)
@@ -307,6 +309,13 @@ impl lazuli_universal::claims::RootEvent for DomEvent {
         port::Object::from_value(&a).map(|o| (0..o.get(&port::PropertyKey::str("length")).map(|l| l.to_number()).unwrap_or(0.0) as u32).filter_map(|i| o.get(&port::PropertyKey::index(i)).ok()).collect()).unwrap_or_default()
     }
     fn prevent_default(&self) { unsafe { ev_prevent(self.0) } }
+    fn target(&self) -> Option<Value> { let t = value_from_js(unsafe { ev_target(self.0) }); (!t.is_undefined() && !t.is_null()).then_some(t) }
+    fn submitter(&self) -> Option<Value> { let t = value_from_js(unsafe { ev_submitter(self.0) }); (!t.is_undefined() && !t.is_null()).then_some(t) }
+    fn form_data(&self) -> R<port::FormData> {
+        let form = unsafe { ev_target(self.0) };
+        let submitter = self.submitter().map(|s| value_to_js(&s));
+        port::FormData::from_form(form, submitter)
+    }
 }
 impl lazuli_universal::claims::RootEvents for DomEvents {
     fn listen(&self, kind: &str, handler: lazuli_universal::claims::RootListener) -> Func<dyn Fn() -> R<()>> {

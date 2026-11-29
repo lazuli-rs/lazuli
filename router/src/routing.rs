@@ -554,13 +554,16 @@ pub struct RouterContext {
     pub parsePath: Func<dyn Fn(&str) -> R<String>>,
     pub beforeLeave: crate::types::BeforeLeaveSlot,
     pub singleFlight: bool,
-    // `submissions`: the data layer's (phase 3)
+    /// `submissions`: the settled actions' records ([`crate::types::Submission`]s, in a `port::Array<Value>`), a
+    /// signal made on first read
+    pub submissions: Func<dyn Fn() -> R<lazuli::signals::signals::Signal>>,
 }
 #[cfg(not(limonite))]
 impl port::Trace for RouterContext {
     fn trace(&self, t: &mut gcmodule::Tracer) {
         self.base.trace(t); self.location.trace(t); self.params.trace(t); self.wrapParams.trace(t); self.navigatorFactory.trace(t);
         self.composeFactory.trace(t); self.intent.trace(t); self._source.trace(t); self._owner.trace(t); self._match.trace(t); self.matches.trace(t);
+        self.submissions.trace(t);
     }
     fn is_type_tracked() -> bool { true }
 }
@@ -574,7 +577,7 @@ pub struct RouterContextOptions {
 }
 
 /// How the router leaves the app for a path outside its base: on the web, the browser loads it
-fn leaveApp(href: &str) -> R<()> {
+pub(crate) fn leaveApp(href: &str) -> R<()> {
     #[cfg(limonite)]
     {
         #[allow(improper_ctypes)]
@@ -594,8 +597,20 @@ pub fn set_server_redirect(f: Option<ServerRedirect>) { SERVER_REDIRECT.with(|s|
 
 /// `createRouterContext(integration, branches, getContext?, options)`
 pub fn createRouterContext(integration: RouterIntegration, branches: Func<dyn Fn() -> R<Vec<Branch>>>, getContext: Option<Func<dyn Fn() -> Option<N>>>, options: RouterContextOptions) -> R<RouterContext> {
-    // (settled submissions are cleared by every client location write: the data layer's, phase 3)
+    let submissions: Rc<RefCell<Option<lazuli::signals::signals::Signal>>> = Rc::new(RefCell::new(None));
     let RouterIntegration { get: source, set: setSource, settled, utils, paramsWrapper, queryWrapper } = integration;
+    // Settled submissions belong to the page that made them: every client location write (navigate, redirect hop,
+    // back/forward) clears them in the write's own tick, so the clear commits with that navigation and the old page
+    // keeps showing them while it is pending. An action that navigates still shows its outcome: its record is added at
+    // its transition's commit, after the clear its navigation carried.
+    let setSource: Func<dyn Fn(LocationWrite) -> R<()>> = if isServer() { setSource } else {
+        let (write, subs) = (setSource, submissions.clone());
+        Func::from_rc(Rc::new(move |next: LocationWrite| {
+            let s = subs.borrow().clone();
+            if let Some(s) = s { (s.1)(lazuli::signals::core::types::WriteArg::Value(Value::new(port::Array::<Value>::new())))?; }
+            write(next)
+        }))
+    };
     let parsePath: Func<dyn Fn(&str) -> R<String>> = utils.parsePath.clone().unwrap_or_else(|| Func::from_rc(Rc::new(|p: &str| Ok(p.to_string()))));
     let renderPath: Func<dyn Fn(&str) -> String> = utils.renderPath.clone().unwrap_or_else(|| Func::from_rc(Rc::new(|p: &str| p.to_string())));
     // An empty slot until `useBeforeLeave` installs the guard on first use.
@@ -830,6 +845,13 @@ pub fn createRouterContext(integration: RouterIntegration, branches: Func<dyn Fn
         parsePath,
         beforeLeave,
         singleFlight: options.singleFlight.unwrap_or(true),
+        // (a server's first render seeds them from the flash cookie: 3c's)
+        submissions: Func::from_rc(Rc::new(move || {
+            if let Some(s) = submissions.borrow().clone() { return Ok(s) }
+            let s = lazuli::signals::signals::createSignal(Value::new(port::Array::<Value>::new()), Some(&lazuli::signals::core::types::NodeOptions { ownedWrite: true, ..Default::default() }));
+            *submissions.borrow_mut() = Some(s.clone());
+            Ok(s)
+        })),
     })
 }
 

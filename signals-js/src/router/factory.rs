@@ -152,6 +152,7 @@ pub fn create_router(config: JsValue) -> Result<JsValue, JsValue> {
         singleFlight: opt_bool(prop(&config, "singleFlight")),
         transformUrl: if tu.is_undefined() { None } else { let f = func(&tu); let g: Func<dyn Fn(&str) -> String> = Func::from_rc(Rc::new(move |p: &str| call1(&f, &JsValue::from_str(p)).map(|v| unsafe { to_string(&out(&v)) }).unwrap_or_default())); Some(g) },
         explicitLinks: opt_bool(prop(&config, "explicitLinks")).unwrap_or(false),
+        actionBase: { let b = prop(&config, "actionBase"); if b.is_undefined() { None } else { Some(unsafe { to_string(&b) }) } },
         // (the one links plugin there is: `pendingLinks`, this module's export)
         links: { let l = prop(&config, "links"); if unsafe { is_pending_links(&l) } { Some(lazuli_router::pending::pendingLinks()) } else { None } },
         preloadLinks: preload_links(&prop(&config, "preloadLinks"))?,

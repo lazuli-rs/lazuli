@@ -365,3 +365,16 @@ pub fn expandOptionals(pattern: &str) -> Vec<String> {
 
 // `setFunctionName(obj, value)`: names a JS function for devtools. Rust functions have no runtime name to set: its
 // callers (lazy route components, phase 2) name what they make where Rust can.
+
+/// A throw with no caller to take it (an action's settled hook): JS rethrows it on its own microtask, where it is
+/// reported as uncaught; natively the same (a throw out of a microtask is uncaught: a panic)
+pub fn rethrowLater(e: port::Thrown) {
+    #[cfg(limonite)]
+    {
+        #[allow(improper_ctypes)]
+        unsafe extern "C" { #[link_name = "js:= (queueMicrotask(() => { throw $0; }), undefined)"] fn later(e: port::web::Js); }
+        unsafe { later(port::web::thrown_to_js(e)) }
+    }
+    #[cfg(not(limonite))]
+    port::queue_microtask(move || panic!("uncaught (in microtask): {e:?}"));
+}

@@ -458,3 +458,27 @@ pub struct LinkPreloadContext {
 /// `LinkPreload`: a link preload strategy for the router's `preloadLinks` (`intentPreload()`, `tapPreload()`,
 /// `viewportPreload()`, `eagerPreload()`), run when the router sets up on the client
 pub type LinkPreload = Func<dyn Fn(&LinkPreloadContext) -> R<()>>;
+
+/// `Submission<T, U>`: a settled action's record (`router.submissions`), immutable: the list holds each as a `Value`
+/// (`Value::new(submission)`), so the same record is the same value
+#[derive(Clone)]
+pub struct Submission {
+    /// (Lazuli's) the record's identity: `clear` removes this one (the TS compares the objects)
+    pub id: u64,
+    pub input: Vec<Value>,
+    pub result: Option<Value>,
+    /// what it failed with (a `Value` holding the `Thrown`)
+    pub error: Option<Value>,
+    pub url: String,
+    pub clear: Func<dyn Fn() -> R<()>>,
+    /// Re-run the action with the same input; resolves to its result, like the original call
+    pub retry: Func<dyn Fn() -> R<port::Promise<Value>>>,
+}
+#[cfg(not(limonite))]
+impl port::Trace for Submission {
+    fn trace(&self, t: &mut gcmodule::Tracer) {
+        for v in &self.input { v.trace(t) }
+        self.result.trace(t); self.error.trace(t); self.clear.trace(t); self.retry.trace(t);
+    }
+    fn is_type_tracked() -> bool { true }
+}

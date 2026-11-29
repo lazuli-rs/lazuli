@@ -179,6 +179,11 @@ const ROUTER_TESTS = [
   ["index,routing,pending,claims,preload,paths,data/query", "test/navigation-pending.spec.tsx", "^(?!.*(redirect chain from queries|redirect loop past)).*$"],
   ["index,routing,pending,claims,preload,paths,data/query", "test/preload-throw.spec.tsx", "^(?!.*does not leave later query reads in preload mode).*$"],
   ["index,routing,pending,claims,preload,paths,data/query", "test/full-path-base.spec.tsx", "^(?!.*a query redirect).*$"],
+  // (3b: actions. Without the tests of a mutation's Response, its redirect or its body: 3c's)
+  ["index,routing,pending,claims,preload,paths,data/query,data/action", "test/submissions-clear-on-navigation.spec.tsx"],
+  ["index,routing,pending,claims,preload,paths,data/query,data/action", "test/optimistic-action-atomic-commit.spec.tsx"],
+  ["index,routing,pending,claims,preload,paths,data/query,data/action", "test/optimistic-action-settle.spec.tsx", "^(?!.*navigates on a (returned|thrown) redirect).*$"],
+  ["index,routing,pending,claims,preload,paths,data/query,data/action", "test/action-commit-release.spec.tsx", "^(?!.*(fails to decode|a redirect releases at the commit)).*$"],
 ];
 
 function router() {

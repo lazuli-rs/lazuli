@@ -15,8 +15,9 @@ port::thread_local! { static RENDERER: RefCell<Option<Renderer>> = const { RefCe
 pub fn renderer() -> Renderer {
     RENDERER.with(|r| r.borrow().clone()).expect("lazuli: view! used outside a mounted app (lazuli::mount)")
 }
-#[cfg_attr(not(any(limonite, feature = "blitz", feature = "ssr", lazuli_renderer = "webview")), allow(dead_code))]
-pub(crate) fn set_renderer(r: &Renderer) { RENDERER.with(|c| *c.borrow_mut() = Some(r.clone())) }
+/// Sets the renderer `view!` builds with. `lazuli::mount` does it; call it yourself only where Lazuli's views render
+/// inside a host that mounts them itself (a JS edge whose components Solid's own tests render: signals-js)
+pub fn set_renderer(r: &Renderer) { RENDERER.with(|c| *c.borrow_mut() = Some(r.clone())) }
 
 // ---- hydration. The server (`render_to_string`) writes each template root's key (`data-hk`: its owner's next child
 // id, `getNextChildId`) and marks each dynamic region (`<!--[-->..<!--]-->`); the client (`mount` over a server's
@@ -301,4 +302,13 @@ pub fn node_ref(_r: &Renderer, node: &Value, f: impl FnOnce(Element) + 'static) 
     let el = Element(node.clone());
     port::queue_microtask(move || f(el));
     Ok(())
+}
+
+/// An element's tag, lower-case (`el.tagName.toLowerCase()`; `""`: not an element of a renderer here): the DOM's on
+/// the web, natively the renderer's element host's
+pub fn tag_name(node: &Value) -> String {
+    #[cfg(limonite)]
+    return lazuli_web::tag_of(node).to_ascii_lowercase();
+    #[cfg(not(limonite))]
+    lazuli_universal::claims::root_events().map(|r| r.host().tag(node).to_ascii_lowercase()).unwrap_or_default()
 }

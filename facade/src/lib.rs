@@ -14,6 +14,7 @@ pub mod data;
 pub mod flow;
 pub mod install;
 pub mod platform;
+pub mod props;
 pub mod signal;
 pub mod view;
 pub use flow::{Children, Cond, For, ForProps, Item, Props, Show, ShowProps};

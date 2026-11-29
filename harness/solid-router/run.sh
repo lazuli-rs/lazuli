@@ -6,6 +6,8 @@
 set -e
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd); work=$(cd "$1" && pwd); shift
 limonite=${LIMONITE:-$(limonite home)/bin/limonite.mjs}
+# (the config is this repository's: a work folder set up earlier gets the current one)
+cp "$here/vitest.config.mts" "$work/vitest.lazuli.config.mts"; cp "$here/lazuli.setup.mts" "$work/lazuli.setup.mts"
 lz=
 if [ -z "$SOLID" ]; then
   (cd "$root/signals-js" && node "$limonite" build >/dev/null 2>&1) || { echo "run.sh: the limonite build of signals-js failed"; exit 1; }

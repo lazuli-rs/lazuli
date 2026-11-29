@@ -8,7 +8,7 @@
 //! envelope, the redirect and revalidation headers it carries, single flight), forms posted to server functions with
 //! no action in the graph (`submitServerForm`), and the flash cookie a no-JS post leaves (`provideFlashDecoder`).
 use super::events::setRouterFormHandler;
-use super::query::{applyServerResponse, flightApplications, hashKey};
+use super::query::{applyServerResponse, flightApplications, hashKey, responseOf, responsesOf};
 use crate::claims::setFormClaimHandler;
 use crate::routing::{useRouter, RouterContext};
 use crate::types::Submission;
@@ -317,23 +317,44 @@ impl Run {
 
 /// The action body (an async generator in the TS): call the mutation, read its response, `yield`, then apply it
 /// inside the transition
-struct Body { run: Rc<Run>, stage: Cell<u8>, read: Rc<RefCell<Option<Outcome>>>, flightBefore: u64 }
+struct Body { run: Rc<Run>, stage: Cell<u8>, read: Rc<RefCell<Option<Read>>>, flightBefore: u64 }
+
+/// `ReadResponse`: what the mutation gave, read: its error, or its data with the response's metadata and any
+/// single-flight data
+#[derive(Clone)]
+enum Read { Error(Thrown), Data { data: Value, flight: Option<port::Object>, meta: Option<port::Response> } }
 impl Body {
     fn optimistic(&self) -> R<()> {
         let hooks: Vec<SubmitHook> = self.run.current.0.submitHooks.borrow().iter().map(|(_, h)| h.clone()).collect();
         for h in hooks { h(&self.run.variables)? }
         Ok(())
     }
-    /// `readResponse(value, error)` (a `Response` or an envelope is 3c's: here a value is the data)
-    fn readResponse(value: Result<Value, Thrown>) -> Outcome { match value { Ok(v) => Outcome::Data(v), Err(e) => Outcome::Error(e) } }
-    /// `applyResponse(read, router, metadataHandled)`: a mutation with no header revalidates everything
-    fn applyResponse(&self, read: Outcome) -> R<Outcome> {
-        let Outcome::Data(data) = read else { return Ok(read) };
+    /// `readResponse(response, error)`: an envelope's value rides in memory beside its metadata; a response the
+    /// transport hands over whole carries a body the codec decodes (its value, and any single-flight data); else an
+    /// error is the error and a value the data
+    fn readResponse(value: Result<Value, Thrown>) -> Result<Read, Promise<Read>> {
+        let v = match &value { Ok(x) => x.clone(), Err(e) => Value::new(e.clone()) };
+        if let Some(resp) = responseOf(&v) {
+            let meta = resp.meta().ok();
+            if let Some(e) = resp.envelope.clone() { return Ok(Read::Data { data: e, flight: None, meta }) }
+            if resp.hasBody {
+                if let Some(p) = responsesOf().and_then(|r| (r.decodePayload)(&resp)) {
+                    return Err(p.then(move |(data, flight)| Ok(Next::Value(Read::Data { data, flight, meta })), |e| Ok(Next::Value(Read::Error(e)))));
+                }
+            }
+            return Ok(Read::Data { data: Value::undefined(), flight: None, meta });
+        }
+        Ok(match value { Ok(v) => Read::Data { data: v, flight: None, meta: None }, Err(e) => Read::Error(e) })
+    }
+    /// `applyResponse(read, router, metadataHandled)`: the transport's consumer applied a single-flight response's
+    /// metadata already; else it is applied here, and a mutation with no header revalidates everything
+    fn applyResponse(&self, read: Read) -> R<Outcome> {
+        let (data, flight, meta) = match read { Read::Error(e) => return Ok(Outcome::Error(e)), Read::Data { data, flight, meta } => (data, flight, meta) };
         let metadataHandled = flightApplications.with(|f| f.get()) != self.flightBefore;
-        if !metadataHandled {
+        if !metadataHandled || meta.is_some() || flight.is_some() {
             let router = &self.run.this.r;
             let navigate = (router.navigatorFactory)(None)?;
-            applyServerResponse(None, Some(router), Some(&navigate), true, None)?;
+            applyServerResponse(meta.as_ref(), Some(router), Some(&navigate), true, flight.as_ref())?;
         }
         Ok(if data.is_undefined() || data.is_null() { Outcome::Nothing } else { Outcome::Data(data) })
     }
@@ -347,7 +368,10 @@ impl ActionGenerator for Body {
                 let called = (self.run.current.0.f)(&self.run.variables);
                 let (p, res) = Promise::<GenStep>::with_resolvers();
                 let read = self.read.clone();
-                let landed = Rc::new(move |o: Outcome| { *read.borrow_mut() = Some(o); res.resolve(GenStep::Yield(Value::undefined())) });
+                let landed = Rc::new(move |r: Result<Read, Promise<Read>>| match r {
+                    Ok(o) => { *read.borrow_mut() = Some(o); res.resolve(GenStep::Yield(Value::undefined())) }
+                    Err(p) => { let (read, res) = (read.clone(), res.clone()); let _ = p.then_ok(move |o| { *read.borrow_mut() = Some(o); res.resolve(GenStep::Yield(Value::undefined())); Ok(Next::Value(Value::undefined())) }); }
+                });
                 match called {
                     Ok(v) if isThenable(&v) => {
                         let Flight::Promise(q) = v.get::<Flight>() else { unreachable!() };
@@ -360,7 +384,7 @@ impl ActionGenerator for Body {
                 Ok(GenResult::Async(p))
             }
             _ => {
-                let read = self.read.borrow_mut().take().unwrap_or(Outcome::Nothing);
+                let read = self.read.borrow_mut().take().unwrap_or(Read::Data { data: Value::undefined(), flight: None, meta: None });
                 // Apply inside the transition so the default revalidation's refetch and the release of the caller's
                 // optimistic writes commit as one frame
                 match self.applyResponse(read) {

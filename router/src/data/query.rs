@@ -192,8 +192,10 @@ fn read(name: &str, f: &QueryFn, args: &[Value]) -> R<Value> {
     let intent = untrack(getIntent, None)?;
     let inPreloadFn = getInPreloadFn();
     let owner = getOwner();
-    // (the router's navigator: what a response's redirect navigates with, `handleResponse`'s, a later step)
-    let _router = if owner.is_some() { Some(useRouter()?) } else { None };
+    // (the router's navigator: what a response's redirect navigates with)
+    let router = if owner.is_some() { Some(useRouter()?) } else { None };
+    let navigate = match &router { Some(r) => Some((r.navigatorFactory)(None)?), None => None };
+    let rc = ReadCtx { router, navigate };
     let now = port::Date::now();
     let key = format!("{name}{}", hashKey(args)?);
     let mut cached = cache.get(&key);
@@ -225,7 +227,7 @@ fn read(name: &str, f: &QueryFn, args: &[Value]) -> R<Value> {
         if tracking { track(&c)? }
         let mut res = c.res.get();
         if intent != Some(Intent::Preload) {
-            res = settle(&c, res)?;
+            res = settle(&c, res, &rc)?;
             if !handed && !isServer() && intent == Some(Intent::Navigate) { bump(&c)? } // update version
         }
         if inPreloadFn { quiet(&res) }
@@ -275,7 +277,7 @@ fn read(name: &str, f: &QueryFn, args: &[Value]) -> R<Value> {
     };
     *ended.borrow_mut() = Some(c.clone());
     if tracking { track(&c)? }
-    if intent != Some(Intent::Preload) { res = settle(&c, res)? }
+    if intent != Some(Intent::Preload) { res = settle(&c, res, &rc)? }
     if inPreloadFn { quiet(&res) }
     if isServer() { serializeForHydration(name, &key, &res) }
     Ok(res)
@@ -295,35 +297,109 @@ fn same(a: &Value, b: &Value) -> bool {
     }
 }
 
+/// What a read's response handling navigates with
+#[derive(Clone)]
+struct ReadCtx { router: Option<crate::routing::RouterContext>, navigate: Option<crate::types::Navigator> }
+
 /// a settled read: the response handling applied to the value or the promise. (A value that is not a thenable
 /// settles as a value; the TS's `"then" in v` throws on a primitive: router/PORTING.md, ledger.)
-fn settle(c: &CacheEntry, v: Value) -> R<Value> {
+fn settle(c: &CacheEntry, v: Value, rc: &ReadCtx) -> R<Value> {
     if !isThenable(&v) {
-        // (`handleResponse` is async: its result a promise, its effects at once, having nothing to await)
-        let p = match handleResponse(c, false, &v, v.clone()) { Ok(x) => Promise::resolve(x), Err(e) => Promise::reject(e) };
+        // (`handleResponse` is async: its result a promise, its effects at once when it has nothing to await)
+        let p = match handleResponse(c, false, &v, Ok(v.clone()), rc) { Ok(Next::Value(x)) => Promise::resolve(x), Ok(Next::Promise(p)) => p, Err(e) => Promise::reject(e) };
         return Ok(Value::new(Flight::Promise(p)));
     }
     let Flight::Promise(p) = v.get::<Flight>() else { unreachable!() };
-    let (ok, err, src, src2) = (c.clone(), c.clone(), v.clone(), v);
+    let (ok, err, src, src2, rc1, rc2) = (c.clone(), c.clone(), v.clone(), v, rc.clone(), rc.clone());
     let read = p.then(
-        move |x| handleResponse(&ok, false, &src, x).map(Next::Value),
-        move |e| handleResponse(&err, true, &src2, Value::new(e)).map(Next::Value),
+        move |x| handleResponse(&ok, false, &src, Ok(x), &rc1),
+        move |e| handleResponse(&err, true, &src2, Err(e), &rc2),
     );
     Ok(Value::new(Flight::Promise(read)))
 }
 
-/// `handleResponse(error, source)(v)`. (A `Response` or a `respond()` envelope, with the redirect it may carry, is a
-/// later step's: lazuli-server's responses.)
-fn handleResponse(c: &CacheEntry, error: bool, source: &Value, v: Value) -> R<Value> {
+/// What a query's function or a mutation may return (or throw) besides a value: a response (Solid's `Response`:
+/// `redirect()`, `reload()`), or `respond()`'s envelope, a value beside the response's metadata
+#[derive(Clone)]
+pub struct ServerResponse {
+    pub status: u16,
+    pub headers: Vec<(String, String)>,
+    /// the envelope's value (`respond(value, ..)`)
+    pub envelope: Option<Value>,
+    /// whether it has a body (the transport's codec decodes it)
+    pub hasBody: bool,
+    /// the response itself: what a read returns whole when nothing decodes it
+    pub raw: Value,
+}
+#[cfg(not(limonite))]
+impl port::Trace for ServerResponse { fn trace(&self, t: &mut gcmodule::Tracer) { self.envelope.trace(t); self.raw.trace(t) } fn is_type_tracked() -> bool { true } }
+impl ServerResponse {
+    /// its metadata, as `applyServerResponse` reads it
+    pub fn meta(&self) -> R<port::Response> {
+        let mut headers = port::Headers::new();
+        for (k, v) in &self.headers { headers.append(k, v)? }
+        Ok(port::Response { status: self.status, status_text: String::new(), url: String::new(), headers, body: String::new() })
+    }
+}
+
+/// The transport's side of responses, per target (`@solidjs/web`'s on the JS edge; lazuli-server's in an app):
+/// recognizing one (`isResponseEnvelope(v)`, `v instanceof Response`), and decoding a body (`rpc.decodeResponse`,
+/// for an action `decodeResponsePayload`: its value and any single-flight data)
+#[derive(Clone)]
+pub struct Responses {
+    pub of: Rc<dyn Fn(&Value) -> Option<ServerResponse>>,
+    pub decode: Rc<dyn Fn(&ServerResponse) -> Option<Promise<Value>>>,
+    pub decodePayload: Rc<dyn Fn(&ServerResponse) -> Option<Promise<(Value, Option<Object>)>>>,
+    /// (a server) a read's response headers onto the document's response (its cookies once per entry and document)
+    pub forward: Option<Rc<dyn Fn(&ServerResponse, &CacheEntry)>>,
+}
+thread_local! { static responses: RefCell<Option<Responses>> = const { RefCell::new(None) }; }
+pub fn setResponses(r: Option<Responses>) { responses.with(|s| *s.borrow_mut() = r) }
+pub(crate) fn responsesOf() -> Option<Responses> { responses.with(|s| s.borrow().clone()) }
+/// `v` as a response, if it is one (a Rust app's: a `ServerResponse` value; else the target's)
+pub fn responseOf(v: &Value) -> Option<ServerResponse> {
+    if v.is::<ServerResponse>() { return Some(v.get::<ServerResponse>()) }
+    if v.is::<Thrown>() { let t = v.get::<Thrown>(); if let Some(r) = t.downcast_ref::<ServerResponse>() { return Some(r.clone()) } }
+    responsesOf().and_then(|r| (r.of)(v))
+}
+
+/// `handleResponse(error, source)(v)`: a response's routing metadata applied (a redirect navigates, and the read stays
+/// pending on the client: the navigation unmounts this consumer, and resolving `undefined` instead hands a missing
+/// value to whatever renders before the transition commits; the server keeps resolving), its envelope's value or its
+/// decoded body read; then the value kept, or the error rethrown
+fn handleResponse(c: &CacheEntry, error: bool, source: &Value, v: Result<Value, Thrown>, rc: &ReadCtx) -> R<Next<Value>> {
+    let value = match &v { Ok(x) => x.clone(), Err(e) => Value::new(e.clone()) };
+    if let Some(resp) = responseOf(&value) {
+        if isServer() { if let Some(f) = responsesOf().and_then(|r| r.forward) { f(&resp, c) } }
+        if applyServerResponse(Some(&resp.meta()?), rc.router.as_ref(), rc.navigate.as_ref(), false, None)? {
+            return Ok(if isServer() { Next::Value(Value::undefined()) } else { Next::Promise(Promise::new(|_| {})) });
+        }
+        if let Some(e) = resp.envelope { return finish(c, error, source, Ok(e)) }
+        if resp.hasBody {
+            // responses the transport hands over whole carry a codec-encoded body; anything else (a raw Response
+            // of the app's) stays whole
+            if let Some(p) = responsesOf().and_then(|r| (r.decode)(&resp)) {
+                let (c, source, raw) = (c.clone(), source.clone(), v);
+                return Ok(Next::Promise(p.then(
+                    move |d| finish(&c, error, &source, if d.is_undefined() { raw } else if error { Err(Thrown::new(d)) } else { Ok(d) }),
+                    |e| Err(e),
+                )));
+            }
+        }
+    }
+    finish(c, error, source, v)
+}
+fn finish(c: &CacheEntry, error: bool, source: &Value, v: Result<Value, Thrown>) -> R<Next<Value>> {
     if error {
         // Hydration still needs the original rejection to claim the server fallback. A negative stamp marks it
         // rejected: never fresh, still truthy.
         if !isServer() && same(&c.res.get(), source) { c.stamp.set(-1.0) }
-        return Err(if v.is::<Thrown>() { v.get::<Thrown>() } else { Thrown::new(v) });
+        return Err(match v { Err(e) => e, Ok(x) => if x.is::<Thrown>() { x.get::<Thrown>() } else { Thrown::new(x) } });
     }
+    let v = match v { Ok(x) => x, Err(e) => Value::new(e) };
     // a superseded fetch or a `query.set` since must not overwrite the newer value
     if same(&c.res.get(), source) { c.value.set(v.clone()) }
-    Ok(v)
+    Ok(Next::Value(v))
 }
 
 /// (Lazuli's) the entry for `key`, if the cache has one (an error where there's no cache: a server outside a request)
@@ -371,8 +447,16 @@ thread_local! {
 }
 pub fn setRedirectDecoder(d: Option<RedirectDecoder>) { redirectDecoder.with(|r| *r.borrow_mut() = d) }
 
-/// the document's address, where a redirect's URL resolves: the renderer's base (`window.location.href` on the web)
+/// the document's address, where a redirect's URL resolves: `window.location.href` on the web; natively the
+/// renderer's base
 fn documentHref() -> String {
+    #[cfg(limonite)]
+    {
+        #[allow(improper_ctypes)]
+        unsafe extern "C" { #[link_name = "js:= String(globalThis.location.href)"] fn href() -> String; }
+        unsafe { href() }
+    }
+    #[cfg(not(limonite))]
     lazuli::universal::claims::root_events().map(|e| e.host().base_uri()).unwrap_or_else(|| "http://localhost/".into())
 }
 

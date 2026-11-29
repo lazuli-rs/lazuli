@@ -45,7 +45,16 @@ fields read with serde as the input, `call`, `submissions`, `<form action={add}>
 adds a todo with one (Chrome: the form busy until it is done, the list loading again). Forms submit in Blitz and the
 webview too: Blitz submits a form itself through its navigation provider, whose POST the host delivers as the
 document's `submit` (`blitz/tests/form.rs`: the form busy, the action's result shown); the webview's page stops every
-submit inside the app and sends its fields (checked hidden, `LAZULI_WEBVIEW_TEST`). **3b done.** Next: 3c.
+submit inside the app and sends its fields (checked hidden, `LAZULI_WEBVIEW_TEST`). **3b done.**
+
+**Phase 3c, responses on the client (2026-11-29):** a query's or a mutation's response (`ServerResponse`: a
+`Response`, `respond()`'s envelope) is read as the TS reads it: its redirect navigates (the carrier, or a redirect
+status's `Location`, resolved against the page), its `X-Revalidate` keys are swept, an envelope's value or a decoded
+body is the data; the transport's side is a seam (`setResponses`, `setRedirectDecoder`), `@solidjs/web`'s on the
+JS edge. Every test left out for it now passes: `query-redirect` 90/90, `redirect-retained` 6/6,
+`navigation-pending` 30/30, `preload-throw` 2/2, `full-path-base` 18/18, `optimistic-action-settle` 5/5,
+`action-commit-release` 16/16. Next in 3c: Lazuli's server functions speaking it (a redirect, revalidation, the
+headers a server render forwards), forms posted to server functions (no-JS, the flash cookie), single flight.
 
 Lazuli's router was its own (about 200 lines, in Solid Router 0.8's shape: `<Routes>`, `<Route>`, `<A>`). This plan
 replaced it with a port of **`@solidjs/router` 2.0.1** (github.com/solidjs/solid-router at
@@ -269,9 +278,12 @@ As `signals/PORTING.md`'s: what differs from the TypeScript, and why.
 * **A query's function is the port's** (`QueryFn`: JS's arguments as `Value`s): server functions are lazuli-server's,
   so the TS's `GET` declaration of a server function handed to `query` isn't made (`query.spec`'s three tests of it).
   A typed query's arguments are its key's JSON, and its value crosses the cache as JSON text.
-* **A response a query returns** (a `Response`, `respond()`'s envelope, a redirect, `X-Revalidate`, cookies) is 3c's:
-  until then it is a value like any other, and the tests that redirect from a query are left out of the gate.
-  A server's data-only request (`dataOnly`) is 3c's too.
+* **A response a query or a mutation returns** is a `ServerResponse` (status, headers, an envelope's value, whether
+  it has a body, and the response itself, returned whole when nothing decodes it): a Rust app's is that value; on the
+  JS edge the transport's seam recognizes `@solidjs/web`'s `Response` and envelope and decodes with its codec. A
+  redirect resolves against `window.location.href` on the web (the TS's), natively the renderer's base. A server
+  read's forwarded headers (cookies once per entry and document) are the seam's `forward`, lazuli-server's; a
+  server's data-only request (`dataOnly`) is still to come.
 * **`"then" in v`** throws on a primitive in the TS; a value that isn't a thenable settles as a value here.
 * **`hashKey`'s replacer** is applied as JSON is written: a plain object inside an array or a plain object has its
   keys sorted, as the TS's; one inside a value that isn't plain (a class instance's field) is written as

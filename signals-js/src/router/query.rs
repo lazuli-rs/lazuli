@@ -28,6 +28,16 @@ unsafe extern "C" {
     fn write_(key: &str, res: &JsValue);
     #[link_name = "js:= $0.status"]
     fn status_(e: &JsValue) -> String;
+    // (Solid's responses: `isResponseEnvelope` from @solidjs/web, the codec and the redirect carrier from
+    // @solidjs/web/server-functions, which the harness hands over)
+    #[link_name = "js:= ((v) => { const w = globalThis.__lazuliSolidWeb; if (w && w.isResponseEnvelope && w.isResponseEnvelope(v)) return { status: v.response.status, headers: [...v.response.headers], envelope: true, value: v.value, body: false }; if (typeof Response !== \"undefined\" && v instanceof Response) return { status: v.status, headers: [...v.headers], envelope: false, body: !!v.body }; return undefined; })($0)"]
+    fn response_shape(v: &JsValue) -> JsValue;
+    #[link_name = "js:= (() => { const w = globalThis.__lazuliSolidWeb; const rpc = w && w.getServerFunctionRPC && w.getServerFunctionRPC(); return rpc ? rpc.decodeResponse($0) : undefined; })()"]
+    fn decode_(r: &JsValue) -> JsValue;
+    #[link_name = "js:= (() => { const s = globalThis.__lazuliSolidServerFunctions; return s && s.decodeResponsePayload ? s.decodeResponsePayload($0) : undefined; })()"]
+    fn decode_payload_(r: &JsValue) -> JsValue;
+    #[link_name = "js:= (() => { const s = globalThis.__lazuliSolidServerFunctions; const c = s && s.decodeRedirectHeaderValue ? s.decodeRedirectHeaderValue($0) : undefined; return c && c.url !== undefined ? String(c.url) : undefined; })()"]
+    fn redirect_url_(h: &str) -> JsValue;
     #[link_name = "js:= $0[$1]"]
     fn get_(o: &JsValue, k: &str) -> JsValue;
 }
@@ -58,7 +68,43 @@ fn install() {
         }),
         write: Rc::new(|_name, key, res| unsafe { write_(key, &out(res)) }),
     }));
+    q::setResponses(Some(q::Responses {
+        of: Rc::new(|v: &Value| {
+            let j = out(v);
+            let shape = unsafe { response_shape(&j) };
+            if shape.is_undefined() { return None }
+            let hs = unsafe { get_(&shape, "headers") };
+            let headers = (0..unsafe { length(&hs) } as usize).map(|i| { let p = unsafe { at(&hs, i as f64) }; (unsafe { to_string(&at(&p, 0.0)) }, unsafe { to_string(&at(&p, 1.0)) }) }).collect();
+            let envelope = unsafe { get_(&shape, "envelope") }.as_bool().unwrap_or(false);
+            Some(q::ServerResponse {
+                status: unsafe { get_(&shape, "status") }.as_f64().unwrap_or(200.0) as u16,
+                headers,
+                envelope: envelope.then(|| val(&unsafe { get_(&shape, "value") })),
+                hasBody: unsafe { get_(&shape, "body") }.as_bool().unwrap_or(false),
+                raw: val(&j),
+            })
+        }),
+        decode: Rc::new(|r: &q::ServerResponse| {
+            let p = unsafe { decode_(&out(&r.raw)) };
+            if p.is_undefined() { return None }
+            match computed_result(val(&p)) { Ok(v) if v.is::<lazuli_signals::core::r#async::Flight>() => match v.get::<lazuli_signals::core::r#async::Flight>() { lazuli_signals::core::r#async::Flight::Promise(p) => Some(p), _ => None }, Ok(v) => Some(port::Promise::resolve(v)), Err(e) => Some(port::Promise::reject(e)) }
+        }),
+        decodePayload: Rc::new(|r: &q::ServerResponse| {
+            let p = unsafe { decode_payload_(&out(&r.raw)) };
+            if p.is_undefined() { return None }
+            let p = match computed_result(val(&p)) { Ok(v) if v.is::<lazuli_signals::core::r#async::Flight>() => match v.get::<lazuli_signals::core::r#async::Flight>() { lazuli_signals::core::r#async::Flight::Promise(p) => p, _ => return None }, Ok(v) => port::Promise::resolve(v), Err(e) => port::Promise::reject(e) };
+            Some(p.then_ok(|v| {
+                let j = out(&v);
+                let flight = unsafe { get_(&j, "flightData") };
+                Ok(port::Next::Value((val(&unsafe { get_(&j, "value") }), if flight.is_undefined() || flight.is_null() { None } else { port::Object::from_value(&val(&flight)) })))
+            }))
+        }),
+        forward: None,
+    }));
+    q::setRedirectDecoder(Some(Rc::new(|h: &str| { let u = unsafe { redirect_url_(h) }; u.as_string() })));
 }
+/// (the action edge) the cache's and responses' seams, once
+pub(super) fn install_seams() { install() }
 
 /// a query's cached function, as JS calls it: `cachedFn(...args)`, with `key` and `keyFor`
 fn cached_js(cf: q::CachedFunction) -> JsValue {

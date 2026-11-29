@@ -125,6 +125,7 @@ fn action_js(fa: FormAction) -> JsValue {
 /// `formAction(fn, name | { name })`: the mutation is JS's; an unnamed client action is named by a hash of its
 /// source, as the TS names it (a server function's own `url` is kept)
 fn form_action(f: JsValue, options: JsValue) -> R<JsValue> {
+    super::query::install_seams();
     let name = if unsafe { is_string(&options) } { Some(unsafe { to_string(&options) }) }
         else if unsafe { is_object(&options) } { let n = unsafe { get_(&options, "name") }; (!n.is_undefined()).then(|| unsafe { to_string(&n) }) }
         else { None };

@@ -5,8 +5,28 @@
   document.getElementById("app").__lid = 0;
   const at = (id) => nodes.get(id);
   const post = (m) => window.ipc.postMessage(JSON.stringify(m));
-  // a handler runs in the host after the event is over: what it would prevent is prevented here (a link with a
-  // listener: the router's <A>; a form's submit)
+  // The host's changes come in numbered batches, by two ways: pushed (`__lz.apply`, after the host's own work) and in
+  // the answer to an event (below). An answer carries every batch the page hadn't applied when it asked, so a batch
+  // pushed earlier but still queued behind the event is applied first, and skipped when it arrives.
+  let applied = 0;
+  const batch = (seq, ops) => { if (seq <= applied) return; for (const o of ops) step(o); applied = seq; };
+  // A node's listener asks the host and waits (a synchronous request to the page's own origin, the event in a header:
+  // Android's WebView hands the host no request body), so the handler runs while the event is still happening: what
+  // it prevents or stops is prevented or stopped, and what it changed (a focus moved, a text) is on the page before
+  // the event ends. With the event goes what the handler may ask of the page, read now (it can't ask while the page
+  // waits): the pointer, the keys held, the focused element, the listening element's box and scroll.
+  const times = (window.__lzTimes = []);
+  let asked = 0;
+  const ask = (m) => {
+    const x = new XMLHttpRequest();
+    x.open("GET", "/__ev?" + ++asked, false);
+    x.setRequestHeader("x-lz", encodeURIComponent(JSON.stringify(m)));
+    const t0 = performance.now();
+    try { x.send(); } catch (err) { console.error("lazuli-webview: the app didn't answer an event", err); return null; }
+    times.push(performance.now() - t0);
+    try { return JSON.parse(x.responseText); } catch { return null; }
+  };
+  const box = (n) => { const r = n.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; };
   const listen = (n, type, on) => {
     n.__lz ??= {};
     if (n.__lz[type]) n.removeEventListener(type, n.__lz[type]);
@@ -17,10 +37,22 @@
       const t = e.target;
       // (what this field said, as the host will hear it: its echo may come back after more typing)
       if (t && typeof t.value === "string") (t.__lzSent ??= []).push(t.value);
-      post(["ev", n.__lid, type, t?.__lid ?? null, { value: t?.value, checked: t?.checked, key: e.key }]);
+      const read = {
+        value: t?.value, checked: t?.checked, key: e.key,
+        shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey,
+        clientX: e.clientX, clientY: e.clientY, button: e.button, deltaX: e.deltaX, deltaY: e.deltaY,
+        active: document.activeElement?.__lid ?? null,
+        rect: n.getBoundingClientRect ? box(n) : null, scrollTop: n.scrollTop, scrollHeight: n.scrollHeight, clientHeight: n.clientHeight,
+      };
+      const r = ask(["ev", n.__lid, type, t?.__lid ?? null, read, applied]);
+      if (!r) return;
+      for (const [seq, ops] of r.ops) batch(seq, ops);
+      if (r.prevent) e.preventDefault();
+      if (r.stop) e.stopPropagation();
     };
     n.__lz[type] = f;
-    n.addEventListener(type, f);
+    // (not passive: a handler may prevent a wheel's or a touch's scrolling)
+    n.addEventListener(type, f, { passive: false });
   };
   // The document's listeners (the router's): each event goes to the host with its path (the host's ids) and what
   // the page read of it. A webview app has one page, so the page never follows a link inside the app itself: every
@@ -86,9 +118,11 @@
       case "i": at(o[1]).insertBefore(at(o[2]), o[3] === null ? null : at(o[3])); break;
       case "r": at(o[1])?.remove(); break;
       case "f": at(o[1])?.focus(); break;
+      // (a measure: the element's box, sent back without waiting, for an effect's next step: a popup's placement)
+      case "m": { const n = at(o[1]); post(["rect", o[2], n && n.getBoundingClientRect ? box(n) : null]); break; }
       case "d": nodes.delete(o[1]); break;
     }
   };
-  window.__lz = { apply(ops) { for (const o of ops) step(o); } };
+  window.__lz = { apply(seq, ops) { batch(seq, ops); post(["ack", applied]); } };
   post(["ready"]);
 })();

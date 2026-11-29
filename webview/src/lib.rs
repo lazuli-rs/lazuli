@@ -2,12 +2,17 @@
 //! calls [`launch`] from `mount` when the build says so (`--cfg lazuli_renderer="webview"`: `lazuli run`).
 //!
 //! * The renderer keeps a mirror of the page's tree here (the universal renderer asks for a node's parent, first
-//!   child, next sibling, and needs the answer at once) and records each change as an operation; after each event and
-//!   each turn of port's loop, what was recorded goes to the page in one `evaluate_script` (`__lz.apply(ops)`).
-//! * The page's script (`page.js`) applies them with the DOM, and for each listener posts what happened over wry's IPC:
-//!   the node, the event's type, its target, and the target's `value`, `checked` and the event's `key`. Here, the
-//!   listener gets the object the Blitz host gives (`type`, `target`, `currentTarget`, `value`, `key`).
-//! * A handler runs here after the page's event is over, too late to prevent its default: the page prevents what an
+//!   child, next sibling, and needs the answer at once) and records each change as an operation; after each turn of
+//!   port's loop, what was recorded goes to the page as a numbered batch in one `evaluate_script`
+//!   (`__lz.apply(seq, ops)`).
+//! * The page (`page.js`) comes from the app's own protocol (`lazuli://localhost/`). A node's listener there asks the
+//!   app and waits, as Dioxus's desktop does (a synchronous request to `/__ev`, the event in a header): the handler
+//!   runs here while the page's event is still happening, and the answer says whether it called `preventDefault()` or
+//!   `stopPropagation()`, and carries every batch the page hasn't applied, this event's changes among them (a focus
+//!   moved is moved before the event ends). With the event comes what the handler may want of the page, read as it
+//!   happened (the page can't be asked while it waits): `value`, `checked`, `key`, the modifier keys, the pointer,
+//!   `activeElement`, and the listening element's `rect` and scroll. [`measure`] asks for an element's box later.
+//! * The document's listeners (the router's) still hear events after the page's are over: the page prevents what an
 //!   app's handler would (a link's click when it has a listener: the legacy router's `<A>`; a form's submit). The app's
 //!   page is its only page, so the page never follows a link inside the app: every such click is stopped there and
 //!   comes here as a document event, where the router navigates in the app; a link nothing in the app handles (an
@@ -54,9 +59,27 @@ struct Page {
     /// the document's listeners (the router's), by event name
     root_listeners: RefCell<Vec<(u64, String, lazuli_universal::claims::RootListener)>>,
     next_root: Cell<u64>,
+    /// the last batch of operations numbered, and the batches the page hasn't said it applied (page.js: a batch comes
+    /// pushed or in an event's answer, whichever reaches it first)
+    seq: Cell<u64>,
+    unacked: RefCell<Vec<(u64, J)>>,
+    /// measures asked of the page ([`measure`]), by number
+    measures: RefCell<HashMap<u64, Box<dyn FnOnce(Option<Rect>)>>>,
+    next_measure: Cell<u64>,
 }
 impl Page {
     fn op(&self, o: J) { self.ops.borrow_mut().push(o) }
+    /// What was recorded, as the next numbered batch (`None`: nothing was)
+    fn take_batch(&self) -> Option<(u64, J)> {
+        let ops = std::mem::take(&mut *self.ops.borrow_mut());
+        if ops.is_empty() { return None }
+        let seq = self.seq.get() + 1;
+        self.seq.set(seq);
+        self.unacked.borrow_mut().push((seq, J::Array(ops.clone())));
+        Some((seq, J::Array(ops)))
+    }
+    /// The page has applied every batch up to `seq`
+    fn acked(&self, seq: u64) { self.unacked.borrow_mut().retain(|(s, _)| *s > seq) }
     fn add(&self, text: bool) -> u32 {
         let id = self.next.get();
         self.next.set(id + 1);
@@ -333,6 +356,27 @@ pub fn focus(node: &Value) {
     PAGE.with(|p| if let Some(p) = p.borrow().as_ref() { p.op(json!(["f", id])) });
 }
 
+/// An element's box on the page (`getBoundingClientRect()`), in CSS pixels
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Rect { pub x: f64, pub y: f64, pub width: f64, pub height: f64 }
+fn rect_of(j: &J) -> Option<Rect> {
+    let n = |k: &str| j.get(k).and_then(J::as_f64);
+    Some(Rect { x: n("x")?, y: n("y")?, width: n("width")?, height: n("height")? })
+}
+/// The element's box, measured by the page once what was changed before is on it, and handed to `then` (`None`: not
+/// an element of this renderer's, or gone). The page is another process: the answer comes later, never at once (an
+/// event's handler has the listening element's box in the event, `rect`).
+pub fn measure(node: &Value, then: impl FnOnce(Option<Rect>) + 'static) {
+    let Some(id) = node_id(node) else { return then(None) };
+    PAGE.with(|p| {
+        let Some(p) = p.borrow().clone() else { return then(None) };
+        let n = p.next_measure.get() + 1;
+        p.next_measure.set(n);
+        p.measures.borrow_mut().insert(n, Box::new(then));
+        p.op(json!(["m", id, n]));
+    })
+}
+
 port::thread_local! { static OPENER: RefCell<Option<Rc<dyn Fn(&str)>>> = const { RefCell::new(None) }; }
 /// Where a link out of the app goes: the system's browser (or mail app); a test replaces it. With
 /// `LAZULI_WEBVIEW_TEST` set, the host prints what it would open instead (a check opens nothing).
@@ -343,23 +387,53 @@ fn open_outside(url: &str) {
     if let Err(e) = webbrowser::open(url) { port::console::error(&format!("lazuli-webview: {url} could not be opened: {e}"), &[]) }
 }
 
-/// What the event loop is told
-enum Msg { Ipc(String), Wake }
+/// What the event loop is told: a message posted by the page, port's wake-up, or an event the page waits on (its
+/// request, answered with [`wry::RequestAsyncResponder`])
+enum Msg { Ipc(String), Wake, Event(String, wry::RequestAsyncResponder) }
 
-/// An event from the page: the listener's node, the event's type, its target, and what the page read of it
-fn deliver(page: &Rc<Page>, msg: &J) {
-    let (Some(node), Some(kind)) = (msg.get(1).and_then(J::as_u64), msg.get(2).and_then(J::as_str)) else { return };
-    let Some(f) = page.listeners.borrow().get(&(node as u32, kind.to_string())).cloned() else { return };
+/// An event from the page: the listener's node, the event's type, its target, and what the page read of it. Returns
+/// whether the handler prevented the event's default, and whether it stopped its propagation.
+fn deliver(page: &Rc<Page>, msg: &J) -> (bool, bool) {
+    let (Some(node), Some(kind)) = (msg.get(1).and_then(J::as_u64), msg.get(2).and_then(J::as_str)) else { return (false, false) };
+    let Some(f) = page.listeners.borrow().get(&(node as u32, kind.to_string())).cloned() else { return (false, false) };
     let o = Object::new();
-    let _ = o.set(&PropertyKey::str("type"), Value::with_eq(kind.to_string()));
+    let set = |k: &str, v: Value| { let _ = o.set(&PropertyKey::str(k), v); };
+    set("type", Value::with_eq(kind.to_string()));
     let target = msg.get(3).and_then(J::as_u64).map(|t| t as u32).filter(|t| page.nodes.borrow().contains_key(t)).unwrap_or(node as u32);
-    let _ = o.set(&PropertyKey::str("target"), node_value(page, target));
-    let _ = o.set(&PropertyKey::str("currentTarget"), node_value(page, node as u32));
+    set("target", node_value(page, target));
+    set("currentTarget", node_value(page, node as u32));
     let data = msg.get(4).cloned().unwrap_or(J::Null);
-    if let Some(v) = data.get("value").and_then(J::as_str) { let _ = o.set(&PropertyKey::str("value"), Value::with_eq(v.to_string())); }
-    if let Some(k) = data.get("key").and_then(J::as_str) { let _ = o.set(&PropertyKey::str("key"), Value::with_eq(k.to_string())); }
-    if let Some(c) = data.get("checked").and_then(J::as_bool) { let _ = o.set(&PropertyKey::str("checked"), Value::with_eq(c)); }
+    if let Some(v) = data.get("value").and_then(J::as_str) { set("value", Value::with_eq(v.to_string())) }
+    if let Some(k) = data.get("key").and_then(J::as_str) { set("key", Value::with_eq(k.to_string())) }
+    for k in ["checked", "shiftKey", "ctrlKey", "metaKey", "altKey"] { if let Some(b) = data.get(k).and_then(J::as_bool) { set(k, Value::with_eq(b)) } }
+    for k in ["clientX", "clientY", "button", "deltaX", "deltaY", "scrollTop", "scrollHeight", "clientHeight"] { if let Some(n) = data.get(k).and_then(J::as_f64) { set(k, Value::with_eq(n)) } }
+    // (what the page read as the event happened: the focused element, the listening element's box)
+    let active = data.get("active").and_then(J::as_u64).map(|a| a as u32).filter(|a| page.nodes.borrow().contains_key(a));
+    set("activeElement", opt(page, active));
+    if let Some(r) = data.get("rect").and_then(rect_of) {
+        let b = Object::new();
+        for (k, v) in [("x", r.x), ("y", r.y), ("width", r.width), ("height", r.height)] { let _ = b.set(&PropertyKey::str(k), Value::with_eq(v)); }
+        set("rect", b.to_value());
+    }
+    let (prevented, stopped) = (Rc::new(Cell::new(false)), Rc::new(Cell::new(false)));
+    let flag = |c: &Rc<Cell<bool>>| { let c = c.clone(); Value::function(Func::from_rc(Rc::new(move |_: &Value, _: &[Value]| { c.set(true); Ok(Value::undefined()) }))) };
+    set("preventDefault", flag(&prevented));
+    set("stopPropagation", flag(&stopped));
     if let Err(err) = f.call(&Value::undefined(), &[o.to_value()]) { port::console::error("lazuli-webview: an event handler threw:", &[Value::new(err)]) }
+    (prevented.get(), stopped.get())
+}
+
+/// `%XX` escapes back to their bytes (the event comes in a header, `encodeURIComponent`'s)
+fn percent_decode(s: &str) -> String {
+    let (b, mut out, mut i) = (s.as_bytes(), Vec::with_capacity(s.len()), 0);
+    while i < b.len() {
+        if b[i] == b'%' && i + 2 < b.len() {
+            if let Some(v) = std::str::from_utf8(&b[i + 1..i + 3]).ok().and_then(|h| u8::from_str_radix(h, 16).ok()) { out.push(v); i += 3; continue }
+        }
+        out.push(b[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
 }
 
 /// Opens the app's window (on mobile, its screen) and runs it until it is closed. `app` builds the root view with the
@@ -375,7 +449,10 @@ pub fn launch(app: fn() -> R<Value>, set_renderer: fn(&Renderer), css: &'static 
     let proxy = event_loop.create_proxy();
     // port's queued work wakes the loop
     { let proxy = proxy.clone(); port::set_waker(move || { let _ = proxy.send_event(Msg::Wake); }); }
-    let page = Rc::new(Page { nodes: RefCell::new(HashMap::new()), next: Cell::new(1), ops: RefCell::new(vec![]), listeners: RefCell::new(HashMap::new()), handles: RefCell::new(HashMap::new()), root_listeners: RefCell::new(vec![]), next_root: Cell::new(0) });
+    let page = Rc::new(Page {
+        nodes: RefCell::new(HashMap::new()), next: Cell::new(1), ops: RefCell::new(vec![]), listeners: RefCell::new(HashMap::new()), handles: RefCell::new(HashMap::new()),
+        root_listeners: RefCell::new(vec![]), next_root: Cell::new(0), seq: Cell::new(0), unacked: RefCell::new(vec![]), measures: RefCell::new(HashMap::new()), next_measure: Cell::new(0),
+    });
     page.nodes.borrow_mut().insert(0, N::default());
     PAGE.with(|p| *p.borrow_mut() = Some(page.clone()));
     let r = renderer(&page);
@@ -388,11 +465,10 @@ pub fn launch(app: fn() -> R<Value>, set_renderer: fn(&Renderer), css: &'static 
     let tested = Cell::new(false);
     let can_go_back = Cell::new(false);
 
-    // the page has what was recorded (once it is ready for it)
+    // the page has what was recorded (once it is ready for it), as the next batch
     let send = |page: &Rc<Page>, webview: &wry::WebView| {
-        let ops = std::mem::take(&mut *page.ops.borrow_mut());
-        if ops.is_empty() { return }
-        let _ = webview.evaluate_script(&format!("__lz.apply({})", J::Array(ops)));
+        let Some((seq, ops)) = page.take_batch() else { return };
+        let _ = webview.evaluate_script(&format!("__lz.apply({seq}, {ops})"));
     };
     // (made once the loop runs: on iOS, UIKit is there only then)
     let mut held: Option<(tao::window::Window, wry::WebView)> = None;
@@ -404,8 +480,29 @@ pub fn launch(app: fn() -> R<Value>, set_renderer: fn(&Renderer), css: &'static 
                 let window = WindowBuilder::new().with_title(&title).with_visible(test.is_none()).build(target).expect("lazuli-webview: a window");
                 let ipc = proxy.clone();
                 let html = format!("<!doctype html><html><head><meta charset=utf-8><meta name=viewport content=\"width=device-width, initial-scale=1\"><style>{css}</style></head><body><div id=app></div><script>{PAGE_JS}</script></body></html>");
+                // The page comes from the app's own protocol (`lazuli://localhost/`; on Android and Windows wry serves
+                // it as `http://lazuli.localhost/`), so its events' requests go to the page's own origin: `/__ev`, the
+                // event in the `x-lz` header, answered by the event loop once the handler has run (page.js `ask`).
+                // (wry calls this on the main thread on Apple's systems, on a thread of the WebView's on Android: it
+                // hands the request to the loop either way)
+                let html: std::sync::Arc<Vec<u8>> = std::sync::Arc::new(html.into_bytes());
+                let to_loop = std::sync::Mutex::new(proxy.clone());
                 let webview = wry::WebViewBuilder::new()
-                    .with_html(html)
+                    .with_asynchronous_custom_protocol("lazuli".into(), move |_, req, responder| {
+                        let respond = |status: u16, kind: &str, body: Vec<u8>| wry::http::Response::builder().status(status).header("Content-Type", kind).body(body).expect("a response");
+                        match req.uri().path() {
+                            "/" => responder.respond(respond(200, "text/html", (*html).clone())),
+                            "/__ev" => {
+                                let event = req.headers().get("x-lz").and_then(|v| v.to_str().ok()).map(percent_decode).unwrap_or_default();
+                                if let Err(e) = to_loop.lock().expect("the loop's proxy").send_event(Msg::Event(event, responder)) {
+                                    // (the loop is gone: the page is told nothing happened)
+                                    if let tao::event_loop::EventLoopClosed(Msg::Event(_, r)) = e { r.respond(respond(200, "application/json", br#"{"ops":[]}"#.to_vec())) }
+                                }
+                            }
+                            _ => responder.respond(respond(404, "text/plain", b"not part of the app".to_vec())),
+                        }
+                    })
+                    .with_url("lazuli://localhost/")
                     .with_ipc_handler(move |req: wry::http::Request<String>| { let _ = ipc.send_event(Msg::Ipc(req.into_body())); })
                     .build(&window).expect("lazuli-webview: a webview");
                 held = Some((window, webview));
@@ -423,8 +520,12 @@ pub fn launch(app: fn() -> R<Value>, set_renderer: fn(&Renderer), css: &'static 
                     // has somewhere to go: the page's `__lazuliCanGoBack`)
                     Some("opened") => if let Some(url) = msg.get(1).and_then(J::as_str) { lazuli_universal::claims::app_opened(url) },
                     Some("back") => { lazuli_universal::claims::app_back(); }
-                    Some("ev") => deliver(&page, &msg),
                     Some("dev") => deliver_root(&page, &msg),
+                    Some("ack") => if let Some(s) = msg.get(1).and_then(J::as_u64) { page.acked(s) },
+                    Some("rect") => {
+                        let f = msg.get(1).and_then(J::as_u64).and_then(|n| page.measures.borrow_mut().remove(&n));
+                        if let Some(f) = f { f(msg.get(2).and_then(rect_of)) }
+                    }
                     Some("done") => {
                         println!("lazuli-test: {}", msg.get(1).and_then(J::as_str).unwrap_or_default());
                         use std::io::Write;
@@ -437,6 +538,19 @@ pub fn launch(app: fn() -> R<Value>, set_renderer: fn(&Renderer), css: &'static 
                     }
                     _ => {}
                 }
+            }
+            // An event the page waits on: the handler runs, then what it set off (port's ready work: Lazuli's flushes),
+            // and the answer carries whether it prevented or stopped the event, and every batch the page hasn't applied
+            // (this one's changes, and any pushed batch still queued behind the event)
+            Event::UserEvent(Msg::Event(body, responder)) => {
+                let msg = serde_json::from_str::<J>(&body).unwrap_or(J::Null);
+                if let Some(s) = msg.get(5).and_then(J::as_u64) { page.acked(s) }
+                let (prevent, stop) = deliver(&page, &msg);
+                let _ = port::run_ready();
+                let _ = page.take_batch();
+                let ops: Vec<J> = page.unacked.borrow().iter().map(|(s, o)| json!([s, o])).collect();
+                let answer = json!({ "prevent": prevent, "stop": stop, "ops": ops }).to_string().into_bytes();
+                responder.respond(wry::http::Response::builder().header("Content-Type", "application/json").body(answer).expect("a response"));
             }
             Event::UserEvent(Msg::Wake) => {}
             // a deep link (macOS and iOS: the system opened the app with it; Android: a new intent's, tao reports it)

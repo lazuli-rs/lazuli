@@ -282,8 +282,9 @@ As `signals/PORTING.md`'s: what differs from the TypeScript, and why.
   can't take; `tests/preload.rs` checks the strategies natively over a fake renderer instead.
 * **Native documents have no address:** Blitz's and the webview's elements resolve links against
   `http://localhost/`, so the router manages the app's own paths and another origin is an external link. Blitz gains
-  document listeners (after bubbling) and `preventDefault`. The webview's handlers run after the page's event is over,
-  so (decided with the user) its page stops every link click inside the app and the router decides here. A link out
+  document listeners (after bubbling) and `preventDefault`. The webview's document listeners hear an event after the
+  page's is over (its elements' listeners wait for the app, since 2026-11-29: lazuli-webview's lib.rs), so (decided
+  with the user) its page stops every link click inside the app and the router decides here. A link out
   of the app (another origin, `mailto:`, `tel:`, `sms:`: `lazuli_universal::claims::outside_link`) opens with the
   system, in Blitz and the webview alike (the `webbrowser` crate; a test replaces the opener, `set_link_opener`); one
   of the app's own paths that nothing takes, or a `download`, says it can't open. Neither has a

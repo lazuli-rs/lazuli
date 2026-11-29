@@ -750,7 +750,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d045de693cb712d0b22c6a64be5b953f67b3ce00ab5ad3dd5d8b441886ab8e1a"
 dependencies = [
  "quote",
- "syn 3.0.10",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -2309,9 +2309,9 @@ dependencies = [
 
 [[package]]
 name = "limonite-port"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "30d132a8288233e70e6498893e93447e17b83c0e419d46050ffcf3355e4e99bb"
+checksum = "6d3fe158f872d954a1ceeabc8dd8c58e706f39b7532a8abf8d13002a3e2e9772"
 dependencies = [
  "gcmodule",
  "regress",

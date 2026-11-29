@@ -159,6 +159,9 @@ const ROUTER_TESTS = [
   ["index,routing,pending", "test/param-reuse.spec.tsx"],
   ["index,routing,pending", "test/is-routing.spec.tsx"],
   ["index,routing,pending", "test/lazy-routes.spec.tsx"],
+  // (2c: links the renderer claims, link clicks through the root events)
+  ["index,routing,pending,claims", "test/client-navigation.spec.tsx"],
+  ["index,routing,pending,claims", "test/pending-opt-in.spec.tsx"],
 ];
 
 function router() {
@@ -173,6 +176,7 @@ function router() {
   }
   // (the config is this repository's: a work folder set up earlier gets the current one)
   fs.copyFileSync(path.join(here, "vitest.config.mts"), path.join(work, "vitest.lazuli.config.mts"));
+  fs.copyFileSync(path.join(here, "lazuli.setup.mts"), path.join(work, "lazuli.setup.mts"));
   for (const [ported, test] of ROUTER_TESTS) {
     const name = `router: ${test} (the port's ${ported})`;
     if (ci) console.log(`::group::${name}`); else console.log(`\n== ${name}`);

@@ -5,6 +5,8 @@
 //! Based on Solid (MIT, Copyright (c) 2016-2025 Ryan Carniato; LICENSE-SOLID).
 #![allow(non_snake_case, non_upper_case_globals, clippy::all)]
 
+/// Element claims (Lazuli's, not Solid's): the router's link and form claims, through every renderer
+pub mod claims;
 pub mod component;
 pub mod universal;
 

@@ -25,7 +25,7 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     testTransformMode: { web: ["/\\.[jt]sx?$/"] },
-    setupFiles: ["./test/setup.ts"],
+    setupFiles: ["./test/setup.ts", ...(lazuli ? ["./lazuli.setup.mts"] : [])],
     mockReset: true,
     exclude: ["**/node_modules/**", "test/server/**"],
     // (solid-js and @solidjs/web go through vite, so the alias reaches their imports of @solidjs/signals)

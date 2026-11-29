@@ -16,8 +16,11 @@ SOLID=1 harness/solid-router/run.sh <work folder>          # over Solid's own si
 `node harness/check.mjs failing <work folder>/results.json` lists the failing tests.
 
 On 2026-11-28 Solid's own signals pass 740 of 758 in production builds (the other 18 expect development builds), and
-Lazuli's 693 with Limonite 0.1.1 (437 with 0.1.0, which gave every context made without a name the same id). Most of
-what still fails is in three files: `claims.spec.tsx` (32: links and forms the router claims), `action-commit-release`
-(16), and `observe-navigation` (12, the observe tier Lazuli doesn't port).
+Lazuli's 741 with Limonite 0.1.1 (437 with 0.1.0, which gave every context made without a name the same id). What
+still fails: `observe-navigation` (12, the observe tier Lazuli doesn't port), `factory.spec` (2), `fs.spec`,
+`data/query` and `data/live-query` (1 each).
+
+`check.mjs router` runs the files whose router code is ported, with `PORTED` naming them; `lazuli.setup.mts` hands
+the port's JS edge `@solidjs/web`, so the claims it registers there reach the port.
 
 Solid Router's files are its own: they are copied, never changed, and never committed here.

@@ -49,4 +49,12 @@ pub fn linkPending(router: &RouterContext, to: Option<&str>, base: &str, end: Op
     Ok(linkMatcher(&target.value, "", base, end)(to, None).active)
 }
 
-// `pendingLinks`: a links plugin (claims.ts's), with phase 2c.
+/// Opt-in `data-pending` for plain anchors: marks claimed links whose path covers the in-flight destination of a link
+/// click or `navigate()` (not back/forward), until it lands. Agrees with `useLinkState().pending`.
+pub fn pendingLinks() -> crate::claims::LinksPlugin {
+    Rc::new(|router: &RouterContext, base: &str| {
+        let (r1, r2, b) = (router.clone(), router.clone(), base.to_string());
+        let track = routingState(&r1)?;
+        Ok(crate::claims::LinksPluginState { track, pending: Func::from_rc(Rc::new(move |target: Option<&str>| linkPending(&r2, target, &b, None))) })
+    })
+}

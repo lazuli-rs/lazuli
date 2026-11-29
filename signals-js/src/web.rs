@@ -263,8 +263,9 @@ unsafe extern "C" {
     #[link_name = "js:= \"e\" in $0"]
     fn threw_(r: &JsValue) -> bool;
     /// a computation's result: `{ inner }` (`from()`'s), `{ k: 2 }` an async iterable, `{ k: 1 }` a thenable,
-    /// `{ k: 0 }` a value; `{ e }` a throw
-    #[link_name = "js:= ((v, m) => { try { if (v === null || (typeof v !== \"object\" && typeof v !== \"function\")) return { k: 0 }; const inner = v[m]; if (inner !== undefined) return { inner }; if (typeof v[Symbol.asyncIterator] === \"function\") return { k: 2 }; return { k: typeof v.then === \"function\" ? 1 : 0 }; } catch (e) { return { e }; } })($0, $1)"]
+    /// `{ k: 0 }` a value; `{ e }` a throw. A function is never a flight (the TS's `isFlight` takes objects only):
+    /// a callable proxy answering every property, a `then` too (the router's `paths` nodes), is a value
+    #[link_name = "js:= ((v, m) => { try { if (v === null || (typeof v !== \"object\" && typeof v !== \"function\")) return { k: 0 }; const inner = v[m]; if (inner !== undefined) return { inner }; if (typeof v !== \"object\") return { k: 0 }; if (typeof v[Symbol.asyncIterator] === \"function\") return { k: 2 }; return { k: typeof v.then === \"function\" ? 1 : 0 }; } catch (e) { return { e }; } })($0, $1)"]
     fn probe_result(v: &JsValue, marker: &JsValue) -> JsValue;
     #[link_name = "js:= $0.inner"]
     fn probe_inner(r: &JsValue) -> JsValue;

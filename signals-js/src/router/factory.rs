@@ -26,6 +26,12 @@ unsafe extern "C" {
     fn promise_resolve(v: &JsValue) -> JsValue;
     #[link_name = "js:= Array.isArray($0)"]
     fn is_array(v: &JsValue) -> bool;
+    #[link_name = "js:= ((f) => { const w = globalThis.__lazuliSolidWeb; if (w && !globalThis.__lazuliClaimsBridged) { globalThis.__lazuliClaimsBridged = true; w.registerElementClaim(f); } })($0)"]
+    fn bridge_claims(f: &JsValue);
+    #[link_name = "js:= $0 !== undefined && $0 === globalThis.__lazuliPendingLinks"]
+    fn is_pending_links(v: &JsValue) -> bool;
+    #[link_name = "js:= (globalThis.__lazuliPendingLinks ??= Object.assign(() => { throw new Error(\"pendingLinks is a links plugin: pass it as createRouter({ links: pendingLinks })\"); }, { lazuli: true }))"]
+    fn pending_links_marker() -> JsValue;
     #[link_name = "js:= ($0[$1] = $2, undefined)"]
     fn set_(o: &JsValue, k: &str, v: &JsValue);
     #[link_name = "js:= $0[$1]"]
@@ -39,6 +45,12 @@ unsafe extern "C" {
 }
 
 fn install() {
+    // the page's root events (link clicks), and claims of the elements Solid's compiler makes (`@solidjs/web`'s
+    // registerElementClaim, which the harness hands over as `globalThis.__lazuliSolidWeb`), forwarded to Lazuli's
+    lazuli_web::install_root_events();
+    let host = lazuli_web::dom_host();
+    let forward = js_fn1(move |node| { lazuli_signals::core::R::Ok(()).and_then(|_| lazuli_universal::claims::claim(&lazuli_universal::claims::Element { node: val(&node), host: host.clone() }))?; Ok(JsValue::undefined()) });
+    unsafe { bridge_claims(&forward) };
     set_js_conversions(JsConversions {
         props: Rc::new(|p: &RouteSectionProps| {
             let c = p.children.clone();
@@ -119,6 +131,9 @@ pub fn create_router(config: JsValue) -> Result<JsValue, JsValue> {
         preload: if preload.is_undefined() { None } else { Some(RoutePreload::Value(val(&preload))) },
         singleFlight: opt_bool(prop(&config, "singleFlight")),
         transformUrl: if tu.is_undefined() { None } else { let f = func(&tu); let g: Func<dyn Fn(&str) -> String> = Func::from_rc(Rc::new(move |p: &str| call1(&f, &JsValue::from_str(p)).map(|v| unsafe { to_string(&out(&v)) }).unwrap_or_default())); Some(g) },
+        explicitLinks: opt_bool(prop(&config, "explicitLinks")).unwrap_or(false),
+        // (the one links plugin there is: `pendingLinks`, this module's export)
+        links: { let l = prop(&config, "links"); if unsafe { is_pending_links(&l) } { Some(lazuli_router::pending::pendingLinks()) } else { None } },
     };
     let inst = rethrow(createRouter(cfg))?;
     let c = inst.component.clone();
@@ -166,7 +181,16 @@ pub fn use_location() -> Result<JsValue, JsValue> { Ok(location_js(&rethrow(r::u
 #[wasm_bindgen(js_name = useParams)]
 pub fn use_params() -> Result<JsValue, JsValue> { Ok(out(&rethrow(r::useParams())?.to_value())) }
 #[wasm_bindgen(js_name = useIsRouting)]
-pub fn use_is_routing() -> Result<JsValue, JsValue> { let f = rethrow(r::useIsRouting())?; Ok(js_fn0(move || Ok(JsValue::from_bool(f()?)))) }
+pub fn use_is_routing() -> Result<JsValue, JsValue> {
+    // (one state per router, so one JS function for it: the port's `routingState` returns the same function)
+    thread_local! { static SEEN: std::cell::RefCell<Vec<(Func<dyn Fn() -> crate::web::R<bool>>, JsValue)>> = const { std::cell::RefCell::new(Vec::new()) }; }
+    let f = rethrow(r::useIsRouting())?;
+    if let Some(j) = SEEN.with(|m| m.borrow().iter().find(|(g, _)| g.addr() == f.addr()).map(|(_, j)| j.clone())) { return Ok(j) }
+    let g = f.clone();
+    let j = js_fn0(move || Ok(JsValue::from_bool(g()?)));
+    SEEN.with(|m| m.borrow_mut().push((f, j.clone())));
+    Ok(j)
+}
 #[wasm_bindgen(js_name = useRouteMatches)]
 pub fn use_route_matches() -> Result<JsValue, JsValue> {
     let f = rethrow(r::useRouteMatches())?;
@@ -240,3 +264,7 @@ pub fn use_preload_route() -> Result<JsValue, JsValue> {
         Ok(JsValue::undefined())
     }))
 }
+
+/// `pendingLinks`: the links plugin for `data-pending` (`createRouter({ links: pendingLinks })`)
+#[wasm_bindgen(js_name = pendingLinks, constant)]
+pub fn pending_links() -> JsValue { unsafe { pending_links_marker() } }

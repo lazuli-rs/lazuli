@@ -32,6 +32,10 @@ pub struct RouterConfig {
     pub preload: Option<RoutePreload>,
     pub singleFlight: Option<bool>,
     pub transformUrl: Option<Func<dyn Fn(&str) -> String>>,
+    /// only anchors with a `link` attribute are the router's
+    pub explicitLinks: bool,
+    /// a links plugin: more state on claimed anchors (`pendingLinks`: `data-pending`)
+    pub links: Option<crate::claims::LinksPlugin>,
 }
 
 /// `RouterProps`
@@ -214,7 +218,15 @@ pub fn createRouter(config: RouterConfig) -> R<RouterInstance> {
             singleFlight: cfg.singleFlight,
             transformUrl: cfg.transformUrl.clone(),
         })?;
-        // (native events, link claims, single-flight data, scroll restoration: phase 2c)
+        if !isServer() {
+            crate::data::events::setupNativeEvents(cfg.explicitLinks, &routerState)?;
+            crate::claims::setupLinkClaims(&routerState, cfg.explicitLinks, cfg.links.clone())?;
+            // (single-flight data: the data layer's, phase 3; scroll restoration: with preload.ts)
+        } else if cfg.history.as_ref().and_then(|h| h.utils.as_ref()).and_then(|u| u.renderPath.clone()).is_none() {
+            // hash routing renders `#/path` hrefs, which all resolve to the server's one path
+            let page = match serverPage(props.url.as_deref())? { Some(p) => p, None => URL::new(mockBase, None)? };
+            crate::claims::setupServerLinkClaims(&routerState, cfg.explicitLinks, &page)?;
+        }
         let (rs, rs2, b3, preload) = (routerState.clone(), routerState.clone(), b2.clone(), cfg.preload.clone());
         provide(&RouterContextObj(), Value::new(routerState), move || {
             let (rs3, b4, c3) = (rs2.clone(), b3.clone(), context.clone());

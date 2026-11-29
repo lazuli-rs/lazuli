@@ -237,11 +237,77 @@ fn set_property(node: &Value, name: &str, value: &Value, prev: &Value) -> R<()> 
     Ok(())
 }
 
-/// The universal renderer over the browser's DOM
+/// The DOM's answers about elements, for claims (the router's link state)
+struct DomHost;
+#[allow(improper_ctypes)]
+unsafe extern "C" {
+    #[link_name = "js:= $0.localName || \"\""] fn local_name_(n: Js) -> String;
+    #[link_name = "js:= $0.hasAttribute($1)"] fn has_attr_(n: Js, k: &str) -> bool;
+    #[link_name = "js:= $0.getAttribute($1) ?? \"\""] fn get_attr_(n: Js, k: &str) -> String;
+    #[link_name = "js:= ($0.setAttribute($1, $2), undefined)"] fn set_attr_(n: Js, k: &str, v: &str);
+    #[link_name = "js:= ($0.removeAttribute($1), undefined)"] fn remove_attr_(n: Js, k: &str);
+    #[link_name = "js:= !!$0.isConnected"] fn connected_(n: Js) -> bool;
+    #[link_name = "js:= $0.namespaceURI === \"http://www.w3.org/2000/svg\""] fn svg_(n: Js) -> bool;
+    #[link_name = "js:= document.baseURI"] fn base_uri_() -> String;
+    #[link_name = "js:= location.origin"] fn origin_() -> String;
+}
+impl lazuli_universal::claims::ElementHost for DomHost {
+    fn tag(&self, node: &Value) -> String { unsafe { local_name_(js(node)) } }
+    fn get_attribute(&self, node: &Value, name: &str) -> Option<String> { let n = js(node); if unsafe { has_attr_(n, name) } { Some(unsafe { get_attr_(n, name) }) } else { None } }
+    fn set_attribute(&self, node: &Value, name: &str, value: &str) { unsafe { set_attr_(js(node), name, value) } }
+    fn remove_attribute(&self, node: &Value, name: &str) { unsafe { remove_attr_(js(node), name) } }
+    fn is_connected(&self, node: &Value) -> bool { unsafe { connected_(js(node)) } }
+    fn is_svg(&self, node: &Value) -> bool { unsafe { svg_(js(node)) } }
+    fn base_uri(&self) -> String { unsafe { base_uri_() } }
+    fn origin(&self) -> String { unsafe { origin_() } }
+}
+
+/// The page's root events (the router's link clicks): listeners on `document`
+struct DomEvents;
+struct DomEvent(Js);
+#[allow(improper_ctypes)]
+unsafe extern "C" {
+    #[link_name = "js:= !!$0.defaultPrevented"] fn ev_prevented(e: Js) -> bool;
+    #[link_name = "js:= $0.button ?? 0"] fn ev_button(e: Js) -> f64;
+    #[link_name = "js:= !!($0.metaKey || $0.altKey || $0.ctrlKey || $0.shiftKey)"] fn ev_modified(e: Js) -> bool;
+    #[link_name = "js:= ($0.preventDefault(), undefined)"] fn ev_prevent(e: Js);
+    #[link_name = "js:= $0.composedPath().filter((n) => n instanceof Node)"] fn ev_path(e: Js) -> Js;
+    #[link_name = "js:= ((t, f) => (document.addEventListener(t, f), () => document.removeEventListener(t, f)))($0, $1)"] fn listen_(t: &str, f: Js) -> Js;
+}
+impl lazuli_universal::claims::RootEvent for DomEvent {
+    fn default_prevented(&self) -> bool { unsafe { ev_prevented(self.0) } }
+    fn button(&self) -> i32 { unsafe { ev_button(self.0) as i32 } }
+    fn modified(&self) -> bool { unsafe { ev_modified(self.0) } }
+    fn path(&self) -> Vec<Value> {
+        let a = value_from_js(unsafe { ev_path(self.0) });
+        port::Object::from_value(&a).map(|o| (0..o.get(&port::PropertyKey::str("length")).map(|l| l.to_number()).unwrap_or(0.0) as u32).filter_map(|i| o.get(&port::PropertyKey::index(i)).ok()).collect()).unwrap_or_default()
+    }
+    fn prevent_default(&self) { unsafe { ev_prevent(self.0) } }
+}
+impl lazuli_universal::claims::RootEvents for DomEvents {
+    fn listen(&self, kind: &str, handler: lazuli_universal::claims::RootListener) -> Func<dyn Fn() -> R<()>> {
+        let f = Value::function(Func::from_rc(Rc::new(move |_this: &Value, args: &[Value]| {
+            if let Some(e) = args.first() { handler(&DomEvent(port::web::value_to_js(e)))?; }
+            Ok(Value::undefined())
+        })));
+        let stop = value_from_js(unsafe { listen_(kind, port::web::value_to_js(&f)) });
+        Func::from_rc(Rc::new(move || stop.call(&Value::undefined(), &[]).map(|_| ())))
+    }
+    fn host(&self) -> Rc<dyn lazuli_universal::claims::ElementHost> { Rc::new(DomHost) }
+}
+
+/// The page's root events and the DOM's element answers, installed (the renderer does it; so does a JS edge that
+/// renders with another DOM renderer, as Solid Router's tests do)
+pub fn install_root_events() { lazuli_universal::claims::set_root_events(Rc::new(DomEvents)) }
+/// The DOM's answers about elements, for claims
+pub fn dom_host() -> Rc<dyn lazuli_universal::claims::ElementHost> { Rc::new(DomHost) }
+
+/// The universal renderer over the browser's DOM (with element claims and root events: lazuli_universal::claims)
 pub fn renderer() -> Renderer {
+    install_root_events();
     let set_property: Func<dyn Fn(&Value, &str, &Value, &Value) -> R<()>> = Func::from_rc(Rc::new(set_property));
     let sp = set_property.clone();
-    createRenderer(RendererOptions {
+    createRenderer(lazuli_universal::claims::withClaims(RendererOptions {
         createElement: Func::from_rc(Rc::new(move |tag: &str, static_props: Option<&Object>| {
             let v = value_from_js(unsafe { create_element(s(tag)) });
             if let Some(p) = static_props { for k in p.keys()? { sp(&v, &k.as_str().unwrap_or_default(), &p.get(&k)?, &Value::undefined())? } }
@@ -262,7 +328,7 @@ pub fn renderer() -> Renderer {
         getParentNode: Func::from_rc(Rc::new(|node: &Value| Ok(value_from_js(unsafe { parent_node(js(node)) })))),
         getFirstChild: Func::from_rc(Rc::new(|node: &Value| Ok(value_from_js(unsafe { first_child(js(node)) })))),
         getNextSibling: Func::from_rc(Rc::new(|node: &Value| Ok(value_from_js(unsafe { next_sibling(js(node)) })))),
-    })
+    }, Rc::new(DomHost)))
 }
 
 /// The element `selector` names (`document.querySelector`), as a renderer node; `None` when there is none

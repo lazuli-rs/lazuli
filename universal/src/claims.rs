@@ -1,0 +1,113 @@
+//! Element claims: **Lazuli's, not part of the Solid mirror.** Solid's compiler claims every `a[href]` and
+//! `form[action]` it creates, and `@solidjs/web` re-claims them on `href`/`action` writes; the router consumes the
+//! claims (link state: `aria-current`, `data-active`; forms for actions). Lazuli's renderers do it at run time instead:
+//! each wraps its `RendererOptions` with [`withClaims`], so whenever an `<a>` gets an `href` or a `<form>` an `action`
+//! (at creation, which is the first write, and on later writes) the registered handlers see the element. It works the
+//! same for `view!`, dynamic children and every renderer (the DOM, Blitz, the webview, a server's tree).
+use crate::universal::RendererOptions;
+use lazuli_signals::core::R;
+use port::{Func, Value};
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+
+/// What a renderer answers about its elements, for claim handlers
+pub trait ElementHost {
+    /// the element's tag name, lower case (`"a"`, `"form"`)
+    fn tag(&self, node: &Value) -> String;
+    fn get_attribute(&self, node: &Value, name: &str) -> Option<String>;
+    fn set_attribute(&self, node: &Value, name: &str, value: &str);
+    fn remove_attribute(&self, node: &Value, name: &str);
+    /// whether the element is in a document now (a claim at creation is not)
+    fn is_connected(&self, node: &Value) -> bool;
+    fn is_svg(&self, _node: &Value) -> bool { false }
+    /// the URL relative links resolve against (`document.baseURI`), and the page's origin
+    fn base_uri(&self) -> String;
+    fn origin(&self) -> String;
+}
+
+/// A claimed element: its node and its renderer's answers about it
+#[derive(Clone)]
+pub struct Element { pub node: Value, pub host: Rc<dyn ElementHost> }
+impl Element {
+    pub fn tag(&self) -> String { self.host.tag(&self.node) }
+    pub fn getAttribute(&self, name: &str) -> Option<String> { self.host.get_attribute(&self.node, name) }
+    pub fn hasAttribute(&self, name: &str) -> bool { self.getAttribute(name).is_some() }
+    pub fn setAttribute(&self, name: &str, value: &str) { self.host.set_attribute(&self.node, name, value) }
+    pub fn removeAttribute(&self, name: &str) { self.host.remove_attribute(&self.node, name) }
+    pub fn isConnected(&self) -> bool { self.host.is_connected(&self.node) }
+    pub fn isSvg(&self) -> bool { self.host.is_svg(&self.node) }
+}
+
+/// A claim handler: called with each claimed element (an `<a>` with an `href`, a `<form>` with an `action`)
+pub type ClaimHandler = Rc<dyn Fn(&Element) -> R<()>>;
+thread_local! {
+    static HANDLERS: RefCell<Vec<(u64, ClaimHandler)>> = const { RefCell::new(vec![]) };
+    static NEXT: Cell<u64> = const { Cell::new(0) };
+}
+
+/// `registerElementClaim(handler)`: and the function that unregisters it
+pub fn registerElementClaim(handler: ClaimHandler) -> Func<dyn Fn() -> R<()>> {
+    let id = NEXT.with(|n| { n.set(n.get() + 1); n.get() });
+    HANDLERS.with(|h| h.borrow_mut().push((id, handler)));
+    Func::from_rc(Rc::new(move || { HANDLERS.with(|h| h.borrow_mut().retain(|(i, _)| *i != id)); Ok(()) }))
+}
+
+/// Runs the handlers for `element` (a renderer that claims in its own way calls it)
+pub fn claim(element: &Element) -> R<()> {
+    let hs: Vec<ClaimHandler> = HANDLERS.with(|h| h.borrow().iter().map(|(_, f)| f.clone()).collect());
+    for h in hs { h(element)? }
+    Ok(())
+}
+
+/// `options` with claims: after `setProperty` writes `href` on an `<a>` or `action` on a `<form>`, the handlers run
+pub fn withClaims(options: RendererOptions, host: Rc<dyn ElementHost>) -> RendererOptions {
+    let set = options.setProperty.clone();
+    let (create, h2) = (options.createElement.clone(), host.clone());
+    RendererOptions {
+        // (an element made with its static props, `href` among them, set by the renderer itself: claimed here)
+        createElement: Func::from_rc(Rc::new(move |tag: &str, props: Option<&port::Object>| {
+            let node = create(tag, props)?;
+            if (tag == "a" || tag == "form") && HANDLERS.with(|h| !h.borrow().is_empty()) {
+                let attr = if tag == "a" { "href" } else { "action" };
+                if h2.get_attribute(&node, attr).is_some() { claim(&Element { node: node.clone(), host: h2.clone() })?; }
+            }
+            Ok(node)
+        })),
+        setProperty: Func::from_rc(Rc::new(move |node: &Value, name: &str, value: &Value, prev: &Value| {
+            set(node, name, value, prev)?;
+            if (name == "href" || name == "action") && HANDLERS.with(|h| !h.borrow().is_empty()) {
+                let tag = host.tag(node);
+                if (name == "href" && tag == "a") || (name == "action" && tag == "form") {
+                    claim(&Element { node: node.clone(), host: host.clone() })?;
+                }
+            }
+            Ok(())
+        })),
+        ..options
+    }
+}
+
+// ---- root events (Lazuli's, beside claims): the clicks and submits the router delegates
+
+/// An event as a root listener sees it (a click, a submit)
+pub trait RootEvent {
+    fn default_prevented(&self) -> bool;
+    /// the mouse button (0: the main one)
+    fn button(&self) -> i32;
+    /// whether a modifier key was held (meta, alt, ctrl, shift)
+    fn modified(&self) -> bool;
+    /// the nodes from the target up to the root (`composedPath()`)
+    fn path(&self) -> Vec<Value>;
+    fn prevent_default(&self);
+}
+/// A root listener: and the function that removes it
+pub type RootListener = Rc<dyn Fn(&dyn RootEvent) -> R<()>>;
+/// What a renderer brings for root events: `listen("click" | "submit", handler)`, and its element answers
+pub trait RootEvents {
+    fn listen(&self, kind: &str, handler: RootListener) -> Func<dyn Fn() -> R<()>>;
+    fn host(&self) -> Rc<dyn ElementHost>;
+}
+thread_local! { static ROOT_EVENTS: RefCell<Option<Rc<dyn RootEvents>>> = const { RefCell::new(None) }; }
+/// (a renderer) where root events come from: the page (the web), the window's document (Blitz, the webview)
+pub fn set_root_events(e: Rc<dyn RootEvents>) { ROOT_EVENTS.with(|r| *r.borrow_mut() = Some(e)) }
+pub fn root_events() -> Option<Rc<dyn RootEvents>> { ROOT_EVENTS.with(|r| r.borrow().clone()) }

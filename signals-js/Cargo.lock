@@ -1164,6 +1164,7 @@ dependencies = [
  "lazuli-router",
  "lazuli-signals",
  "lazuli-universal",
+ "lazuli-web",
  "limonite-port",
  "wasm-bindgen",
 ]

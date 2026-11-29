@@ -74,11 +74,24 @@ fn set_property(n: &Value, name: &str, value: &Value, _prev: &Value) -> R<()> {
     Ok(())
 }
 
+/// The tree's answers about elements, for claims (a server render marks its links: the router's server claims)
+struct TreeHost;
+impl lazuli_universal::claims::ElementHost for TreeHost {
+    fn tag(&self, n: &Value) -> String { node(n).map(|n| n.tag.to_string()).unwrap_or_default() }
+    fn get_attribute(&self, n: &Value, name: &str) -> Option<String> { node(n).ok().and_then(|n| n.attrs.get(&name.to_string())) }
+    fn set_attribute(&self, n: &Value, name: &str, value: &str) { if let Ok(n) = node(n) { n.attrs.set(name.into(), value.into()) } }
+    fn remove_attribute(&self, n: &Value, name: &str) { if let Ok(n) = node(n) { n.attrs.delete(&name.to_string()); } }
+    fn is_connected(&self, n: &Value) -> bool { node(n).is_ok_and(|n| n.parent.get().is_some()) }
+    // (the router's server claims resolve against the request's page, not these)
+    fn base_uri(&self) -> String { String::new() }
+    fn origin(&self) -> String { String::new() }
+}
+
 /// A renderer over a new tree, and the tree's root (render into it; [`html`] serializes it)
 pub fn renderer() -> (Renderer, Value) {
     let set_property: Func<dyn Fn(&Value, &str, &Value, &Value) -> R<()>> = Func::from_rc(Rc::new(set_property));
     let sp = set_property.clone();
-    let r = createRenderer(RendererOptions {
+    let r = createRenderer(lazuli_universal::claims::withClaims(RendererOptions {
         createElement: Func::from_rc(Rc::new(move |tag: &str, props: Option<&Object>| {
             let v = make(tag, "");
             if let Some(p) = props { for k in p.keys()? { sp(&v, &k.as_str().unwrap_or_default(), &p.get(&k)?, &Value::undefined())? } }
@@ -105,7 +118,7 @@ pub fn renderer() -> (Renderer, Value) {
             let n = node(n)?;
             Ok(opt(n.parent.get().and_then(|p| index_of(&p, &n).and_then(|i| p.children.get(i + 1)))))
         })),
-    });
+    }, Rc::new(TreeHost)));
     (r, make("#root", ""))
 }
 

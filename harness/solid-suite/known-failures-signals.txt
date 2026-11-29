@@ -469,7 +469,6 @@ tests/store/utilities-no-proxy.test.ts > merge/omit without Proxy LIMITATION: a 
 tests/store/utilities-no-proxy.test.ts > merge/omit without Proxy merge: a copy of a merge is a plain source; writes land on the copy
 tests/store/utilities-no-proxy.test.ts > merge/omit without Proxy merge: later sources win, getters stay live, data properties are snapshots
 tests/store/utilities-no-proxy.test.ts > merge/omit without Proxy the flag is off and nothing wears the proxy mark
-tests/store/utilities.test.ts > omit Props a defaults + omit + spread chain flattens to leaf objects with filters
 tests/store/utilities.test.ts > view descriptors a read through a merge or omit asks a store exactly what a direct read would
 tests/store/utilities.test.ts > view descriptors classifying a $PROXY-marked source is one `$RECORD` read: a view flattens, a store or a proxy that does not know the key is a leaf
 tests/store/utilities.test.ts > view descriptors kind survives omit → merge → omit → merge: one record per layer, nested

@@ -8,6 +8,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$2"
 (cd "$1" && tar --exclude=./.git --exclude=./node_modules -cf - .) | (cd "$2" && tar -xf -)
 cp "$here/vitest.config.mts" "$2/vitest.lazuli.config.mts"
+cp "$here/lazuli.setup.mts" "$2/lazuli.setup.mts"
 # (--ignore-scripts: no install scripts run from the dependencies)
 cd "$2" && npm install --no-package-lock --legacy-peer-deps --ignore-scripts >/dev/null
 echo "ready: $2 (run.sh $2)"

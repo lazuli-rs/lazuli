@@ -5,6 +5,8 @@
 #![allow(non_snake_case, non_upper_case_globals)]
 mod legacy;
 pub use legacy::*;
+pub mod claims;
+pub mod data;
 pub mod lifecycle;
 pub mod pending;
 pub mod preloadRoute;

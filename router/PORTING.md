@@ -9,7 +9,13 @@ core (contexts, hooks, `createLocation`, `createRouterContext` and navigation, `
 `routers/factory.tsx`, `components.tsx`, lazy subtrees; with the router itself on the port, `router.spec` 28/28,
 `navigate-commit` 15/15, `navigate-relative` 9/9, `routes-disposal` 2/2, `param-reuse` 1/1, `is-routing` 1/1 (all gated in
 `check.mjs router`), `lazy-routes` 5/8 (its other two pass alone: the file's `usePreloadRoute` test, 2c's, halts reactivity
-for the rest). Apps still use the router in `src/legacy.rs` until phase 2d. The decision goes into
+for the rest). **Phase 2c in progress:** `claims.ts` (`src/claims.rs`) and `data/events.ts`'s link clicks
+(`src/data/events.rs`), over a renderer seam in `lazuli-universal` (`claims`: `withClaims`, `ElementHost`, `RootEvents`)
+that `lazuli-web` and `lazuli-ssr` install; `client-navigation` 6/6 and `pending-opt-in` 6/6 are gated, and
+`claims.spec` passes 33 of 36 run one by one (its `paths` test, 2d's, halts reactivity for the tests after it, as it
+does with Solid's own signals; the other two are in the ledger). Still to do in 2c: `preload.ts`, scroll restoration,
+form submits' delegation (with phase 3's actions), and Blitz's and the webview's hosts. Apps still use the router in
+`src/legacy.rs` until phase 2d. The decision goes into
 `docs/DESIGN.md` with phase 2.
 
 Lazuli's router is its own today (`src/lib.rs`, about 200 lines, in Solid Router 0.8's shape: `<Routes>`, `<Route>`,
@@ -184,4 +190,15 @@ As `signals/PORTING.md`'s: what differs from the TypeScript, and why.
   rendering with none installed says so. **A path outside the base** natively says a native app has no browser.
 * **Left for phase 3:** the flash cookie and `submissions` (the data layer's), and the submissions clear on every
   location write.
+* **Claims are the renderer's** (decided with the user): Solid's compiler emits a claim call for each `<a href>` and
+  `<form action>`; Lazuli's universal renderer makes it (`withClaims` wraps `createElement` and `setProperty`), so
+  `view!`, dynamic children and every renderer are covered with no compiler change. An element is a `Value` the
+  renderer's `ElementHost` answers questions about (tag, attributes, connected, svg, base URI). Link clicks are root
+  events (`RootEvents`: a `document` listener on the web); a renderer with none says so where the router sets up.
+* **`setupLinkClaims` takes a `RouterContext`**, a Rust struct: `claims.spec`'s two hydration-id tests hand it a partial
+  router built in JS, which the port can't take. Whether the port's setup takes no hydration id is still to be
+  checked another way (a Rust test, with SSR hydration in 2d).
+* **The JS edge forwards `@solidjs/web`'s claims** (`registerElementClaim` there) to the port's registry, so Solid
+  Router's tests, which render with `@solidjs/web`, reach the port's claim handlers; `pendingLinks` crosses as a
+  marker the edge maps to the port's plugin.
 * Expected later: `routes!` in place of TypeScript's inference (phase 2d); generators as step types (phase 3).

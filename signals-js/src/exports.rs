@@ -624,7 +624,7 @@ pub fn small_move_hits() -> u32 { lazuli_signals::map::__smallMoveHits() }
 
 use lazuli_signals::store::{self as st, projection, store_path, utils};
 use lazuli_signals::store::types::{DraftFn, KeyFn, ProjectionKey, ProjectionOptions, StoreOptions, StoreSetter};
-use port::{Object, PropertyKey, Symbol};
+use port::{Obj, Object, PropertyKey, Symbol};
 
 /// The store exports stand on store.ts (store.rs, another group's port, in progress), whose stubs panic, and a panic
 /// poisons the whole module (every later call throws, store or not). Until it is ported they throw at once instead:
@@ -826,21 +826,82 @@ pub fn omit_export() -> JsValue {
 pub fn merge_sources(o: JsValue) -> Result<JsValue, JsValue> {
     rethrow(utils::mergeSources(&val(&o))).map(|s| s.map(|a| out(&Value::new(a))).unwrap_or(undef()))
 }
+// ---- the view records (`MergeView`, `OmitView`) consumers read: a JS object of each class holding the Rust record
+// (`instanceof OmitView` is how @solidjs/web tells them apart), unwrapped again where they come back
+#[allow(improper_ctypes)]
+unsafe extern "C" {
+    #[link_name = "js:= (globalThis.__lazuliOmitView ??= class OmitView { constructor(h) { this[\"@lazuli/view\"] = h; } })"]
+    fn omit_view_class() -> JsValue;
+    #[link_name = "js:= (globalThis.__lazuliMergeView ??= class MergeView { constructor(h, sources, kinds) { this[\"@lazuli/view\"] = h; this.sources = sources; this.kinds = kinds; } })"]
+    fn merge_view_class() -> JsValue;
+    #[link_name = "js:= new $0($1)"]
+    fn new_omit(c: &JsValue, h: &JsValue) -> JsValue;
+    #[link_name = "js:= new $0($1, $2, $3)"]
+    fn new_merge(c: &JsValue, h: &JsValue, sources: &JsValue, kinds: &JsValue) -> JsValue;
+    #[link_name = "js:= ($0 !== null && typeof $0 === \"object\" && \"@lazuli/view\" in $0) ? $0[\"@lazuli/view\"] : $0"]
+    fn view_handle(v: &JsValue) -> JsValue;
+    #[link_name = "js:= new Map()"]
+    fn new_map() -> JsValue;
+    #[link_name = "js:= ($0.set($1, $2), undefined)"]
+    fn map_set(m: &JsValue, k: &JsValue, v: &JsValue);
+}
+fn omit_view_js(r: Obj<utils::OmitView>) -> JsValue { unsafe { new_omit(&omit_view_class(), &out(&Value::new(r))) } }
+fn merge_view_js(r: Obj<utils::MergeView>) -> JsValue {
+    let kinds = unsafe { new_array() };
+    for i in 0..r.kinds.len() { unsafe { push(&kinds, &JsValue::from_f64(r.kinds.get(i).unwrap_or(0) as f64)) } }
+    let sources = out(&Value::new(r.sources.clone()));
+    unsafe { new_merge(&merge_view_class(), &out(&Value::new(r)), &sources, &kinds) }
+}
+/// a source as the core takes it: a view record's JS object is the record again
+fn source_in(s: &JsValue) -> Value { val(&unsafe { view_handle(s) }) }
+#[wasm_bindgen(js_name = OmitView, constant)]
+pub fn omit_view_export() -> JsValue { unsafe { omit_view_class() } }
+#[wasm_bindgen(js_name = MergeView, constant)]
+pub fn merge_view_export() -> JsValue { unsafe { merge_view_class() } }
+/// `viewOf(o)`: the record behind a merge() or omit() proxy, else `undefined`
+#[wasm_bindgen(js_name = viewOf)]
+pub fn view_of(o: JsValue) -> Result<JsValue, JsValue> {
+    Ok(match rethrow(utils::viewOf(&val(&o)))? {
+        None => undef(),
+        Some(utils::ViewRecord::Omit(r)) => omit_view_js(r),
+        Some(utils::ViewRecord::Merge(r)) => merge_view_js(r),
+    })
+}
+#[wasm_bindgen(js_name = mergeView)]
+pub fn merge_view(o: JsValue) -> Result<JsValue, JsValue> { Ok(rethrow(utils::mergeView(&val(&o)))?.map(merge_view_js).unwrap_or(undef())) }
+#[wasm_bindgen(js_name = omitView)]
+pub fn omit_view(o: JsValue) -> Result<JsValue, JsValue> { Ok(rethrow(utils::omitView(&val(&o)))?.map(omit_view_js).unwrap_or(undef())) }
+/// `resolvedTable(o)`: a view's key → owning leaf table, as a `Map`, else `undefined`
+#[wasm_bindgen(js_name = resolvedTable)]
+pub fn resolved_table(o: JsValue) -> Result<JsValue, JsValue> {
+    let Some(t) = rethrow(utils::resolvedTable(&val(&o)))? else { return Ok(undef()) };
+    let m = unsafe { new_map() };
+    t.for_each(|k, leaf| unsafe { map_set(&m, &out(&k.to_value()), &out(&leaf.to_value())) });
+    Ok(m)
+}
+/// `sourceOwners(s, keys, owners)`: appends to the two arrays
+#[wasm_bindgen(js_name = sourceOwners)]
+pub fn source_owners(s: JsValue, keys: JsValue, owners: JsValue) -> Result<(), JsValue> {
+    let (mut ks, mut os) = (Vec::new(), Vec::new());
+    rethrow(obj_in(&s).and_then(|o| utils::sourceOwners(&o, &mut ks, &mut os)))?;
+    for (k, o) in ks.iter().zip(os.iter()) { unsafe { push(&keys, &out(&k.to_value())); push(&owners, &out(&o.to_value())) } }
+    Ok(())
+}
 #[wasm_bindgen(js_name = sourceKeys)]
 pub fn source_keys(s: JsValue, kind: u32) -> Result<JsValue, JsValue> {
-    let keys = rethrow(utils::sourceKeys(&val(&s), kind))?;
+    let keys = rethrow(utils::sourceKeys(&source_in(&s), kind))?;
     let arr = unsafe { new_array() };
     for k in keys { unsafe { push(&arr, &out(&k.to_value())) } }
     Ok(arr)
 }
 #[wasm_bindgen(js_name = sourceHas)]
 pub fn source_has(s: JsValue, kind: u32, key: JsValue) -> Result<bool, JsValue> {
-    rethrow(key_in(&key).and_then(|k| utils::sourceHas(&val(&s), kind, &k)))
+    rethrow(key_in(&key).and_then(|k| utils::sourceHas(&source_in(&s), kind, &k)))
 }
 #[wasm_bindgen(js_name = sourceGet)]
 pub fn source_get(s: JsValue, kind: u32, key: JsValue) -> Result<JsValue, JsValue> {
     let k = rethrow(key_in(&key))?;
-    rethrow(utils::sourceGet(&val(&s), kind, &k)).map(|v| out(&v))
+    rethrow(utils::sourceGet(&source_in(&s), kind, &k)).map(|v| out(&v))
 }
 #[wasm_bindgen(js_name = hasStaticKeys)]
 pub fn has_static_keys(o: JsValue) -> Result<bool, JsValue> { rethrow(obj_in(&o).and_then(|o| utils::hasStaticKeys(&o))) }

@@ -151,8 +151,13 @@ const ROUTER_TESTS = [
   ["lifecycle", "test/lifecycle.spec.ts"],
   ["routers/history", "test/integration.spec.ts"],
   ["index", "test/browser-history.spec.ts"],
-  // (phase 2a: the router's context and pending state; its createRouter tests still use Solid Router's factory)
-  ["routing,pending", "test/router.spec.ts"],
+  // (phase 2: the router itself on the port: its factory, components, context, pending state)
+  ["index,routing,pending", "test/router.spec.ts"],
+  ["index,routing,pending", "test/navigate-commit.spec.tsx"],
+  ["index,routing,pending", "test/navigate-relative.spec.tsx"],
+  ["index,routing,pending", "test/routes-disposal.spec.tsx"],
+  ["index,routing,pending", "test/param-reuse.spec.tsx"],
+  ["index,routing,pending", "test/is-routing.spec.tsx"],
 ];
 
 function router() {

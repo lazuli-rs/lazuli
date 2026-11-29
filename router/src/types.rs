@@ -128,8 +128,6 @@ pub enum LazyRouteChildren {
     Value(Value),
 }
 impl LazyRouteChildren {
-    /// its identity (a boundary per thunk)
-    pub fn key(&self) -> usize { match self { LazyRouteChildren::Rust(f) => f.addr(), LazyRouteChildren::Value(v) => { let mut h = std::collections::hash_map::DefaultHasher::new(); std::hash::Hash::hash(&port::Key::key(v), &mut h); std::hash::Hasher::finish(&h) as usize } } }
     /// `Promise.resolve(thunk())`, as definitions
     pub fn load(&self) -> R<port::Promise<RouteDefs>> {
         match self {

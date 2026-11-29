@@ -26,7 +26,9 @@ fn encodeSegment(s: &str) -> String {
 // matches until the table lands, which keeps the enclosing navigation transition pending.
 
 thread_local! {
-    static lazyBoundaries: RefCell<Vec<(usize, port::Obj<crate::types::LazyBoundary>)>> = const { RefCell::new(vec![]) };
+    // (the TS's WeakMap, keyed by the thunk's identity: a JS function's on the web, a Rust function's address)
+    static lazyBoundaries: port::Map<Value, port::Obj<crate::types::LazyBoundary>> = port::Map::new();
+    static rustLazyBoundaries: RefCell<Vec<(usize, port::Obj<crate::types::LazyBoundary>)>> = const { RefCell::new(vec![]) };
     // Module scope: boundary resolution is global, deterministic state (same thunk -> same routes). The counter is the
     // source of truth; the client mirrors it into a signal for subscription.
     static lazyTreeCounter: Cell<u64> = const { Cell::new(0) };
@@ -49,11 +51,20 @@ pub fn trackLazySubtrees() -> R<u64> {
 pub fn peekLazySubtrees() -> u64 { lazyTreeCounter.with(|c| c.get()) }
 
 fn getLazyBoundary(thunk: &crate::types::LazyRouteChildren) -> port::Obj<crate::types::LazyBoundary> {
-    let key = thunk.key();
-    if let Some(r) = lazyBoundaries.with(|b| b.borrow().iter().find(|(k, _)| *k == key).map(|(_, r)| r.clone())) { return r }
-    let record = port::Obj::new(crate::types::LazyBoundary { thunk: thunk.clone(), promise: RefCell::new(None), resolved: RefCell::new(None), error: RefCell::new(None), sweep: Cell::new(false) });
-    lazyBoundaries.with(|b| b.borrow_mut().push((key, record.clone())));
-    record
+    let make = || port::Obj::new(crate::types::LazyBoundary { thunk: thunk.clone(), promise: RefCell::new(None), resolved: RefCell::new(None), error: RefCell::new(None), sweep: Cell::new(false) });
+    match thunk {
+        crate::types::LazyRouteChildren::Value(v) => lazyBoundaries.with(|b| match b.get(v) {
+            Some(r) => r,
+            None => { let r = make(); b.set(v.clone(), r.clone()); r }
+        }),
+        crate::types::LazyRouteChildren::Rust(f) => {
+            let key = f.addr();
+            if let Some(r) = rustLazyBoundaries.with(|b| b.borrow().iter().find(|(k, _)| *k == key).map(|(_, r)| r.clone())) { return r }
+            let r = make();
+            rustLazyBoundaries.with(|b| b.borrow_mut().push((key, r.clone())));
+            r
+        }
+    }
 }
 
 /// What [`resolveLazySubtree`] gives: the routes once they are there, else the load in flight
@@ -597,12 +608,10 @@ pub fn createRouterContext(integration: RouterIntegration, branches: Func<dyn Fn
     // NotReadyError's source must be a reactive async node, not the raw promise: one reader per boundary for this
     // router's owner, so rejection is delivered through the graph's error channel and resolution wakes the parked
     // matches computation. `transparent`: the reader exists on the client only.
-    let lazyReaders: Rc<RefCell<Vec<(usize, lazuli::signals::signals::SourceAccessor)>>> = Rc::new(RefCell::new(vec![]));
+    let lazyReaders: port::Map<port::Obj<crate::types::LazyBoundary>, lazuli::signals::signals::SourceAccessor> = port::Map::new();
     let ro = routerOwner.clone();
     let readLazySubtree = Rc::new(move |record: &port::Obj<crate::types::LazyBoundary>| -> R<()> {
-        let id = Value::keyed(record.clone());
-        let key = { let mut h = std::collections::hash_map::DefaultHasher::new(); std::hash::Hash::hash(&port::Key::key(&id), &mut h); std::hash::Hasher::finish(&h) as usize };
-        let existing = lazyReaders.borrow().iter().find(|(k, _)| *k == key).map(|(_, r)| r.clone());
+        let existing = lazyReaders.get(record);
         let read = match existing {
             Some(r) => r,
             None => {
@@ -611,7 +620,7 @@ pub fn createRouterContext(integration: RouterIntegration, branches: Func<dyn Fn
                     LazyResolution::Resolved(_) => Value::undefined(),
                     LazyResolution::Pending(p) => Value::new(lazuli::signals::core::r#async::Flight::Promise(p.then_ok(|_| Ok(port::Next::Value(Value::undefined()))))),
                 }))), Some(&NodeOptions { transparent: true, name: Some("lazyRoutes".into()), ..Default::default() })))?;
-                lazyReaders.borrow_mut().push((key, r.clone()));
+                lazyReaders.set(record.clone(), r.clone());
                 r
             }
         };

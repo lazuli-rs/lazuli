@@ -2178,7 +2178,9 @@ dependencies = [
 name = "lazuli-router"
 version = "0.1.0"
 dependencies = [
+ "gcmodule",
  "lazuli",
+ "limonite-port",
 ]
 
 [[package]]

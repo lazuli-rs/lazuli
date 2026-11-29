@@ -1,7 +1,7 @@
 //! `resource(key, load)`: data a view shows, usually from a server function.
 //!
 //! ```text
-//! let todo = resource(move || ["todo/", &use_param("id").unwrap_or_default()].concat(),
+//! let todo = resource(move || ["todo/", &params().map(|p| p.id.to_string()).unwrap_or_default()].concat(),
 //!                     |key| get_todo(key[5..].parse().unwrap_or(0)));
 //! view! { <h2>{move || match todo.get() { Loaded::Ready(t) => t.title, Loaded::Loading => "…".into(), Loaded::Failed(e) => e }}</h2> }
 //! ```

@@ -6,7 +6,8 @@
 use lazuli::install::{enable_install, state, Install};
 use lazuli::platform::{os, permission, supports, Capability};
 use lazuli::{installed, lazy, native_only, platform, view, Value, R};
-use lazuli_router::{Route, Router, Routes, A};
+use lazuli_router::routes;
+use lazuli_router::types::RouteSectionProps;
 
 fn Home() -> R<Value> {
     view! {
@@ -64,44 +65,48 @@ fn status() -> String {
     }
 }
 
-pub fn app() -> R<Value> {
+/// The layout (header, nav, sidebar), on every page; the matched route in its content
+fn Layout(props: &RouteSectionProps) -> R<Value> {
+    let page = props.children.clone();
     view! {
         <div class="app">
-            <Router>
-                <header><span class="status">{status}</span></header>
-                <nav><A href="/">"Home"</A> <A href="/editor">"Editor"</A> <A href="/sync">"Folder sync"</A> <A href="/devices">"Devices"</A> <A href="/scanner" platform="handheld">"Scanner"</A></nav>
-                <aside class="sidebar">"Sidebar"</aside>
-                <main class="content">
-                    <Routes>
-                        <Route path="/" view={Home}/>
-                        <Route path="/editor" view={installed!(Editor, fallback = NeedsInstall)}/>
-                        <Route path="/sync" view={native_only!(FolderSync, fallback = GetTheApp)}/>
-                        <Route path="/devices" view={lazy!(Devices)} when={|| supports(Capability::Bluetooth)} fallback={NoBluetooth}/>
-                        <Route path="/scanner" view={Scanner} platform="handheld"/>
-                        <Route path="/*rest" view={NotFound} not_found/>
-                    </Routes>
-                </main>
-            </Router>
+            <header><span class="status">{status}</span></header>
+            <nav><a href={paths::root()}>"Home"</a> <a href={paths::editor()}>"Editor"</a> <a href={paths::sync()}>"Folder sync"</a> <a href={paths::devices()}>"Devices"</a> <a href="/scanner" platform="handheld">"Scanner"</a></nav>
+            <aside class="sidebar">"Sidebar"</aside>
+            <main class="content">{page}</main>
         </div>
     }
 }
+
+routes! {
+    Layout {
+        "/" => Home,
+        "/editor" => installed!(Editor, fallback = NeedsInstall),
+        "/sync" => native_only!(FolderSync, fallback = GetTheApp),
+        #[when(|| supports(Capability::Bluetooth))] #[fallback(NoBluetooth)] "/devices" => lazy!(Devices),
+        #[platform("handheld")] "/scanner" => Scanner,
+        #[not_found] "/*rest" => NotFound,
+    }
+}
+
+pub fn app() -> R<Value> { view! { <Router/> } }
 
 /// (the server) Only the data the page for `path` shows, and its status (an installed app's service worker asks:
 /// `x-lazuli-data`). This app's pages load none, so it is empty; the render finds the route, for the status.
 #[cfg(feature = "server")]
 pub fn page_data(path: &str) -> (u16, String) {
-    lazuli_router::set_location(path);
+    lazuli_router::app::set_request_url(path);
     let _ = lazuli::render_to_string(app);
-    (lazuli_router::status(), String::new())
+    (lazuli_router::app::status_of(path).unwrap_or(500), String::new())
 }
 /// (the server) The page for `path` and its HTTP status, or (`empty`) the app's page without content: what the
 /// installed app's service worker answers navigations with
 #[cfg(feature = "server")]
 pub fn page(path: &str, empty: bool) -> (u16, String) {
     let (status, body) = if empty { (200, String::new()) } else {
-        lazuli_router::set_location(path);
+        lazuli_router::app::set_request_url(path);
         let body = lazuli::render_to_string(app).unwrap_or_else(|e| format!("<pre>render failed: {e:?}</pre>"));
-        (lazuli_router::status(), body)
+        (lazuli_router::app::status_of(path).unwrap_or(500), body)
     };
     (status, format!("<!doctype html><html><head><meta charset=utf-8><title>Lazuli install</title></head><body><div id=app>{body}</div><script type=module src=/install.js></script></body></html>"))
 }

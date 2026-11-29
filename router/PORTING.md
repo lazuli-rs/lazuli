@@ -16,17 +16,18 @@ Gated: `client-navigation` 6/6, `pending-opt-in` 6/6, `claims.spec` 33/36 (its `
 are in the ledger), `factory.spec`'s three strategy tests, `scroll-restoration` 12/12; the strategies natively in
 `tests/preload.rs`. Blitz and the webview install the seam too (`blitz/tests/router.rs`: a click on a plain `<a href>`
 navigates and `aria-current` follows; the webview checked the same way hidden, `LAZULI_WEBVIEW_TEST`). Left from 2c:
-form submits' delegation, with phase 3's actions. **Phase 2d in progress:** `paths.ts`'s runtime (`src/paths.rs`:
-a node per path, `Router.paths`, the `HREF` brand that `navigate`, `useLinkState` and `Router.match` route by),
-`useBeforeLeave` (2a's, missed then), and route `search` schemas in `useSearchParams(path)`; gated: `claims.spec` 34/36,
-`factory.spec` 25/27 (Solid's own production build passes 25 too), `paths-base` 4/4, `base-trailing-slash` 4/4,
-`hash-history` 5/5. Next: `routes!` (decided with the user: Solid's config tree, with typed `paths`), then the apps.
-Apps still use the router in
-`src/legacy.rs` until phase 2d. The decision goes into
-`docs/DESIGN.md` with phase 2.
+form submits' delegation, with phase 3's actions.
 
-Lazuli's router is its own today (`src/lib.rs`, about 200 lines, in Solid Router 0.8's shape: `<Routes>`, `<Route>`,
-`<A>`). This plan replaces it with a port of **`@solidjs/router` 2.0.1** (github.com/solidjs/solid-router at
+**Phase 2d done:** `paths.ts`'s runtime (`src/paths.rs`: a node per path, `Router.paths`, the `HREF` brand that
+`navigate`, `useLinkState` and `Router.match` route by), `useBeforeLeave` (2a's, missed then), route `search`
+schemas in `useSearchParams(path)`; gated: `claims.spec` 34/36, `factory.spec` 25/27 (Solid's own production build
+passes 25 too), `paths-base` 4/4, `base-trailing-slash` 4/4, `hash-history` 5/5. Then `routes!` (decided with the
+user: Solid's config tree, with typed `paths`; `macros/src/routes.rs`, `src/app.rs`), and every app on the port:
+`examples/router`, `ssr`, `data`, `install` and the site, their checks passing in Chrome and Blitz. The old router
+(`legacy.rs`) is gone. Phase 3 (the data layer) is next. The decision is in `docs/DESIGN.md`.
+
+Lazuli's router was its own (about 200 lines, in Solid Router 0.8's shape: `<Routes>`, `<Route>`, `<A>`). This plan
+replaced it with a port of **`@solidjs/router` 2.0.1** (github.com/solidjs/solid-router at
 `7347290`, 2026-11-19), the router made for Solid 2.0, kept close to its source the way `lazuli-signals` keeps to
 `@solidjs/signals`. `signals/PORTING.md`'s conventions apply as they are: Solid's names and structure, `R<T>` for
 what can throw, `limonite-port`'s types rather than std's, and what must differ per target behind an indirection.

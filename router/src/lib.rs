@@ -1,10 +1,7 @@
-//! Lazuli's router. Apps use [`legacy`]'s (re-exported here): `<Router>`, `<Routes>`, `<Route>`, `<A>`, `use_param`.
-//! Solid Router 2.0 is being ported beside it, file by file, close to its source (PORTING.md). Phase 1 (matching and
-//! navigation) is done: `types`, `utils`, `routing`'s route tables, `lifecycle`, `routers::history`. In phase 2 the
-//! port takes legacy's place.
+//! Lazuli's router: Solid Router 2.0 ported close to its source (PORTING.md), file by file under Solid's names, and
+//! what Lazuli adds through its extension points: `routes!` (the route tree once, with typed `paths`: `app`), the
+//! renderer seam its links and clicks go through (`lazuli_universal::claims`), and the platforms' histories.
 #![allow(non_snake_case, non_upper_case_globals)]
-mod legacy;
-pub use legacy::*;
 /// `routes! { .. }`: the app's route tree (`app.rs`; the macro is lazuli-macros' `routes.rs`)
 pub use lazuli_macros::routes;
 #[doc(hidden)]

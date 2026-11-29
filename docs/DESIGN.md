@@ -146,10 +146,16 @@ crates (`dioxus-cli-opt` for asset optimization when a 0.8 release exists; it wa
   background. Installed, a typed URL gets only its data (`render_data_async`): the service worker asks the server for
   it and puts it in the app's page. `examples/data` (Chrome: a typed URL's data from the page, adopted; links load
   only theirs; installed, typed URLs rendered here with their data in one request, no page rendered by the server).
-* `router/` (lazuli-router): Solid Router's shape (`<Router>`, `<Routes>`, `<Route path="/todos/:id" view={..}/>`,
-  `<A href>`, `use_param`, `navigate`, `back`); the History API on the web (deep links), an in-app history natively.
-  `examples/router` checked in Chrome and Blitz. Lazy routes: `<Route view={lazy!(Page)}/>` (below). Not yet:
-  nested routes, route data.
+* `router/` (lazuli-router): Solid Router 2.0, ported close to its source (`router/PORTING.md`), its own tests run
+  against the port (`check.mjs router`). An app's routes are `routes! { Layout { "/" => Home, "/todos/:id" (id: int)
+  => lazy!(TodoPage), .. } }`: Solid's `createRouter({ routes })` config tree, once, giving the route definitions, a
+  `<Router/>` component and a typed `paths` module (`paths::todos(3)`; a params struct per route for `use_params`).
+  Links are plain `<a href>`: the renderer claims each (`lazuli_universal::claims`, on the DOM, a server's tree,
+  Blitz and the webview), and the router gives them `aria-current`/`data-active` and handles their clicks through
+  the renderer's root events. The History API on the web (deep links), an in-app history natively; scroll
+  restoration and link preloading (intent, tap, viewport, eager) on the web. `examples/router` checked in Chrome and
+  Blitz. Not yet: the data layer (`query`, `action`, forms: phase 3), the platforms' histories (Android's back,
+  deep links: phase 4).
 * Code splitting: `lazy!(Page)` is a component whose code loads on the web when it is first shown: `Page` and what
   only it reaches are a module of their own (`port::split!`, which the backend splits at; `router.Page.js` beside
   `router.js`). Natively it is `Page`. In `examples/router` (Chrome: the first page loads no chunk, each lazy route
@@ -160,7 +166,7 @@ crates (`dioxus-cli-opt` for asset optimization when a 0.8 release exists; it wa
   as it does the rest. `examples/ssr`'s todo page is one (Chrome: its chunk loads before hydrating, and its nodes
   are adopted). Not yet: `<link rel=modulepreload>` for them in the page's head (they load after the app's script).
 * `ssr/` (lazuli-ssr): server-side rendering. The universal renderer over an in-memory tree, serialized to HTML;
-  `lazuli::render_to_string(app)` with the facade's `ssr` feature (no Blitz). `lazuli_router::set_location(path)`
+  `lazuli::render_to_string(app)` with the facade's `ssr` feature (no Blitz). `lazuli_router::app::set_request_url(path)`
   picks the request's route. Hydration (the facade's `hydrate` feature, for the web client): the server writes a key
   on each template root (`data-hk`, its owner's next child id, as Solid 2 does) and marks each dynamic region
   (`<!--[-->..<!--]-->`); `mount` takes those nodes instead of making new ones, and a page that does not match is an
@@ -181,11 +187,11 @@ crates (`dioxus-cli-opt` for asset optimization when a 0.8 release exists; it wa
 * Platforms: which builds a part of an app is in, decided when it is compiled. An expression of names (`web`,
   `desktop`, `macos`, `windows`, `linux`, `android`, `ios`, `mobile`, `native`, and the app's own from its
   Cargo.toml's `[package.metadata.lazuli.platforms]`), `|`, `&`, `!`, parentheses and `cfg(..)`:
-  `platform="desktop | android"` on any element or component in `view!` (a link, a route: elsewhere they are not
-  there), `#[platform("..")]` on an item, `is_platform!("..")`, and `on!("..", Feature, fallback = Prompt)` (what
+  `platform="desktop | android"` on any element or component in `view!` (a link: elsewhere it is not there),
+  `#[platform("..")]` on a route in `routes!`, `#[platform("..")]` on an item, `is_platform!("..")`, and `on!("..", Feature, fallback = Prompt)` (what
   `native_only!` is). The web's server renders as `web`. lazuli-cli says which platform a build is for
-  (`lazuli_platform`); without it the target does. The router's `status()` is 404 for a path no route matches (a
-  route not on this platform) or the app's not-found route (`<Route .. not_found/>`), for a server to send.
+  (`lazuli_platform`); without it the target does. The router's `app::status_of(url)` is 404 for a path no route matches (a
+  route not on this platform) or the app's not-found route (`#[not_found]` in `routes!`), for a server to send.
   `examples/install`: a handheld-only page (an app-defined name) with no link, route or code on the web, its URL a 404.
 * Conditions checked when the app runs (`lazuli::platform`): `supports(Capability::Bluetooth)` (on the web the
   browser's own feature: `navigator.bluetooth`, ...; natively what a plugin `provide`s), `permission(..)` (a signal:

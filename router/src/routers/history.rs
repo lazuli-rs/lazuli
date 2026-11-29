@@ -8,7 +8,9 @@ use crate::types::{HistoryNotify, HistoryValue, LocationChange, RouterUtilsParti
 #[cfg(limonite)]
 use crate::types::{BeforeLeaveSlot, NavigateOptions, NavigateTo};
 use lazuli::signals::core::R;
-use port::{set_timeout, Func, RegExp, Thrown, TypeError};
+use port::{set_timeout, Func, RegExp};
+#[cfg(not(limonite))]
+use port::{Thrown, TypeError};
 #[cfg(limonite)]
 use port::{decode_uri_component, Value};
 use std::cell::{Cell, RefCell};

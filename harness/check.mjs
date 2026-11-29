@@ -37,7 +37,7 @@ const ci = !!process.env.GITHUB_ACTIONS;
 const testEnv = process.env.CHECK_TARGET_DIR ? { CARGO_TARGET_DIR: path.resolve(process.env.CHECK_TARGET_DIR) } : {};
 
 // Crates whose `cargo test` checks something (the others are built by the examples)
-const CRATES = ["signals", "universal", "facade", "server", "blitz"];
+const CRATES = ["signals", "universal", "facade", "router", "server", "blitz"];
 // Examples whose web-check.mjs builds with `lazuli build` itself
 const SELF_BUILT = new Set(["install", "data", "styled", "daisy"]);
 // Solid's suite: the pinned commit (Solid 2.0.4); what may fail is listed in harness/solid-suite

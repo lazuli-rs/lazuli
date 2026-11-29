@@ -166,8 +166,8 @@ pub fn For<T: SignalValue>(each: Rc<dyn Fn() -> Vec<T>>, #[prop(optional)] key: 
 
 // ---- lazy components: a component whose code loads (on the web) when it is first shown
 
-/// A component loaded on first use: `lazy!(Page)`, a component's children (`<Route view={lazy!(Page)}/>`, or a child:
-/// `{lazy!(Widget)}`).
+/// A component loaded on first use: `lazy!(Page)`, a component's children (a route's `=> lazy!(Page)` in `routes!`, or
+/// a child: `{lazy!(Widget)}`).
 /// On the web `Page` and what only it reaches are a chunk of their own (`port::split!`), loaded the first time the
 /// view is shown: it shows nothing until then, then `Page`. Natively it is `Page`.
 #[macro_export]

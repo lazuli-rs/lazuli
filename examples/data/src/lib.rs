@@ -4,7 +4,9 @@
 #![allow(non_snake_case)]
 pub mod api;
 use lazuli::{view, For, Item, Value, R};
-use lazuli_router::{use_param, Route, Router, Routes, A};
+use lazuli_router::app::use_params;
+use lazuli_router::routes;
+use lazuli_router::types::RouteSectionProps;
 use lazuli_server::{resource, Loaded};
 
 fn Home() -> R<Value> {
@@ -21,7 +23,8 @@ fn Home() -> R<Value> {
 
 fn TodoPage() -> R<Value> {
     // (a reactive key: moving from /todos/1 to /todos/2 keeps this page and loads the new todo)
-    let todo = resource(move || ["todo/", &use_param("id").unwrap_or_default()].concat(), |k: String| api::get_todo(k[5..].parse().unwrap_or(0)));
+    let params = use_params::<paths::TodosParams>()?;
+    let todo = resource(move || ["todo/", &params().map(|p| p.id.to_string()).unwrap_or_default()].concat(), |k: String| api::get_todo(k[5..].parse().unwrap_or(0)));
     view! {
         <section>
             <h2 class="title">{move || match todo.get() { Loaded::Loading => "…".to_string(), Loaded::Ready(t) => t.title, Loaded::Failed(e) => ["error: ", &e].concat() }}</h2>
@@ -42,29 +45,32 @@ fn InstallBar() -> R<Value> {
     }
 }
 
-pub fn app() -> R<Value> {
+fn Layout(props: &RouteSectionProps) -> R<Value> {
+    let page = props.children.clone();
     view! {
         <div class="app">
             {InstallBar()}
-            <Router>
-                <nav><A href="/">"Todos"</A> <A href="/todos/1">"One"</A> <A href="/todos/2">"Two"</A> <A href="/todos/3">"Three"</A> <A href="/todos/9">"Nine"</A></nav>
-                <main>
-                    <Routes>
-                        <Route path="/" view={Home}/>
-                        <Route path="/todos/:id" view={TodoPage}/>
-                    </Routes>
-                </main>
-            </Router>
+            <nav><a href={paths::root()}>"Todos"</a> <a href={paths::todos(1)}>"One"</a> <a href={paths::todos(2)}>"Two"</a> <a href={paths::todos(3)}>"Three"</a> <a href={paths::todos(9)}>"Nine"</a></nav>
+            <main>{page}</main>
         </div>
     }
 }
 
+routes! {
+    Layout {
+        "/" => Home,
+        "/todos/:id" (id: int) => TodoPage,
+    }
+}
+
+pub fn app() -> R<Value> { view! { <Router/> } }
+
 /// (the server) The page for `path`, rendered with its data, and its status
 #[cfg(feature = "server")]
 pub async fn page(path: &str) -> (u16, String) {
-    lazuli_router::set_location(path);
+    lazuli_router::app::set_request_url(path);
     let body = lazuli::render_to_string_async(app).await.unwrap_or_else(|e| format!("<pre>render failed: {e:?}</pre>"));
-    (lazuli_router::status(), shell(&body))
+    (lazuli_router::app::status_of(path).unwrap_or(500), shell(&body))
 }
 /// (the server) The app's page around `body` (empty: what an installed app's service worker keeps)
 #[cfg(feature = "server")]
@@ -75,7 +81,7 @@ pub fn shell(body: &str) -> String {
 /// for it (`x-lazuli-data`), and puts it in the page it has
 #[cfg(feature = "server")]
 pub async fn page_data(path: &str) -> (u16, String) {
-    lazuli_router::set_location(path);
+    lazuli_router::app::set_request_url(path);
     let data = lazuli::render_data_async(app).await.unwrap_or_default();
-    (lazuli_router::status(), data)
+    (lazuli_router::app::status_of(path).unwrap_or(500), data)
 }

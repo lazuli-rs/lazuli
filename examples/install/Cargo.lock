@@ -2173,6 +2173,7 @@ version = "0.1.0"
 dependencies = [
  "gcmodule",
  "lazuli",
+ "lazuli-macros",
  "limonite-port",
 ]
 

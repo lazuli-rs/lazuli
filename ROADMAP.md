@@ -16,8 +16,8 @@ behind the framework; Limonite's own roadmap is in the limonite repository.
 * **Nested routes.** A parent route carrying a section's layout (navigation, footer, theme), its children rendered
   inside it. The site's `/limonite` section does this today by checking the location.
 * **Base paths.** Apps served under a path, as a GitHub project site is (`<user>.github.io/<repo>/`): a `base` setting
-  that the page's asset links, the router, `<A>` links, the static export and the service worker all respect (Dioxus
-  calls it `base_path`). Sites at a domain's root, like lazuli-rs.github.io, don't need it.
+  that the page's asset links, the router (it has Solid's `base`), the static export and the service worker all respect
+  (Dioxus calls it `base_path`). Sites at a domain's root, like lazuli-rs.github.io, don't need it.
 * **Page data as files in static builds.** A page's `resource` data is in its pre-rendered HTML, but navigating in the
   app asks a server function for the next page's data, and a static host has none. `lazuli build --static` would save
   each page's data beside it (the server already serves it alone, for the service worker), and the client would fetch

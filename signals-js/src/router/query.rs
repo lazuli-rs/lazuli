@@ -53,7 +53,7 @@ fn keys_of(k: &JsValue) -> Option<Vec<String>> {
 
 /// The cache's hydration is Solid's (installed with the first query)
 fn install() {
-    thread_local! { static DONE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
+    port::thread_local! { static DONE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
     if DONE.with(|d| d.replace(true)) { return }
     q::setHydration(Some(q::Hydration {
         isHydrating: Rc::new(|| unsafe { solid_hydrating() }),

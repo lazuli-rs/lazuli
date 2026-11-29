@@ -40,7 +40,7 @@ impl<T> Copy for Resource<T> {}
 
 type Read = Rc<dyn std::any::Any>;
 struct Slot { gen: u32, read: Option<Read> }
-thread_local! {
+port::thread_local! {
     static TABLE: std::cell::RefCell<Vec<Slot>> = const { std::cell::RefCell::new(Vec::new()) };
     static FREE: std::cell::RefCell<Vec<u32>> = const { std::cell::RefCell::new(Vec::new()) };
 }

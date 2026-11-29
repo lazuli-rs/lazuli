@@ -18,7 +18,7 @@ pub trait SignalValue: Clone + PartialEq + 'static {}
 impl<T: Clone + PartialEq + 'static> SignalValue for T {}
 
 struct Slot { gen: u32, entry: Option<(SourceAccessor, Setter)> }
-thread_local! {
+port::thread_local! {
     static TABLE: RefCell<Vec<Slot>> = const { RefCell::new(Vec::new()) };
     static FREE: RefCell<Vec<u32>> = const { RefCell::new(Vec::new()) };
 }

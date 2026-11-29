@@ -38,7 +38,7 @@ pub async fn call<T: DeserializeOwned>(method: &str, path: String, query: Option
     decode(status, &body)
 }
 
-thread_local! {
+port::thread_local! {
     /// the keys the last response said to revalidate (`X-Revalidate`), for the query or action that called it
     static REVALIDATE: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
 }

@@ -74,7 +74,7 @@ unsafe extern "C" {
     fn turn_into(boxed: &JsValue, error: &JsValue, rust: &JsValue);
 }
 fn upgrade_fn() -> JsValue {
-    thread_local! { static F: Slot<Option<JsValue>> = Slot::new(None); }
+    port::thread_local! { static F: Slot<Option<JsValue>> = Slot::new(None); }
     if let Some(f) = F.with(|f| f.get()) { return f }
     let f = Closure::<dyn Fn(JsValue)>::new(|e: JsValue| {
         if !unsafe { is_rust_box(&e) } { return }
@@ -94,7 +94,7 @@ pub fn remember(v: &Value, j: &JsValue) { CONV.with(|m| m.set(v.clone(), JsAny(r
 pub fn node_js(n: &N) -> JsValue { unsafe { core::mem::transmute_copy::<N, JsValue>(n) } }
 pub fn node_of(v: &JsValue) -> N { unsafe { core::mem::transmute_copy::<JsValue, N>(v) } }
 
-thread_local! {
+port::thread_local! {
     /// the same Rust error crosses as the same JS object every time
     static ERRORS: WeakMap<Thrown, Value> = WeakMap::new();
     static CLASSES: Slot<Option<JsValue>> = Slot::new(None);
@@ -200,7 +200,7 @@ unsafe extern "C" {
 /// Whether the core was built with its development tier (`createContext(undefined)` remembers the explicit
 /// `undefined` only there)
 pub fn dev() -> bool {
-    thread_local! { static DEV: Cell<Option<bool>> = Cell::new(None); }
+    port::thread_local! { static DEV: Cell<Option<bool>> = Cell::new(None); }
     DEV.with(|d| match d.get() { Some(b) => b, None => {
         let b = lazuli_signals::core::context::createContext(Some(Value::undefined()), None)._undefinedDefault;
         d.set(Some(b));

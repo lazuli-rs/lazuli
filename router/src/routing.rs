@@ -11,7 +11,7 @@ use std::rc::Rc;
 // "@") literal, matching how browsers report them in `location.pathname`. Non-ASCII characters (eg. CJK paths) are
 // still percent-encoded exactly as before, since browsers encode those too.
 fn encodeSegment(s: &str) -> String {
-    thread_local! { static PCHAR: RegExp = RegExp::new("%(2B|40|3A|24|26|2C|3B|3D)", "g").expect("routing.rs: encodeSegment's expression"); }
+    port::thread_local! { static PCHAR: RegExp = RegExp::new("%(2B|40|3A|24|26|2C|3B|3D)", "g").expect("routing.rs: encodeSegment's expression"); }
     PCHAR.with(|re| re.replace_with(&encode_uri_component(s), |m| decode_uri_component(m.as_str()).unwrap_or_else(|_| m.as_str().to_string())))
 }
 
@@ -25,7 +25,7 @@ fn encodeSegment(s: &str) -> String {
 // `branches()` consumer recompiles: matches, params, and route states all react. The placeholder parks the router's
 // matches until the table lands, which keeps the enclosing navigation transition pending.
 
-thread_local! {
+port::thread_local! {
     // (the TS's WeakMap, keyed by the thunk's identity: a JS function's on the web, a Rust function's address)
     static lazyBoundaries: port::Map<Value, port::Obj<crate::types::LazyBoundary>> = port::Map::new();
     static rustLazyBoundaries: RefCell<Vec<(usize, port::Obj<crate::types::LazyBoundary>)>> = const { RefCell::new(vec![]) };
@@ -277,7 +277,7 @@ pub fn resolveLocationWrite(headed: &LocationChange, next: &LocationWrite) -> R<
     Ok(Some(LocationChange { value, replace: next.replace, scroll: next.scroll, state: next.state.clone(), rawPath: next.rawPath.clone(), _navigation: next._navigation, _id: None }))
 }
 
-thread_local! {
+port::thread_local! {
     static ROUTER_CONTEXT: Context = createContext(None, Some("RouterContext".into()));
     static ROUTE_CONTEXT: Context = createContext(None, Some("RouteContext".into()));
 }
@@ -304,7 +304,7 @@ pub fn useInRouter() -> R<bool> {
     Ok(useOptionalContext(&RouterContextObj()).is_some())
 }
 
-thread_local! { static TempRoute: RefCell<Option<RouteContext>> = const { RefCell::new(None) }; }
+port::thread_local! { static TempRoute: RefCell<Option<RouteContext>> = const { RefCell::new(None) }; }
 /// `useRoute()`
 pub fn useRoute() -> R<RouteContext> {
     if let Some(r) = TempRoute.with(|t| t.borrow().clone()) { return Ok(r) }
@@ -514,7 +514,7 @@ fn paramsObject(p: &Params) -> Object {
     o
 }
 
-thread_local! {
+port::thread_local! {
     static preloadIntent: Cell<Option<Intent>> = const { Cell::new(None) };
     static inPreloadFn: Cell<bool> = const { Cell::new(false) };
 }
@@ -591,7 +591,7 @@ pub(crate) fn leaveApp(href: &str) -> R<()> {
 
 /// The response a server render writes a redirect into (`302` and `Location`): lazuli-server installs it
 pub type ServerRedirect = Rc<dyn Fn(&str) -> R<()>>;
-thread_local! { static SERVER_REDIRECT: RefCell<Option<ServerRedirect>> = const { RefCell::new(None) }; }
+port::thread_local! { static SERVER_REDIRECT: RefCell<Option<ServerRedirect>> = const { RefCell::new(None) }; }
 /// (a server rendering a request) where a navigation during the render is recorded as the response's redirect
 pub fn set_server_redirect(f: Option<ServerRedirect>) { SERVER_REDIRECT.with(|s| *s.borrow_mut() = f) }
 

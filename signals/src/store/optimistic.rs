@@ -99,7 +99,7 @@ pub struct CarrierRecord {
 #[derive(Clone)]
 pub struct Placed(pub Tx, pub Value);
 
-thread_local! {
+port::thread_local! {
     /// S2 — a target's guess carriers, one per lane (per action): `$PATCH` slot nodes whose lane value is the user's
     /// draft, the keys it changed recorded (`wk`, `del`; a keyed list's rows as written and removed keys with it).
     /// Oldest first; a carrier that is no lane's is dropped (`sweepOverlaid`). Off the target (a plain store carries
@@ -1439,7 +1439,7 @@ pub fn createOptimisticStore_seeded(f: DraftFn, seed: &Object, options: Option<P
 /// The module's load: `GlobalQueue._echoes`, `_slotDirty`, `_slotRerun`, `_slotMerge`, `_laneRebase`, and
 /// `installOptHooks({..})`, in the TypeScript's order (run once).
 pub fn install() {
-    thread_local! { static INSTALLED: Cell<bool> = const { Cell::new(false) }; }
+    port::thread_local! { static INSTALLED: Cell<bool> = const { Cell::new(false) }; }
     if INSTALLED.get() { return }
     INSTALLED.set(true);
     GlobalQueue__echoes.set(Some(Func::from_rc(Rc::new(GlobalQueue_echoes) as Rc<dyn Fn(&Value, &Value) -> R<bool>>)));

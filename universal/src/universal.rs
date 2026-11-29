@@ -190,7 +190,7 @@ fn named(options: Option<&RendererEffectOptions>, fallback: &str) -> Option<Rend
     }
 }
 
-thread_local! {
+port::thread_local! {
     // const INNER_OWNED = {};
     static INNER_OWNED_: Value = Object::new().to_value();
 }

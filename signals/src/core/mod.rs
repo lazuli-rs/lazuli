@@ -25,7 +25,7 @@ pub mod dev;
 
 use port::{Slot, Thrown};
 use std::cell::Cell;
-use std::thread::LocalKey;
+use port::LocalKey;
 
 /// What a function that can `throw` returns
 pub type R<T> = Result<T, Thrown>;

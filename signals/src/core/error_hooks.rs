@@ -29,7 +29,7 @@ pub struct ClientErrorsConfig {
     pub onError: Option<ClientErrorHook>,
 }
 
-thread_local! {
+port::thread_local! {
     pub static ambientHook: Slot<Option<ClientErrorHook>> = const { Slot::new(None) };
     pub static reported: WeakSet<Thrown> = WeakSet::new();
 }

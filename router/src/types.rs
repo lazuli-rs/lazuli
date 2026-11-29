@@ -403,7 +403,7 @@ pub struct JsConversions {
     /// a lazy subtree's thunk called, and what it resolves to as definitions
     pub lazyChildren: Rc<dyn Fn(&Value) -> R<port::Promise<RouteDefs>>>,
 }
-thread_local! { static JS: std::cell::RefCell<Option<Rc<JsConversions>>> = const { std::cell::RefCell::new(None) }; }
+port::thread_local! { static JS: std::cell::RefCell<Option<Rc<JsConversions>>> = const { std::cell::RefCell::new(None) }; }
 /// (the JS edge) how props, preload arguments and locations look to JS
 pub fn set_js_conversions(c: JsConversions) { JS.with(|j| *j.borrow_mut() = Some(Rc::new(c))) }
 pub fn js_conversions() -> Option<Rc<JsConversions>> { JS.with(|j| j.borrow().clone()) }

@@ -40,7 +40,7 @@ fn storeTarget(store: &Value) -> R<Option<Obj<StoreTarget>>> {
     match Object::from_value(store) { Some(o) => Ok(asTarget(&o.get(&TARGET_KEY())?)), None => Ok(None) }
 }
 
-thread_local! {
+port::thread_local! {
     /// Marks declared outside a transaction: released at the next seam.
     static ambient: Array<Marked> = Array::new();
     static INSTALLED: Cell<bool> = const { Cell::new(false) };

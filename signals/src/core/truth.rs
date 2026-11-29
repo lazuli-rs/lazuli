@@ -11,7 +11,7 @@ use super::types::N;
 use super::R;
 use port::{Obj, Thrown, Value, WeakMap};
 
-thread_local! {
+port::thread_local! {
     /// A guess its lane has not revealed yet (F-6): moves to `_value` at the reveal (lanes.ts `reveal`).
     pub static covers: WeakMap<N, Value> = WeakMap::new();
 }

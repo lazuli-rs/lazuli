@@ -41,7 +41,7 @@ fn Repeat(times: u32, children: Rc<dyn Fn(u32) -> R<Value>>) -> R<Value> {
     Ok(lazuli::flow::fragment(parts))
 }
 
-thread_local! { static PICKED: std::cell::Cell<u32> = const { std::cell::Cell::new(0) }; }
+port::thread_local! { static PICKED: std::cell::Cell<u32> = const { std::cell::Cell::new(0) }; }
 
 fn app() -> R<Value> {
     let n = signal(1u32);

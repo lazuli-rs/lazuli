@@ -28,7 +28,7 @@ pub struct RouterHistory {
 
 /// What scrolls to a `#hash` natively: a renderer that can installs it (`(hash, fallbackTop)`)
 pub type Scroller = Rc<dyn Fn(&str, bool)>;
-thread_local! { static SCROLLER: RefCell<Option<Scroller>> = const { RefCell::new(None) }; }
+port::thread_local! { static SCROLLER: RefCell<Option<Scroller>> = const { RefCell::new(None) }; }
 /// (natively) what scrolls the page to a `#hash` (with `fallbackTop`, to the top when no element has that id)
 pub fn set_scroller(f: Scroller) { SCROLLER.with(|s| *s.borrow_mut() = Some(f)) }
 
@@ -81,7 +81,7 @@ pub(crate) mod browser {
 // always-on (a couple of history.state writes) so blocking stays exact no matter when the first guard subscribes,
 // while the guard machinery itself lives behind the lazy `beforeLeave` slot.
 
-thread_local! { static depth: Cell<Option<f64>> = const { Cell::new(None) }; }
+port::thread_local! { static depth: Cell<Option<f64>> = const { Cell::new(None) }; }
 
 /// `saveCurrentDepth()`
 #[cfg(limonite)]
@@ -183,7 +183,7 @@ pub fn browserHistory() -> R<RouterHistory> {
 
 /// `hashParser(str)`
 pub fn hashParser(s: &str) -> R<String> {
-    thread_local! { static TO_HASH: RegExp = RegExp::new("^.*?#", "").expect("history.rs: hashParser's expression"); }
+    port::thread_local! { static TO_HASH: RegExp = RegExp::new("^.*?#", "").expect("history.rs: hashParser's expression"); }
     let to = TO_HASH.with(|re| re.replace(s, ""));
     // Hash-only hrefs like `#foo` from plain anchors will come in as `/#foo` whereas a link to `/foo` will be
     // `/#/foo`. Check if the to starts with a `/` and if not append it as a hash to the current path so we can handle

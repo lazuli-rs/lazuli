@@ -78,8 +78,9 @@ into Info.plist and AndroidManifest.xml; a host reports a URL the app was opened
 `lazuli_universal::claims` (`app_opened`, `app_back`), and Lazuli's runtime (`app.rs`) navigates its in-app history
 (`deep_link_path`: `myapp://todos/3` is `/todos/3`). Checked on macOS hidden (`LAZULI_OPENED_URL`: opened at the
 link's page, back goes home, back at the root leaves); in the iOS simulator the scheme is registered (iOS asks "Open
-in …?" for it, which a headless run can't answer); on Android blocked by Android's 128 thread-local keys, which
-Lazuli's statics now exceed (a port request to Limonite: one key for all of them).
+in …?" for it, which a headless run can't answer); on the Android emulator end to end: a link while the app runs
+opens its page, back goes back and at the root leaves the app, a link that starts the app opens at its page. (Android
+needed every `thread_local!` to be port's, one key for all of them: its libc allows 128.)
 
 Lazuli's router was its own (about 200 lines, in Solid Router 0.8's shape: `<Routes>`, `<Route>`, `<A>`). This plan
 replaced it with a port of **`@solidjs/router` 2.0.1** (github.com/solidjs/solid-router at

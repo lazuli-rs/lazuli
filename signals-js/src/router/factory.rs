@@ -231,7 +231,7 @@ pub fn use_params() -> Result<JsValue, JsValue> { Ok(out(&rethrow(r::useParams()
 #[wasm_bindgen(js_name = useIsRouting)]
 pub fn use_is_routing() -> Result<JsValue, JsValue> {
     // (one state per router, so one JS function for it: the port's `routingState` returns the same function)
-    thread_local! { static SEEN: std::cell::RefCell<Vec<(Func<dyn Fn() -> crate::web::R<bool>>, JsValue)>> = const { std::cell::RefCell::new(Vec::new()) }; }
+    port::thread_local! { static SEEN: std::cell::RefCell<Vec<(Func<dyn Fn() -> crate::web::R<bool>>, JsValue)>> = const { std::cell::RefCell::new(Vec::new()) }; }
     let f = rethrow(r::useIsRouting())?;
     if let Some(j) = SEEN.with(|m| m.borrow().iter().find(|(g, _)| g.addr() == f.addr()).map(|(_, j)| j.clone())) { return Ok(j) }
     let g = f.clone();
@@ -324,7 +324,7 @@ pub fn pending_links() -> JsValue { unsafe { pending_links_marker() } }
 
 // ---- link preload strategies (preload.ts)
 
-thread_local! { static STRATEGIES: std::cell::RefCell<Vec<lazuli_router::types::LinkPreload>> = const { std::cell::RefCell::new(Vec::new()) }; }
+port::thread_local! { static STRATEGIES: std::cell::RefCell<Vec<lazuli_router::types::LinkPreload>> = const { std::cell::RefCell::new(Vec::new()) }; }
 fn strategy_js(s: lazuli_router::types::LinkPreload) -> JsValue {
     let i = STRATEGIES.with(|v| { let mut v = v.borrow_mut(); v.push(s); v.len() - 1 });
     unsafe { strategy_marker(i as f64) }

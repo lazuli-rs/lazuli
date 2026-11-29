@@ -72,7 +72,7 @@ fn heldArg(n: u32) -> Option<Value> { (n != 0).then(|| Value::with_eq(n)) }
 
 // ---- module load: `init`
 
-thread_local! { static INITIALIZED: Cell<bool> = const { Cell::new(false) }; }
+port::thread_local! { static INITIALIZED: Cell<bool> = const { Cell::new(false) }; }
 /// `import "./lanes.js"` for its install: natively a call. In the JS output the call is kept only when the program
 /// uses something else of that module, as a bundler keeps a module (limonite `js:weak`).
 macro_rules! imported {
@@ -172,7 +172,7 @@ pub const REACTIVE_WRITE_IN_OWNED_SCOPE_REFRESH_MESSAGE: &str = concat!(
     "Move the invalidation outside pure computation."
 );
 
-thread_local! {
+port::thread_local! {
     pub static tracking: Cell<bool> = const { Cell::new(false) };
     pub static stale: Cell<bool> = const { Cell::new(false) };
     pub static context: Slot<Option<N>> = const { Slot::new(None) };
@@ -817,7 +817,7 @@ pub fn ext(el: &N) -> Obj<NodeExtension> {
     x
 }
 
-thread_local! {
+port::thread_local! {
     /// The pass whose plain read made this flush adopt a hold: a window it then opens can give the hold back (#4777).
     pub static adopter: Slot<Option<N>> = const { Slot::new(None) };
 }
@@ -897,7 +897,7 @@ fn hasDep(c: &N, f: &dyn Fn(&N) -> bool, tail: Option<&L>) -> bool {
     false
 }
 
-thread_local! {
+port::thread_local! {
     /// A staging a verdict pass reads for the first time is content it opens (D-25, S-46, #4806). Read as truthy.
     static fresh: Cell<bool> = const { Cell::new(false) };
 }
@@ -973,7 +973,7 @@ pub fn createEffectNode(f: ComputeFn, effectFn: EffectFn, errorFn: Option<ErrorF
     Ok(selfN)
 }
 
-thread_local! {
+port::thread_local! {
     /// The shared effect status notifier, installed by effect.ts.
     pub static effectStatusNotify: Slot<Option<StatusNotify>> = const { Slot::new(None) };
 }
@@ -1036,7 +1036,7 @@ pub fn signal(v: Value, options: Option<&NodeOptions>) -> N {
 
 /// The default comparator: `a === b`.
 pub fn isEqual(a: &Value, b: &Value) -> bool { a.strict_eq(b) }
-thread_local! {
+port::thread_local! {
     static IS_EQUAL: EqualsFn = Func::from_rc(Rc::new(|a: &Value, b: &Value| Ok(isEqual(a, b))) as Rc<dyn Fn(&Value, &Value) -> R<bool>>);
 }
 /// `isEqual` as the function value nodes hold (`el._equals === isEqual`)
@@ -1062,13 +1062,13 @@ pub fn slotSignal(v: Value, equals: EqualsFn, host: Value, key: Value, acc: bool
     s
 }
 
-thread_local! {
+port::thread_local! {
     /// The verdict windows' read, set while a window is open.
     pub static verdict: Slot<Option<VerdictFn>> = const { Slot::new(None) };
 }
 pub fn setVerdict(f: Option<VerdictFn>) { verdict.set(f) }
 
-thread_local! {
+port::thread_local! {
     /// Dev: when set to a component name, a reactive read outside a nested tracking scope warns.
     pub static strictRead: Slot<StrictRead> = const { Slot::new(None) };
     /// Dev: the label a plain `untrack` keeps from its strict scope (D-23).
@@ -1079,14 +1079,14 @@ thread_local! {
 }
 pub fn enterCallback() { callbackDepth.set(callbackDepth.get() + 1) }
 pub fn exitCallback() { callbackDepth.set(callbackDepth.get() - 1) }
-thread_local! {
+port::thread_local! {
     /// Dev: > 0 while teardown runs cleanups: the owned-scope guard stands down (#4165). dev.ts resets it.
     pub static disposalDepth: Cell<i32> = const { Cell::new(0) };
 }
 pub fn enterDisposal() { disposalDepth.set(disposalDepth.get() + 1) }
 pub fn exitDisposal() { disposalDepth.set(disposalDepth.get() - 1) }
 pub fn resetDisposalDepth() { disposalDepth.set(0) }
-thread_local! {
+port::thread_local! {
     /// Dev: the event current when the strict-read window opened, or `ANY_EVENT` (#4235). `None` is `null`; initially
     /// `undefined` in TS (only read while `strictRead` is set, which sets it).
     pub static strictReadEvent: Slot<Option<Value>> = const { Slot::new(None) };
@@ -1165,7 +1165,7 @@ pub fn untrack<T>(f: impl FnOnce() -> R<T>, strictReadLabel: Option<StrictRead>)
     r
 }
 
-thread_local! {
+port::thread_local! {
     /// > 0 while `runRefCallback` runs: a ref born into a held node's hold may read its staging (#4767, F-7).
     static refCallbackDepth: Cell<i32> = const { Cell::new(0) };
 }
@@ -1195,7 +1195,7 @@ pub fn runRefCallback(f: impl FnOnce() -> R<()>) -> R<()> {
     r
 }
 
-thread_local! {
+port::thread_local! {
     /// A bookkeeping read on behalf of no node: no re-run link (#3528), no transaction entry (#3540).
     pub static spectating: Cell<bool> = const { Cell::new(false) };
 }
@@ -1239,7 +1239,7 @@ pub fn readerSeesCommitted(el: &N, c: Option<&N>) -> bool {
     match c { None => true, Some(c) => el._pendingValue.with(|p| p.is_none()) || hasC(c, CONFIG_CHILDREN_FORBIDDEN) }
 }
 
-thread_local! {
+port::thread_local! {
     /// Set when a node is staged outside a flush, cleared when a flush begins (F-10).
     pub static unflushedStaged: Cell<bool> = const { Cell::new(false) };
 }
@@ -1273,7 +1273,7 @@ pub fn stashFlushed(el: &N) {
         unflushedStaged.set(true);
     }
 }
-thread_local! {
+port::thread_local! {
     static promotedWrites: Array<N> = Array::new();
 }
 /// A derivation served the committed value because of an unflushed write runs again in the flush that carries it
@@ -1689,7 +1689,7 @@ fn takeSnapshot(el: &N, value: Value) {
     snapshotSources.get().expect("snapshot capture is active").add(el.clone());
 }
 
-thread_local! {
+port::thread_local! {
     /// Called before every signal or store write while set (the server-components client).
     pub static writeHook: Slot<Option<WriteHook>> = const { Slot::new(None) };
 }

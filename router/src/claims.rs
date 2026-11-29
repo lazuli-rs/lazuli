@@ -35,7 +35,7 @@ pub type LinksPlugin = Rc<dyn Fn(&RouterContext, &str) -> R<LinksPluginState>>;
 
 // Claimed forms are handed to this slot instead of the claims importing the action module: the action side installs
 // it (phase 3), where form `aria-busy` state lives.
-thread_local! { static formClaim: RefCell<Option<Rc<dyn Fn(&Element) -> R<()>>>> = const { RefCell::new(None) }; }
+port::thread_local! { static formClaim: RefCell<Option<Rc<dyn Fn(&Element) -> R<()>>>> = const { RefCell::new(None) }; }
 pub fn setFormClaimHandler(handler: Option<Rc<dyn Fn(&Element) -> R<()>>>) { formClaim.with(|f| *f.borrow_mut() = handler) }
 
 /// A link's attributes, what `managedLinkUrl` decides on

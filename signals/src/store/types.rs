@@ -67,7 +67,7 @@ pub struct ProjectionOptions {
 // `NoFn<T>` (`T extends Function ? never : T`) and `NoArray<T>` (rejects array roots on the seedless derived form):
 // type-level only (@internal), no Rust item: the Value-level API checks at run time where Solid's types did.
 
-thread_local! {
+port::thread_local! {
     /// `$TRACK`: a brand key the proxy answers directly (never user data)
     static TRACK_: Symbol = Symbol::new(Some(if cfg!(feature = "dev") { "STORE_TRACK" } else { "0" }));
     /// `$PATCH`: a store target's guess carrier (optimistic.ts, S2): one per lane
@@ -111,7 +111,7 @@ pub mod SolidStore {
 
 // ---- raw marking (R42 / RUL-12: a value is never both wrapped and raw)
 
-thread_local! {
+port::thread_local! {
     /// `rawValues`: the objects `markRaw` kept out of wrapping
     pub static rawValues: WeakSet<Object> = WeakSet::new();
     /// `rawValuesUsed`: set by the first raw marking
@@ -185,7 +185,7 @@ pub fn forInKeys(o: &Object) -> R<Vec<PropertyKey>> {
 
 // ---- wrappability
 
-thread_local! {
+port::thread_local! {
     /// `OBJECT_PROTO = Object.prototype`
     static OBJECT_PROTO_: Object = Object::object_prototype();
     /// `wrappableProtos`: the per-prototype verdict cache
@@ -246,7 +246,7 @@ pub fn ownEnumerableKeys(o: &Object) -> R<Vec<PropertyKey>> {
 // ---- write override: a projection's draft ops carry it (the derive is the author — its writes must land outside
 // the sync setter scope too, in a continuation after an `await`/`yield`)
 
-thread_local! {
+port::thread_local! {
     pub static writeOverride: Cell<bool> = const { Cell::new(false) };
 }
 pub fn setWriteOverride(value: bool) { writeOverride.set(value) }
@@ -255,7 +255,7 @@ pub fn setWriteOverride(value: bool) { writeOverride.set(value) }
 /// a read of every slot serves, or `None`. Reads through the store, so it can throw.
 pub type ShallowViewFn = Func<dyn Fn(&Value) -> R<Option<Object>>>;
 
-thread_local! {
+port::thread_local! {
     /// The list driver's view of a shallow store (map.ts): the backing a read of every slot serves this reader, or
     /// `None` when the list is no shallow store or a slot read could differ from it. Installed by store.rs's
     /// `install` (store.ts's top level), so a `<For>` in an app without stores carries none of it.

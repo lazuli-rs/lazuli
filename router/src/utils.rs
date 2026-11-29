@@ -15,7 +15,7 @@ use std::rc::Rc;
 macro_rules! re {
     ($name:ident, $pattern:expr, $flags:expr) => {
         fn $name() -> Rc<RegExp> {
-            thread_local! { static R: Rc<RegExp> = Rc::new(RegExp::new($pattern, $flags).expect(concat!("utils.rs: the regular expression ", stringify!($name)))); }
+            port::thread_local! { static R: Rc<RegExp> = Rc::new(RegExp::new($pattern, $flags).expect(concat!("utils.rs: the regular expression ", stringify!($name)))); }
             R.with(Rc::clone)
         }
     };
@@ -50,7 +50,7 @@ fn beforeQuery(path: &str) -> String {
 /// Whether this is a server's render (`isServer` from `@solidjs/web`, there a build constant): the facade's
 /// `render_to_string` is, or a server said so with [`set_server`]
 pub fn isServer() -> bool { SERVER.with(|s| s.get()) || lazuli::view::isServer() }
-thread_local! { static SERVER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
+port::thread_local! { static SERVER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
 /// (a server rendering pages) `isServer` is true on this thread
 pub fn set_server(on: bool) { SERVER.with(|s| s.set(on)) }
 

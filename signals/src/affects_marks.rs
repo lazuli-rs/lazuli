@@ -24,7 +24,7 @@ use std::rc::Rc;
 /// `Marked = Signal<any> | Computed<any>`
 pub type Marked = N;
 
-thread_local! {
+port::thread_local! {
     /// Live marks, every declarer — the gate on the probe's walk.
     static active: Cell<u32> = const { Cell::new(0) };
 }
@@ -100,7 +100,7 @@ pub fn unmark(node: &Marked) -> bool {
 /// `GlobalQueue._marked = el => active !== 0 && marked(el, new Set())`,
 /// `GlobalQueue._mark = mark`.
 pub fn install() {
-    thread_local! { static INSTALLED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
+    port::thread_local! { static INSTALLED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
     if INSTALLED.get() { return }
     INSTALLED.set(true);
     GlobalQueue__marked.set(Some(Func::from_rc(Rc::new(|el: &N| active.get() != 0 && marked(el, &Set::new())) as Rc<dyn Fn(&N) -> bool>)));

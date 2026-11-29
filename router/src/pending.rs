@@ -13,7 +13,7 @@ use port::{Func, Value};
 use std::cell::RefCell;
 use std::rc::Rc;
 
-thread_local! { static ROUTING: RefCell<Vec<(usize, Func<dyn Fn() -> R<bool>>)>> = const { RefCell::new(vec![]) }; }
+port::thread_local! { static ROUTING: RefCell<Vec<(usize, Func<dyn Fn() -> R<bool>>)>> = const { RefCell::new(vec![]) }; }
 
 /// Whether a navigation is in flight: one memo per router, under its owner.
 pub fn routingState(router: &RouterContext) -> R<Func<dyn Fn() -> R<bool>>> {

@@ -15,13 +15,13 @@ use std::rc::Rc;
 /// Route preloading for link strategies, through a slot rather than an import: a strategy installs it when it runs
 /// (`preload.rs`), so an app with no strategy and no `usePreloadRoute` never ships route preloading.
 pub type LinkPreloader = Rc<dyn Fn(&RouterContext, &URL, bool) -> R<()>>;
-thread_local! { static LINK_PRELOADER: RefCell<Option<LinkPreloader>> = const { RefCell::new(None) }; }
+port::thread_local! { static LINK_PRELOADER: RefCell<Option<LinkPreloader>> = const { RefCell::new(None) }; }
 pub fn setLinkPreloader(preloader: Option<LinkPreloader>) { LINK_PRELOADER.with(|l| *l.borrow_mut() = preloader) }
 
 /// The router's submit handler for action forms, through a slot rather than an import: the action module installs
 /// it when the first action is made (`action.rs`), so an app with no action never ships form handling.
 pub type RouterFormHandler = Rc<dyn Fn(&dyn RootEvent, &Rc<dyn lazuli::universal::claims::ElementHost>, &RouterContext, &str) -> R<()>>;
-thread_local! { static FORM_HANDLER: RefCell<Option<RouterFormHandler>> = const { RefCell::new(None) }; }
+port::thread_local! { static FORM_HANDLER: RefCell<Option<RouterFormHandler>> = const { RefCell::new(None) }; }
 pub fn setRouterFormHandler(handler: Option<RouterFormHandler>) { FORM_HANDLER.with(|f| *f.borrow_mut() = handler) }
 
 /// `setupNativeEvents({ preload, explicitLinks, actionBase = "/_server" })(router)`

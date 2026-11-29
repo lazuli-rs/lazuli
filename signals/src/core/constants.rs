@@ -75,7 +75,7 @@ pub const EFFECT_TRACKED: u32 = 3;
 // NewSet = Set  (ported where it is used)
 // EVENT_HANDLER_READ = "an event handler expression"  (ported where it is used)
 
-thread_local! {
+port::thread_local! {
     static REFRESH_: port::Symbol = port::Symbol::new(Some("refresh"));
 }
 /// `$REFRESH = Symbol("refresh")`: the key a refreshable answers with its node (a store proxy: its family's

@@ -34,7 +34,7 @@ pub struct ActiveExternalSourceConfig {
     pub untrack: UntrackFn,
 }
 
-thread_local! {
+port::thread_local! {
     pub static externalSourceConfig: Slot<Option<ActiveExternalSourceConfig>> = const { Slot::new(None) };
 }
 

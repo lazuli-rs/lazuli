@@ -325,7 +325,7 @@ fn renderer(page: &Rc<Page>) -> Renderer {
     }, elements))
 }
 
-thread_local! { static PAGE: RefCell<Option<Rc<Page>>> = const { RefCell::new(None) }; }
+port::thread_local! { static PAGE: RefCell<Option<Rc<Page>>> = const { RefCell::new(None) }; }
 
 /// `element.focus()` for a node of this renderer (another renderer's node: nothing)
 pub fn focus(node: &Value) {
@@ -333,7 +333,7 @@ pub fn focus(node: &Value) {
     PAGE.with(|p| if let Some(p) = p.borrow().as_ref() { p.op(json!(["f", id])) });
 }
 
-thread_local! { static OPENER: RefCell<Option<Rc<dyn Fn(&str)>>> = const { RefCell::new(None) }; }
+port::thread_local! { static OPENER: RefCell<Option<Rc<dyn Fn(&str)>>> = const { RefCell::new(None) }; }
 /// Where a link out of the app goes: the system's browser (or mail app); a test replaces it. With
 /// `LAZULI_WEBVIEW_TEST` set, the host prints what it would open instead (a check opens nothing).
 pub fn set_link_opener(f: Option<Rc<dyn Fn(&str)>>) { OPENER.with(|o| *o.borrow_mut() = f) }
@@ -419,8 +419,8 @@ pub fn launch(app: fn() -> R<Value>, set_renderer: fn(&Renderer), css: &'static 
                         // (the URL the app was started with: Android's activity passes its intent's this way)
                         if let Ok(url) = std::env::var("LAZULI_OPENED_URL") { lazuli_universal::claims::app_opened(&url) }
                     }
-                    // a deep link while the app runs (Android's activity: a new intent), and the back button (Android's
-                    // activity sends it only when back has somewhere to go: the page's `__lazuliCanGoBack`)
+                    // a deep link the page was handed, and the back button (Android's activity sends it only when back
+                    // has somewhere to go: the page's `__lazuliCanGoBack`)
                     Some("opened") => if let Some(url) = msg.get(1).and_then(J::as_str) { lazuli_universal::claims::app_opened(url) },
                     Some("back") => { lazuli_universal::claims::app_back(); }
                     Some("ev") => deliver(&page, &msg),
@@ -439,7 +439,7 @@ pub fn launch(app: fn() -> R<Value>, set_renderer: fn(&Renderer), css: &'static 
                 }
             }
             Event::UserEvent(Msg::Wake) => {}
-            // a deep link (macOS and iOS: the system opened the app with it)
+            // a deep link (macOS and iOS: the system opened the app with it; Android: a new intent's, tao reports it)
             Event::Opened { urls } => for u in urls { lazuli_universal::claims::app_opened(u.as_str()) },
             _ => {}
         }

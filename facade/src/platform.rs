@@ -50,7 +50,7 @@ pub enum Permission {
 
 // ---- after hydration: the client's own answers
 
-thread_local! { static SETTLED: std::cell::OnceCell<Signal<bool>> = const { std::cell::OnceCell::new() }; }
+port::thread_local! { static SETTLED: std::cell::OnceCell<Signal<bool>> = const { std::cell::OnceCell::new() }; }
 /// whether the client's answers count: false while it hydrates a server's page (one signal per thread, outside any owner)
 fn settled() -> Signal<bool> {
     SETTLED.with(|c| *c.get_or_init(|| lazuli_signals::core::core::runWithOwner(None, || Ok(crate::signal(true))).expect("lazuli: platform state")))
@@ -70,7 +70,7 @@ pub fn client(f: impl FnOnce() -> bool) -> bool {
 
 // ---- capabilities
 
-thread_local! { static PROVIDED: std::cell::RefCell<Vec<Capability>> = const { std::cell::RefCell::new(Vec::new()) }; }
+port::thread_local! { static PROVIDED: std::cell::RefCell<Vec<Capability>> = const { std::cell::RefCell::new(Vec::new()) }; }
 /// (natively) The app has this capability: a plugin's start-up says so (on the web the browser answers)
 pub fn provide(c: Capability) { PROVIDED.with(|p| { let mut p = p.borrow_mut(); if !p.contains(&c) { p.push(c) } }) }
 
@@ -84,7 +84,7 @@ pub fn supports(c: Capability) -> bool {
     })
 }
 
-thread_local! { static PERMS: std::cell::RefCell<Vec<(Capability, Signal<Permission>)>> = const { std::cell::RefCell::new(Vec::new()) }; }
+port::thread_local! { static PERMS: std::cell::RefCell<Vec<(Capability, Signal<Permission>)>> = const { std::cell::RefCell::new(Vec::new()) }; }
 /// a capability's permission signal: made the first time it is asked for, outside any owner
 fn perm_signal(c: Capability) -> Signal<Permission> {
     if let Some(s) = PERMS.with(|p| p.borrow().iter().find(|e| e.0 == c).map(|e| e.1)) { return s }

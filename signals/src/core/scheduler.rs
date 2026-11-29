@@ -20,7 +20,7 @@ use super::{Global, R};
 use port::{Array, Func, Obj, Set, Slot, Thrown, Trace, Value, WeakMap};
 use std::cell::Cell;
 use std::rc::Rc;
-use std::thread::LocalKey;
+use port::LocalKey;
 
 /// A transaction or a lane (`Transaction` is an object compared by identity)
 pub type Tx = Obj<Transaction>;
@@ -133,7 +133,7 @@ struct AnyEvent;
 #[cfg(not(limonite))]
 impl port::Trace for AnyEvent { fn is_type_tracked() -> bool { false } }
 
-thread_local! {
+port::thread_local! {
     // Optional-module hooks: module bindings, not `GlobalQueue` statics, so a bundle that never imports the
     // installing module never assigns them. Each module installs its own set at evaluation (pay-for-use).
     //
@@ -191,7 +191,7 @@ thread_local! {
     pub static externalUntrackHook: Slot<Option<UntrackFn>> = const { Slot::new(None) };
 }
 
-thread_local! {
+port::thread_local! {
     // GlobalQueue's statics (`declare static`), installed by the modules that define them. (`_update`, `_dispose`,
     // `_runEffect`: called directly, see the module comment.)
     /// A slot node's truth is in flight (its family's derive — store/store.ts).
@@ -223,7 +223,7 @@ thread_local! {
     pub static GlobalQueue__marked: Slot<Option<NodePredicate>> = const { Slot::new(None) };
 }
 
-thread_local! {
+port::thread_local! {
     /// Live transactions — opened, unmerged, not landed. Scanned at every seam while non-empty.
     pub static transactions: Array<Tx> = Array::new();
     // OBSERVE: `holding` (this flush parked its transaction: `holdStart` fired).
@@ -245,7 +245,7 @@ thread_local! {
     static DIRTY: Obj<Heap> = Obj::new(Heap { _heap: { let a = Array::new(); a.set_length(2000); a }, _marked: Cell::new(false), _min: Cell::new(0), _max: Cell::new(0) });
 }
 
-thread_local! {
+port::thread_local! {
     pub static clock: Cell<u32> = const { Cell::new(0) };
     static scheduled: Cell<bool> = const { Cell::new(false) };
     static halted: Cell<bool> = const { Cell::new(false) };

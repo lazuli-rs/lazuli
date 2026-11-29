@@ -3,7 +3,7 @@
 //! Solid's names kept, so every function can be read side by side with the original. See PORTING.md.
 //! Based on Solid (MIT, Copyright (c) 2016-2025 Ryan Carniato; LICENSE-SOLID).
 #![allow(non_snake_case, non_upper_case_globals, clippy::all)]
-// (scheduler.ts has ~58 module-level variables in one thread_local! block)
+// (scheduler.ts has ~58 module-level variables in one port::thread_local! block)
 #![recursion_limit = "512"]
 
 pub mod core;

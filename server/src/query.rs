@@ -66,7 +66,7 @@ impl<A, T> Clone for Query<A, T> { fn clone(&self) -> Self { Query { cf: self.cf
 
 /// A fetch's outcome: what each key's current fetch settled to (`None`: not yet), so a read can answer at once
 type Outcome = (Value, Option<Result<String, String>>);
-thread_local! {
+port::thread_local! {
     static OUTCOMES: RefCell<HashMap<String, Outcome>> = RefCell::new(HashMap::new());
     /// (the client, hydrating) what the page carried for a key, as the cache adopted it
     static HYDRATED: RefCell<HashMap<String, Result<String, String>>> = RefCell::new(HashMap::new());
@@ -79,7 +79,7 @@ fn landed() -> Signal<u32> {
 
 /// The router's cache hydrates from lazuli's page data
 fn install() {
-    thread_local! { static DONE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
+    port::thread_local! { static DONE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
     if DONE.with(|d| d.replace(true)) { return }
     q::setHydration(Some(q::Hydration {
         isHydrating: Rc::new(lazuli::view::isHydrating),

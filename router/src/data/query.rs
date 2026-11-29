@@ -50,7 +50,7 @@ impl port::Trace for Entry {
 impl port::WeakKeyed for Entry {}
 pub type CacheEntry = Obj<Entry>;
 
-thread_local! {
+port::thread_local! {
     /// the client's cache (the forward/back cache)
     static cacheMap: Map<String, CacheEntry> = Map::new();
     /// (a server) the request's cache: `event.router.cache`
@@ -354,7 +354,7 @@ pub struct Responses {
     /// (a server) a read's response headers onto the document's response (its cookies once per entry and document)
     pub forward: Option<Rc<dyn Fn(&ServerResponse, &CacheEntry)>>,
 }
-thread_local! { static responses: RefCell<Option<Responses>> = const { RefCell::new(None) }; }
+port::thread_local! { static responses: RefCell<Option<Responses>> = const { RefCell::new(None) }; }
 pub fn setResponses(r: Option<Responses>) { responses.with(|s| *s.borrow_mut() = r) }
 pub(crate) fn responsesOf() -> Option<Responses> { responses.with(|s| s.borrow().clone()) }
 /// `v` as a response, if it is one (a Rust app's: a `ServerResponse` value; else the target's)
@@ -440,7 +440,7 @@ const REDIRECT_STATUSES: [u16; 5] = [301, 302, 303, 307, 308];
 /// `decodeRedirectHeaderValue(value)`: the URL a redirect carrier names. The transport's, per target (server
 /// functions are lazuli-server's): none installed, a carrier is not read.
 pub type RedirectDecoder = Rc<dyn Fn(&str) -> Option<String>>;
-thread_local! {
+port::thread_local! {
     static redirectDecoder: RefCell<Option<RedirectDecoder>> = const { RefCell::new(None) };
     /// `flightApplications`: how many times the single-flight consumer applied a response (an action compares it
     /// across its mutation to learn whether its metadata was applied already)

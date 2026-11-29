@@ -59,7 +59,7 @@ pub struct OptHooks {
     pub stands: Func<dyn Fn(&Obj<StoreTarget>) -> R<bool>>,
 }
 
-thread_local! {
+port::thread_local! {
     /// Set before any family is optimistic (`fam.opt`): a call site checks the hooks first, so a build without
     /// optimistic.rs never takes the arm.
     pub static optHooks: Slot<Option<OptHooks>> = const { Slot::new(None) };
@@ -74,7 +74,7 @@ pub struct AffectsHooks {
     pub _witness: Func<dyn Fn(&Obj<StoreTarget>, Option<&PropertyKey>) -> R<()>>,
 }
 
-thread_local! {
+port::thread_local! {
     pub static affectsHooks: Slot<Option<AffectsHooks>> = const { Slot::new(None) };
 }
 pub fn installAffectsHooks(hooks: AffectsHooks) { affectsHooks.set(Some(hooks)) }

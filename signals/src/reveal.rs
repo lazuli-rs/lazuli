@@ -44,7 +44,7 @@ impl PartialEq for Slot {
     }
 }
 
-thread_local! {
+port::thread_local! {
     static FALSE_ACCESSOR_: BoolAccessor = Func::from_rc(Rc::new(|| Ok(false)) as Rc<dyn Fn() -> R<bool>>);
     static SEQUENTIAL_ACCESSOR_: OrderAccessor = Func::from_rc(Rc::new(|| Ok(RevealOrder::Sequential)) as Rc<dyn Fn() -> R<RevealOrder>>);
     static INSTALLED: Cell<bool> = const { Cell::new(false) };

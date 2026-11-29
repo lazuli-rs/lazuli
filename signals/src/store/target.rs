@@ -139,7 +139,7 @@ pub fn asTarget(v: &Value) -> Option<Obj<StoreTarget>> {
     if v.is::<Obj<StoreTarget>>() { Some(v.get::<Obj<StoreTarget>>()) } else { None }
 }
 
-thread_local! {
+port::thread_local! {
     /// `$OWNER`, the ownership stamp (#3360): every backing the store ALLOCATES (CoW clones, privatized committed
     /// backings) carries its owning target under this enumerable symbol (one property write instead of two weak
     /// registrations). Owned backings are never user-reachable (`snapshot` copies them, the traps hide the key), so

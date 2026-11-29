@@ -3,9 +3,9 @@
 // the environment variable NAME before the app starts, so `adb shell am start ... --es lazuli.env.NAME <base64>`
 // stands in for the environment a desktop process gets (`lazuli run` passes LAZULI_WEBVIEW_TEST this way).
 //
-// The platform's events reach the app through its page: a link that opens the app (a deep link: an ACTION_VIEW
-// intent) is LAZULI_OPENED_URL to start it, and `window.__lazuliOpened(url)` while it runs; the back button asks the
-// page (`window.__lazuliBack()`, true when the app's router has somewhere to go back to), and otherwise goes back as
+// The platform's events: a link that opens the app (a deep link: an ACTION_VIEW intent) is LAZULI_OPENED_URL to
+// start it (tao reports a new intent's to the app while it runs); the back button asks the page
+// (`window.__lazuliBack()`, true when the app's router has somewhere to go back to), and otherwise goes back as
 // Android does (leaving the app at its root).
 package dev.lazuli.main
 
@@ -16,7 +16,6 @@ import android.system.Os
 import android.util.Base64
 import android.webkit.WebView
 import androidx.activity.OnBackPressedCallback
-import org.json.JSONObject
 
 // wry's Logger reads BuildConfig.DEBUG from this package; the app's BuildConfig is in its own (the application id)
 typealias BuildConfig = {{application_id}}.BuildConfig
@@ -24,10 +23,8 @@ typealias BuildConfig = {{application_id}}.BuildConfig
 class MainActivity : WryActivity() {
     // (the back button is the app's router's, through the page, not the webview's own history)
     override val handleBackNavigation: Boolean = false
-    private var page: WebView? = null
 
     override fun onWebViewCreate(webView: WebView) {
-        page = webView
         val activity = this
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -37,12 +34,6 @@ class MainActivity : WryActivity() {
                 }
             }
         })
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        val url = intent.takeIf { it.action == Intent.ACTION_VIEW }?.dataString ?: return
-        page?.evaluateJavascript("window.__lazuliOpened && window.__lazuliOpened(${JSONObject.quote(url)})", null)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

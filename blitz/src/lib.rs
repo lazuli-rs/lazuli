@@ -94,7 +94,7 @@ impl blitz_traits::navigation::NavigationProvider for Navigations {
         if let Ok(mut s) = self.0.lock() { s.push(post) }
     }
 }
-thread_local! { static OPENER: RefCell<Option<Rc<dyn Fn(&str)>>> = const { RefCell::new(None) }; }
+port::thread_local! { static OPENER: RefCell<Option<Rc<dyn Fn(&str)>>> = const { RefCell::new(None) }; }
 /// Where a link out of the app goes: the system's browser (or mail app); a test replaces it
 pub fn set_link_opener(f: Option<Rc<dyn Fn(&str)>>) { OPENER.with(|o| *o.borrow_mut() = f) }
 fn open_outside(url: &str) {
@@ -313,7 +313,7 @@ impl EventHandler for Recorder {
     }
 }
 
-thread_local! {
+port::thread_local! {
     /// The window's waker, refreshed at each poll
     static WAKER: RefCell<Option<Waker>> = const { RefCell::new(None) };
     /// Work was queued since the last step (the window should redraw after running it)

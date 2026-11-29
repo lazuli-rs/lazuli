@@ -22,7 +22,7 @@ pub enum Named<'a> { Signal(&'a N), Store(&'a Obj<StoreTarget>) }
 /// `(node: object) => void`
 pub type SignalHook = Func<dyn Fn(Named<'_>)>;
 
-thread_local! {
+port::thread_local! {
     /// `WeakMap<Owner, [gen, n]> | null`
     pub static counts: Slot<Option<WeakMap<N, Count>>> = const { Slot::new(None) };
     pub static names: WeakMap<N, String> = WeakMap::new();

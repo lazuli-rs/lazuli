@@ -76,7 +76,7 @@ pub fn next_sibling_of(node: &Value) -> Value { value_from_js(unsafe { next_sibl
 // root the server wrote carries `data-hk`, its owner's next child id (the same on both sides); a dynamic region is
 // `<!--[-->..<!--]-->`, and the `]` stands where the client's template has its `<!>` marker.
 
-thread_local! { static REGISTRY: std::cell::RefCell<Option<Value>> = const { std::cell::RefCell::new(None) }; }
+port::thread_local! { static REGISTRY: std::cell::RefCell<Option<Value>> = const { std::cell::RefCell::new(None) }; }
 /// Starts hydrating `root` when a server rendered it (it holds `data-hk` elements); `false` when there is nothing to adopt
 pub fn hydration_start(root: &Value) -> bool {
     let m = value_from_js(unsafe { registry_of(js(root)) });

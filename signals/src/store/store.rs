@@ -64,7 +64,7 @@ pub use crate::store::types::markRaw;
 /// `SetStoreFunction<T> = (fn: (draft: T) => T | void) => void`
 pub type SetStoreFunction = StoreSetter;
 
-thread_local! {
+port::thread_local! {
     /// `$DEEP`: key of the deep-witness slot node (never a user key)
     static DEEP_: Symbol = Symbol::new(Some(if cfg!(feature = "dev") { "STORE_DEEP" } else { "0" }));
 }
@@ -256,7 +256,7 @@ pub fn sameKey(a: &Value, b: &Value) -> bool { isEqual(a, b) || (!a.strict_eq(a)
 /// The container node's comparator: a staging is a backing (identity — a pending backing is never "equal" to the
 /// committed one). A guess never sits on the container: it is the target's carrier's (optimistic.ts, S2).
 pub fn containerEquals(_a: &Value, _b: &Value) -> bool { isEqual(_a, _b) }
-thread_local! {
+port::thread_local! {
     static CONTAINER_EQUALS: EqualsFn = Func::from_rc(Rc::new(|a: &Value, b: &Value| Ok(containerEquals(a, b))));
 }
 fn containerEqualsFn() -> EqualsFn { CONTAINER_EQUALS.with(|f| f.clone()) }
@@ -268,7 +268,7 @@ fn sameLogicalSlot(target: &Obj<StoreTarget>, a: &Value, b: &Value) -> R<bool> {
     Ok(lookupTarget(&b, fam.as_ref())?.is_some_and(|bt| bt.same(&at)))
 }
 
-thread_local! {
+port::thread_local! {
     /// Slot nodes whose last subscriber left while they still held a staging: released at the commit that resolves
     /// it (`drainFolds`).
     static deferredReleases: Set<N> = Set::new();
@@ -460,7 +460,7 @@ fn storePark(t: &Tx) -> R<()> {
     Ok(())
 }
 
-thread_local! {
+port::thread_local! {
     /// Set where the only deep node is created, so a bundle without deep() folds its guards away.
     pub static deepUsed: Cell<bool> = const { Cell::new(false) };
 }
@@ -661,7 +661,7 @@ fn scanAccessorsOnce(target: &Obj<StoreTarget>) -> R<bool> {
 const OVERLAY_MIN_KEYS: i32 = 32;
 const OVERLAY_REBUILD_MAX_KEYS: i32 = 1024;
 const OVERLAY_REBUILD_MIN_ADDS: usize = 16;
-thread_local! {
+port::thread_local! {
     /// `WK_ALL`: the written-keys bound is unusable (an array length write); compared by identity
     static WK_ALL_: Obj<WrittenKeys> = Obj::new(WrittenKeys::default());
 }
@@ -885,7 +885,7 @@ pub fn adoptPB(target: &Obj<StoreTarget>, incoming: &Object, notify: bool) -> R<
 
 // ---- the fold: owned raw's one mutation point, at the flush's commit
 
-thread_local! {
+port::thread_local! {
     /// The fold queue: the targets with a batch open (`pb !== null` IS the membership — a target is queued exactly
     /// while it carries a staging; the drain skips one already folded), and beside each its PRE-BATCH committed
     /// backing (`foldOlds`), in two reusable arrays swapped with their spares at each drain (plan sec. 41.5, 43.2).
@@ -984,7 +984,7 @@ fn storeNodeHook(t: &Value, key: &Value) -> R<N> {
 /// "not wrappable".)
 fn storeWrappableHook(v: &Value) -> bool { isWrappable(v).unwrap_or(false) }
 
-thread_local! {
+port::thread_local! {
     /// A projection's creation run commits directly (a memo's first value is its `_value`, not a staging): the draft
     /// still writes a clone of the seed, nothing is staged on the nodes, and the setter's exit folds the touched
     /// containers at once. Only the synchronous first run.
@@ -1062,7 +1062,7 @@ fn foldTarget(t: &Obj<StoreTarget>, old: &Object) -> R<()> {
 
 // ---- write-time notification (setter exit)
 
-thread_local! {
+port::thread_local! {
     /// A user setter wrote a key whose staging is a derivation another transaction holds (A34 (3), #3612): the hold
     /// re-derives over the write.
     static heldDerivationHit: Cell<bool> = const { Cell::new(false) };
@@ -1264,7 +1264,7 @@ fn coveredSet(node: &N, v: Value) {
     if node._pendingValue.with(|p| p.is_some()) { node._pendingValue.set(Some(v)) }
 }
 
-thread_local! {
+port::thread_local! {
     /// `FORCE`: accessor-node wake sentinel — readers re-run and re-invoke the getter
     static FORCE_: Symbol = Symbol::new(None);
 }
@@ -1416,7 +1416,7 @@ impl port::Trace for ScopeSet {
     fn is_type_tracked() -> bool { true }
 }
 
-thread_local! {
+port::thread_local! {
     static writing: Cell<u32> = const { Cell::new(0) };
     /// Roots of the stores with an open setter: reads of THEIR drafts are the writer's (no tracking, pending backing
     /// served); every other store reads normally — a derive's external reads are its dependencies (#3037).
@@ -1549,7 +1549,7 @@ fn heldKeyChanged(target: &Obj<StoreTarget>, key: &PropertyKey, shape: bool) -> 
     Ok(changedBetween(target, &v, &pb, key, shape)? && !adoptChild(target, key)?)
 }
 
-thread_local! {
+port::thread_local! {
     /// The values of a held frame, built once per frame (the objects among them: only an object is ever looked up).
     static frameRaws: WeakMap<Object, Set<Object>> = WeakMap::new();
 }
@@ -1861,7 +1861,7 @@ fn optRead(target: &Obj<StoreTarget>) -> bool {
     optHooks.with(|s| s.with(|h| h.is_some())) && target.o.get() && !inDraft(target) && !writeOverride.get()
 }
 
-thread_local! {
+port::thread_local! {
     /// Pollution keys are never served from the prototype (core R30).
     static UNSAFE_KEYS: Set<PropertyKey> = {
         let s = Set::new();
@@ -1893,7 +1893,7 @@ fn touch(target: &Obj<StoreTarget>, key: &PropertyKey) {
     }
 }
 
-thread_local! {
+port::thread_local! {
     /// Dev: targets (and their keys) already warned about for a write outside the setter — #4179's
     /// once-per-target+key memory.
     static warnedOutsideWrites: Slot<Option<WeakMap<Obj<StoreTarget>, Set<PropertyKey>>>> = const { Slot::new(None) };
@@ -2730,7 +2730,7 @@ fn devStoreSlotWriter(node: &N, value: Value) -> R<()> {
 
 // ---- module load
 
-thread_local! { static INSTALLED: Cell<bool> = const { Cell::new(false) }; }
+port::thread_local! { static INSTALLED: Cell<bool> = const { Cell::new(false) }; }
 /// store.ts's top-level statements, run once: the slot-node release handler, `GlobalQueue._slotFlight`, the store's
 /// park and commit hooks, `GlobalQueue._storeNode` / `_storeWrappable`, the shallow list view and, in dev, the
 /// devtools slot writer. (OBSERVE: `registerStoreTools`.)

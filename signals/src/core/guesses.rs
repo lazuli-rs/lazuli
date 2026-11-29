@@ -43,7 +43,7 @@ mod trace {
     }
 }
 
-thread_local! {
+port::thread_local! {
     /// Guesses written since the last seam, as `[node, value, question, …]`. Applied at the seam: only then is it
     /// known whether there is a hold to guess over (D-33).
     pub static pendingGuesses: Array<GuessItem> = Array::new();

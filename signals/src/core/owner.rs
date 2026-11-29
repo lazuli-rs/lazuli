@@ -31,7 +31,7 @@ pub fn dispose(node: &N) {
     unobserved(node);
 }
 
-thread_local! {
+port::thread_local! {
     /// The first error a cleanup threw (boxed so a thrown `undefined` still counts). Every cleanup runs; the error
     /// is rethrown once the teardown is over: by a root's dispose call outside a flush, otherwise when the flush ends.
     pub static cleanupError: Slot<Option<Thrown>> = const { Slot::new(None) };

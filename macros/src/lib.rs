@@ -295,7 +295,7 @@ impl Gen {
         let (mut html, mut walk, mut acts) = (String::new(), TS::new(), TS::new());
         self.web_el(e, &root, &mut html, &mut walk, &mut acts)?;
         Ok(quote! {
-            ::std::thread_local! { static __LAZULI_TEMPLATE: ::std::cell::OnceCell<::lazuli::Value> = const { ::std::cell::OnceCell::new() }; }
+            ::lazuli::port::thread_local! { static __LAZULI_TEMPLATE: ::std::cell::OnceCell<::lazuli::Value> = const { ::std::cell::OnceCell::new() }; }
             let #root = ::lazuli::view::template(&__LAZULI_TEMPLATE, #html)?;
             #walk
             #acts

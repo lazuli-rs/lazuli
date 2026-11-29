@@ -113,7 +113,7 @@ impl DiagnosticCapture {
 
 /// `(node, value)`: the store package's slot write
 pub type DevStoreSlotWriter = Func<dyn Fn(&N, Value) -> R<()>>;
-thread_local! {
+port::thread_local! {
     pub static writeDevStoreSlot: Slot<Option<DevStoreSlotWriter>> = const { Slot::new(None) };
 }
 
@@ -139,7 +139,7 @@ pub fn setDevSignal(node: &N, value: Value) -> R<()> {
 
 // (`if (__DEV__ && !__OBSERVE__) throw`: the dev feature is a superset of observe by construction here.)
 
-thread_local! {
+port::thread_local! {
     static hooks_: Obj<DevHooks> = Obj::new(DevHooks::default());
     static diagnosticListeners: Array<DiagnosticListener> = Array::new();
     static diagnosticCaptures: Array<Capture> = Array::new();
@@ -205,7 +205,7 @@ pub mod diagnostics {
 //
 // An observer that lives inside the observed app marks its root; both channels check the subject's owner chain and
 // stay silent under it. One map, `true` excluded / `false` included, and the nearest marker up the chain decides.
-thread_local! {
+port::thread_local! {
     static markedOwners: WeakMap<N, bool> = WeakMap::new();
     static hasExclusions: Cell<bool> = const { Cell::new(false) };
     /// Events built for an excluded subject: never delivered, never reported.
@@ -328,7 +328,7 @@ fn reasked(n: &N) -> bool {
     sources.for_each(|s| if !(!s.same(n) && own(&s)) { every = false });
     every
 }
-thread_local! {
+port::thread_local! {
     static warnedWhileLoading: WeakSet<N> = WeakSet::new();
 }
 
@@ -402,7 +402,7 @@ fn takeFooter(entry: &Entry) -> Option<String> {
     footer(entry)
 }
 
-thread_local! {
+port::thread_local! {
     /// The subject each emitted event was about, for the console step (a rendering runtime may stamp a binding effect
     /// with the DOM element it writes, `_devElement`). Keyed by the entry.
     static eventSubjects: WeakMap<Entry, N> = WeakMap::new();
@@ -482,7 +482,7 @@ pub fn warnStrictReadUntracked(strictReadLabel: &str, ownerId: Option<String>, o
     ));
 }
 
-thread_local! {
+port::thread_local! {
     /// `owner._signals`: the signals (and stores) created under each owner, in order (dev-tier)
     static signalsOf: WeakMap<N, Array<Value>> = WeakMap::new();
 }
@@ -552,7 +552,7 @@ pub fn getObservers(node: &N) -> Array<N> {
     observers
 }
 
-thread_local! {
+port::thread_local! {
     /// Graph-size warnings are once per node, re-warning only when the count has grown by GRAPH_SIZE_WARN_EVERY since
     /// the last one — off-node, so no node carries a bookkeeping field for it.
     static graphSizeWarnedAt: WeakMap<N, f64> = WeakMap::new();
@@ -612,7 +612,7 @@ pub fn noteFanIn(node: &N, count: u32) {
 // warn — which is what this port is: port has neither a named async frame to consume a flight through nor V8 call
 // sites to read (`attributedFlight` answers 0), so `watchAsyncTail` leaves every flight alone and `asyncTailFlights`
 // stays 0. The registry and the check are ported as written, for when port grows both.
-thread_local! {
+port::thread_local! {
     /// async computes whose flight a `__solidAsyncCompute_<id>` frame consumes (`watchAsyncTail`)
     pub static asyncTailFlights: Cell<u32> = const { Cell::new(0) };
     /// (`WeakRef`s in the TypeScript: port has no weak references, so an entry holds both until swept)
@@ -737,7 +737,7 @@ pub struct ThrownRead {
     /// The flight whose settle judges this record, else `None`.
     pub flight: Slot<Option<Flight>>,
 }
-thread_local! {
+port::thread_local! {
     static thrownReads: WeakMap<N, Obj<ThrownRead>> = WeakMap::new();
     static caughtReadReported: WeakSet<N> = WeakSet::new();
 }

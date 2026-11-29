@@ -73,7 +73,7 @@ pub struct RouterInstance {
 
 // The URL a server render is for: lazuli-server sets it for the request (the TS's request event); the provider's
 // `url` prop is the fallback for renders outside a request
-thread_local! { static REQUEST_URL: RefCell<Option<String>> = const { RefCell::new(None) }; }
+port::thread_local! { static REQUEST_URL: RefCell<Option<String>> = const { RefCell::new(None) }; }
 /// (a server rendering a request) the request's URL, which the router renders
 pub fn set_request_url(url: Option<String>) { REQUEST_URL.with(|u| *u.borrow_mut() = url) }
 fn serverPage(url: Option<&str>) -> R<Option<URL>> {
@@ -81,7 +81,7 @@ fn serverPage(url: Option<&str>) -> R<Option<URL>> {
     source.map(|s| URL::new(&s, Some(mockBase))).transpose()
 }
 
-thread_local! { static WRITE_ID: Cell<u64> = const { Cell::new(0) }; }
+port::thread_local! { static WRITE_ID: Cell<u64> = const { Cell::new(0) }; }
 fn nextId() -> u64 { WRITE_ID.with(|w| { w.set(w.get() + 1); w.get() }) }
 
 #[derive(Clone)]

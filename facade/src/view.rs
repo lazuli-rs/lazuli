@@ -10,7 +10,7 @@ use std::rc::Rc;
 
 type R<T> = Result<T, port::Thrown>;
 
-thread_local! { static RENDERER: RefCell<Option<Renderer>> = const { RefCell::new(None) }; }
+port::thread_local! { static RENDERER: RefCell<Option<Renderer>> = const { RefCell::new(None) }; }
 /// The renderer `view!` builds with: the one the app was mounted with
 pub fn renderer() -> Renderer {
     RENDERER.with(|r| r.borrow().clone()).expect("lazuli: view! used outside a mounted app (lazuli::mount)")
@@ -27,7 +27,7 @@ pub(crate) fn set_renderer(r: &Renderer) { RENDERER.with(|c| *c.borrow_mut() = S
 #[derive(Clone, Copy, PartialEq)]
 #[allow(dead_code)]
 pub(crate) enum Mode { Plain, Server, Hydrate }
-thread_local! { static MODE: std::cell::Cell<Mode> = const { std::cell::Cell::new(Mode::Plain) }; }
+port::thread_local! { static MODE: std::cell::Cell<Mode> = const { std::cell::Cell::new(Mode::Plain) }; }
 #[allow(dead_code)]
 pub(crate) fn set_mode(m: Mode) { MODE.with(|c| c.set(m)) }
 fn mode() -> Mode { MODE.with(|c| c.get()) }
@@ -176,7 +176,7 @@ pub fn handler(r: &Renderer, node: &Value, name: &'static str, f: impl Fn(Event)
 /// A clone of the call site's template, parsing `html` the first time
 /// (hydrating: the server's node for this template instead)
 #[cfg(limonite)]
-pub fn template(cell: &'static std::thread::LocalKey<std::cell::OnceCell<Value>>, html: &'static str) -> R<Value> {
+pub fn template(cell: &'static port::LocalKey<std::cell::OnceCell<Value>>, html: &'static str) -> R<Value> {
     cell.with(|c| {
         let t = c.get_or_init(|| lazuli_web::template(html));
         #[cfg(not(feature = "hydrate"))]

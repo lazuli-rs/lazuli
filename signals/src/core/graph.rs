@@ -8,7 +8,7 @@ use super::Global;
 use port::{Array, Func, Obj, Set, Slot};
 use std::cell::Cell;
 
-thread_local! {
+port::thread_local! {
     pub static slotUnobservedHook: Slot<Option<Func<dyn Fn(&N)>>> = const { Slot::new(None) };
     /// Last-one-out releases held back while a pass tears down the frame of an earlier pass that never committed
     /// (#4142); `recompute` collects them around that teardown and releases what is still unobserved when the pass ends.

@@ -44,7 +44,7 @@ unsafe extern "C" {
     fn hash_source(f: &JsValue) -> f64;
 }
 
-thread_local! {
+port::thread_local! {
     /// a submission's JS object, by the record's id
     static SUBMISSIONS: RefCell<HashMap<u64, JsValue>> = RefCell::new(HashMap::new());
 }

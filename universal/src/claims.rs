@@ -40,7 +40,7 @@ impl Element {
 
 /// A claim handler: called with each claimed element (an `<a>` with an `href`, a `<form>` with an `action`)
 pub type ClaimHandler = Rc<dyn Fn(&Element) -> R<()>>;
-thread_local! {
+port::thread_local! {
     static HANDLERS: RefCell<Vec<(u64, ClaimHandler)>> = const { RefCell::new(vec![]) };
     static NEXT: Cell<u64> = const { Cell::new(0) };
 }
@@ -140,7 +140,7 @@ pub trait ViewportObserver {
     fn unobserve(&self, node: &Value);
     fn disconnect(&self);
 }
-thread_local! { static ROOT_EVENTS: RefCell<Option<Rc<dyn RootEvents>>> = const { RefCell::new(None) }; }
+port::thread_local! { static ROOT_EVENTS: RefCell<Option<Rc<dyn RootEvents>>> = const { RefCell::new(None) }; }
 /// (a renderer) where root events come from: the page (the web), the window's document (Blitz, the webview)
 pub fn set_root_events(e: Rc<dyn RootEvents>) { ROOT_EVENTS.with(|r| *r.borrow_mut() = Some(e)) }
 pub fn root_events() -> Option<Rc<dyn RootEvents>> { ROOT_EVENTS.with(|r| r.borrow().clone()) }
@@ -172,7 +172,7 @@ pub struct AppEvents {
     /// whether back has somewhere to go in the app (a host that must know ahead, Android's page, asks)
     pub can_go_back: Option<Rc<dyn Fn() -> bool>>,
 }
-thread_local! {
+port::thread_local! {
     static APP_EVENTS: RefCell<AppEvents> = RefCell::new(AppEvents::default());
     /// URLs the app was opened with before anything took them (a launch's: the host has it before the router exists)
     static OPENED: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
@@ -183,8 +183,14 @@ pub fn set_app_events(e: AppEvents) {
     APP_EVENTS.with(|a| *a.borrow_mut() = e);
     if let Some(f) = opened { for u in OPENED.with(|o| std::mem::take(&mut *o.borrow_mut())) { f(&u) } }
 }
-/// (a host) the app was opened with `url`: the router navigates to it (kept until there is one)
+/// (a host) the app was opened with `url`: the router navigates to it (kept until there is one). The same URL twice
+/// within two seconds is one opening (a platform can report a link both ways: Android's launch intent, as tao's event
+/// and as the activity's)
 pub fn app_opened(url: &str) {
+    port::thread_local! { static LAST: RefCell<Option<(String, f64)>> = const { RefCell::new(None) }; }
+    let now = port::Date::now();
+    let again = LAST.with(|l| l.replace(Some((url.to_string(), now))).is_some_and(|(u, t)| u == url && now - t < 2000.0));
+    if again { return }
     match APP_EVENTS.with(|a| a.borrow().opened.clone()) { Some(f) => f(url), None => OPENED.with(|o| o.borrow_mut().push(url.to_string())) }
 }
 /// (a host) the back button: whether the app went back; `false`: the host leaves the app

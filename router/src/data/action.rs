@@ -53,7 +53,7 @@ struct ActionData {
     settledHooks: Hooks<SettledHook>,
 }
 
-thread_local! {
+port::thread_local! {
     /// `actions`: the client's actions by URL
     static actions: RefCell<HashMap<String, FormAction>> = RefCell::new(HashMap::new());
     static ids: Cell<u64> = const { Cell::new(0) };

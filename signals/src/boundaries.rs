@@ -88,7 +88,7 @@ impl Boundary {
     fn output(&self) -> N { self._output.get().expect("boundaries.rs: the boundary's output") }
 }
 
-thread_local! {
+port::thread_local! {
     /// Context key: the nearest boundary of a node, inherited at creation.
     static BOUNDARY_: Obj<ContextSymbol> = Obj::new(ContextSymbol { description: Some(if cfg!(feature = "dev") { "boundary" } else { "" }.into()) });
     /// Context key: the reveal controller a Loading boundary created here is a slot of (reveal.ts); a boundary clears

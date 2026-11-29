@@ -137,7 +137,7 @@ pub struct Seat {
     pub known: Cell<bool>,
 }
 
-thread_local! {
+port::thread_local! {
     pub static seats: Array<Obj<Seat>> = Array::new();
     pub static depth: Cell<i32> = const { Cell::new(-1) };
     /// Per node, the set its last pass read ahead (the carry-over's model).
@@ -800,7 +800,7 @@ pub struct ShadowMismatch {
     pub case: Option<String>,
 }
 
-thread_local! {
+port::thread_local! {
     pub static mismatches: Map<String, Obj<ShadowMismatch>> = Map::new();
     pub static rowHits: Map<String, u32> = Map::new();
     pub static reads: Cell<u32> = const { Cell::new(0) };
@@ -967,7 +967,7 @@ pub struct ReadFrame {
     pub actual: Cell<u32>,
 }
 
-thread_local! {
+port::thread_local! {
     pub static frames: Array<Obj<ReadFrame>> = Array::new();
     pub static readDepth: Cell<i32> = const { Cell::new(-1) };
     /// True while the body of `read` runs for the frame on top (consumed by the re-entry).
@@ -1077,7 +1077,7 @@ pub fn shadowActual(s: u32) {
     if readDepth.get() >= 0 { frames.with(|a| a.get(readDepth.get() as usize)).unwrap().actual.set(s) }
 }
 
-thread_local! {
+port::thread_local! {
     /// Trace aid: the last error a shadowed read threw.
     pub static lastThrown: Slot<Option<Thrown>> = const { Slot::new(None) };
 }
@@ -1127,7 +1127,7 @@ pub static known: [KnownDifference; 5] = [
         when: |_, _, _| oldVerdictSeat().is_some() },
 ];
 
-thread_local! {
+port::thread_local! {
     pub static knownHits: Map<String, u32> = Map::new();
     /// The old born-held test's creator (`creatorPass(oldcontext)`), for the close's known entries.
     pub static shadowOldCreator: Slot<Option<N>> = const { Slot::new(None) };

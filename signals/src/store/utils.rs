@@ -64,7 +64,7 @@ pub const SOURCE_MEMO: SourceKind = 3;
 /// a `MergeView` record (only as an omit's source)
 pub const SOURCE_MERGE: SourceKind = 4;
 
-thread_local! {
+port::thread_local! {
     /// `Object.freeze({})`: the object behind a nullish memo result (no keys). Freezing an empty object is
     /// preventing its extension.
     pub static EMPTY: Object = { let o = Object::new(); let _ = o.prevent_extensions(); o };

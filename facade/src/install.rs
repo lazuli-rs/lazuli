@@ -30,7 +30,7 @@ impl Install {
     pub fn is_installed(&self) -> bool { matches!(self, Install::Installed { .. }) }
 }
 
-thread_local! { static STATE: std::cell::OnceCell<Signal<Install>> = const { std::cell::OnceCell::new() }; }
+port::thread_local! { static STATE: std::cell::OnceCell<Signal<Install>> = const { std::cell::OnceCell::new() }; }
 
 /// The state's signal: one per thread, made outside any owner (it lasts as long as the page)
 #[cfg_attr(not(limonite), allow(dead_code))]

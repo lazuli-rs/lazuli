@@ -95,7 +95,7 @@ pub fn Show(when: Cond, #[prop(optional)] fallback: Option<Children>, children: 
 pub struct Item<T> { id: u32, gen: u32, _t: std::marker::PhantomData<fn() -> T> }
 impl<T> Clone for Item<T> { fn clone(&self) -> Self { *self } }
 impl<T> Copy for Item<T> {}
-thread_local! {
+port::thread_local! {
     static ITEMS: std::cell::RefCell<Vec<(u32, Option<Rc<dyn std::any::Any>>)>> = const { std::cell::RefCell::new(Vec::new()) };
     static FREE_ITEMS: std::cell::RefCell<Vec<u32>> = const { std::cell::RefCell::new(Vec::new()) };
 }
@@ -186,7 +186,7 @@ macro_rules! lazy {
 /// A lazy component's key: its function's `type_name` (the same on the server and in the browser)
 pub fn key_of<F>(_: F) -> &'static str { std::any::type_name::<F>() }
 
-thread_local! {
+port::thread_local! {
     /// (the server) the lazy components a render showed, by key: the page's client loads them before hydrating
     pub(crate) static RENDERED: std::cell::RefCell<Vec<&'static str>> = const { std::cell::RefCell::new(Vec::new()) };
     /// (the browser) the lazy components loaded before hydrating, by key: shown at once, as the server showed them

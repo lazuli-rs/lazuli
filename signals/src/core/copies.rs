@@ -35,7 +35,7 @@ mod trace {
     }
 }
 
-thread_local! {
+port::thread_local! {
     static THIS_COPY: Obj<SolidCopy> = Obj::new(SolidCopy { rooted: Cell::new(false) });
     pub static warned: Cell<bool> = const { Cell::new(false) };
     /// `shared` (set only in dev): `globalThis.Solid$$copies ||= { copies: 0, running: undefined }`, then

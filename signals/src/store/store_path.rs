@@ -44,7 +44,7 @@ pub enum PathSetter {
     Update(Func<dyn Fn(Value) -> R<Value>>),
 }
 
-thread_local! {
+port::thread_local! {
     /// `const DELETE = Symbol(__DEV__ ? "STORE_PATH_DELETE" : 0)`
     pub static DELETE: Symbol = Symbol::new(Some(if cfg!(feature = "dev") { "STORE_PATH_DELETE" } else { "0" }));
 }

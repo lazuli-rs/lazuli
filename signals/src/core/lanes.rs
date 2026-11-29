@@ -34,7 +34,7 @@ pub struct Served(pub N, pub u32);
 /// (`insertSubs` overwrites it). The seam wakes its readers (#3892).
 pub const LEFT_SHOWN: i32 = -2;
 
-thread_local! {
+port::thread_local! {
     /// Live lanes (parented). Scanned at every seam while non-empty.
     pub static lanes: Array<Tx> = Array::new();
     /// This module's copy of scheduler.ts `guessing` (foldable when bundles split the two modules).

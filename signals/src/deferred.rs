@@ -31,7 +31,7 @@ use port::{Func, Next, Out, Promise, Set, Slot, Thrown, Value};
 use std::cell::Cell;
 use std::rc::Rc;
 
-thread_local! {
+port::thread_local! {
     /// Deferred nodes with a flight up.
     static lagging: Set<N> = Set::new();
     static INSTALLED: Cell<bool> = const { Cell::new(false) };

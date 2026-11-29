@@ -39,7 +39,7 @@ pub struct Scope {
     pub _key: Slot<Option<PropertyKey>>,
 }
 
-thread_local! {
+port::thread_local! {
     /// `$AFFECTS`: the keyless mark's carrier key, a leaf of the record no read serves (`Symbol(__DEV__ ?
     /// "STORE_AFFECTS" : 0)`).
     static AFFECTS_: Symbol = Symbol::new(Some(if cfg!(feature = "dev") { "STORE_AFFECTS" } else { "0" }));

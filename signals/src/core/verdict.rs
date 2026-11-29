@@ -80,7 +80,7 @@ fn observeFlight(c: &N, el: &N) -> bool {
     true
 }
 
-thread_local! {
+port::thread_local! {
     /// Which window is open, and whether an `isPending` probe found anything.
     pub static latestActive: Cell<bool> = const { Cell::new(false) };
     pub static probing: Cell<bool> = const { Cell::new(false) };
@@ -626,7 +626,7 @@ fn holdStaging(c: &N, el: Option<&N>) -> bool {
     }
 }
 
-thread_local! {
+port::thread_local! {
     /// Parked frame flights. When the seam re-derives a verdict reader in its lane, the frame pass's flight already
     /// asked the hold's question; the landing adopts it instead of asking again (F-9, D-25; #4365, #4393), at the
     /// reader's own turn in the next round (F-1), through a promise of its own.

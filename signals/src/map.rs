@@ -173,7 +173,7 @@ fn pureOptions() -> NodeOptions { NodeOptions { ownedWrite: true, ..NodeOptions:
 // live arrays (the fresh-identity contract downstream change propagation relies on), copy only shifted runs, patch
 // displaced pairs, dispose leftover sources. Unmatched destinations (replacements, insertions) bail with nothing
 // staged.
-thread_local! {
+port::thread_local! {
     /// Dev-only engagement counter (tests prove the fast path actually ran).
     static smallMoveHits: Cell<u32> = const { Cell::new(0) };
 }

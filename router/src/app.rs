@@ -87,7 +87,7 @@ pub fn not_found_info() -> Option<Value> { Some(Value::new(NotFound)) }
 
 // The app's router: one per app (the TS's rule; a second instance would fight the first over the session). Its paths
 // root is what `paths::..` builds on (the history's `renderPath`, the base).
-thread_local! { static ROUTER: RefCell<Option<RouterInstance>> = const { RefCell::new(None) }; }
+port::thread_local! { static ROUTER: RefCell<Option<RouterInstance>> = const { RefCell::new(None) }; }
 
 /// The app's router, made the first time (`config` with `routes` filled in), and the same one after
 pub fn instance(config: impl FnOnce() -> RouterConfig, routes: fn() -> Vec<RouteDefinition>) -> R<RouterInstance> {
@@ -152,7 +152,7 @@ pub fn set_request_url(url: &str) {
     crate::routing::set_server_redirect(Some(Rc::new(|href: &str| { record_redirect(href); Ok(()) })));
 }
 
-thread_local! {
+port::thread_local! {
     static REDIRECT: RefCell<Option<String>> = const { RefCell::new(None) };
     /// (a server rendering a request) the flash a form posted without a script left: the submission's JSON
     static FLASH: RefCell<Option<String>> = const { RefCell::new(None) };

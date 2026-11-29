@@ -39,7 +39,7 @@ unsafe extern "C" {
     fn unported_prop(o: &JsValue, key: &JsValue);
 }
 
-thread_local! {
+port::thread_local! {
     static DEV_OBJECT: Slot<Option<JsValue>> = Slot::new(None);
     /// the JS object of each event (the same each time it crosses)
     static ENTRIES: WeakMap<Entry, JsAny> = WeakMap::new();
@@ -226,7 +226,7 @@ fn make_observe() -> JsValue {
     o
 }
 
-thread_local! { static OBSERVE_OBJECT: Slot<Option<JsValue>> = Slot::new(None); }
+port::thread_local! { static OBSERVE_OBJECT: Slot<Option<JsValue>> = Slot::new(None); }
 /// `OBSERVE`: the observe tier's diagnostics channel and owner exclusion. `records` and `attribution` (the
 /// attribution engine's records channel and hook slot) are not ported: reading them throws.
 #[wasm_bindgen(js_name = OBSERVE, constant)]

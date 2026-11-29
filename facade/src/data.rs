@@ -12,7 +12,7 @@ use std::pin::Pin;
 
 type Load = Pin<Box<dyn Future<Output = Result<String, String>>>>;
 
-thread_local! {
+port::thread_local! {
     static CACHE: RefCell<Vec<(String, Result<String, String>)>> = const { RefCell::new(Vec::new()) };
     /// (a server's render) loads it started, to wait for
     static PENDING: RefCell<Vec<(String, Load)>> = const { RefCell::new(Vec::new()) };

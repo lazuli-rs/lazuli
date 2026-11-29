@@ -3,7 +3,7 @@
 //! DOM and the `preloadRoute` module, which the port's one module can't stand in for; `factory.spec`'s strategy tests
 //! run on the JS build, harness/solid-router.)
 use lazuli::signals::core::owner::createRoot;
-use lazuli::universal::claims::{claim, clear_root_events, set_root_events, Element, ElementHost, RootEvent, RootEvents, RootListener, ViewportCallback, ViewportObserver};
+use lazuli::universal::claims::{claim, set_root_events, Element, ElementHost, RootEvent, RootEvents, RootListener, ViewportCallback, ViewportObserver};
 use lazuli_router::preload::*;
 use lazuli_router::types::{LinkPreload, LinkPreloadContext};
 use port::{Func, Object, Value, URL};
@@ -85,9 +85,6 @@ fn fixture(viewport: bool) -> Fixture {
     Fixture { page, preloaded, ctx }
 }
 
-// (the fake renderer, held in the root events, is dropped with the test rather than when its thread ends: a port
-// `Value` dropped in thread teardown, after port's object space, is a use-after-free natively, reported to Limonite)
-impl Drop for Fixture { fn drop(&mut self) { clear_root_events() } }
 impl Fixture {
     fn fire(&self, kind: &str, node: &Value) {
         let ls: Vec<RootListener> = self.page.listeners.borrow().iter().filter(|(k, _)| k == kind).map(|(_, l)| l.clone()).collect();

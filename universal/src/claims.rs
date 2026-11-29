@@ -135,6 +135,3 @@ thread_local! { static ROOT_EVENTS: RefCell<Option<Rc<dyn RootEvents>>> = const 
 /// (a renderer) where root events come from: the page (the web), the window's document (Blitz, the webview)
 pub fn set_root_events(e: Rc<dyn RootEvents>) { ROOT_EVENTS.with(|r| *r.borrow_mut() = Some(e)) }
 pub fn root_events() -> Option<Rc<dyn RootEvents>> { ROOT_EVENTS.with(|r| r.borrow().clone()) }
-/// (a renderer going away, a test ending) no root events any more: what they held is dropped now, not when the thread
-/// ends
-pub fn clear_root_events() { let e = ROOT_EVENTS.with(|r| r.borrow_mut().take()); drop(e) }

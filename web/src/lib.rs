@@ -36,6 +36,10 @@ unsafe extern "C" {
     #[link_name = "js:= ((t) => (t.innerHTML = $0, t.content.firstChild))(document.createElement(\"template\"))"] fn parse_template(html: Js) -> Js;
     #[link_name = "js:= $0.cloneNode(true)"] fn clone_deep(node: Js) -> Js;
     #[link_name = "js:= ($0.focus(), undefined)"] fn focus_el(node: Js);
+    #[link_name = "js:= (($0) => { if (typeof $0?.getBoundingClientRect !== \"function\") return null; const r = $0.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })($0)"] fn bounding(node: Js) -> Js;
+    #[link_name = "js:= requestAnimationFrame($0)"] fn raf(f: Js) -> f64;
+    #[link_name = "js:= (cancelAnimationFrame($0), undefined)"] fn caf(id: f64);
+    #[link_name = "js:= (document.body.offsetHeight, undefined)"] fn reflow();
     #[link_name = "js:= ($0.replaceChildren(), undefined)"] fn clear_el(node: Js);
     // hydration
     #[link_name = "js:= ((m) => m.size ? m : null)(new Map(Array.from($0.querySelectorAll(\"[data-hk]\"), (e) => [e.getAttribute(\"data-hk\"), e])))"] fn registry_of(root: Js) -> Js;
@@ -62,6 +66,28 @@ unsafe extern "C" {
 
 /// `element.focus()`
 pub fn focus(node: &Value) { unsafe { focus_el(js(node)) } }
+/// `el.style.setProperty(name, value)`, or `removeProperty(name)` for `None` (`name` as CSS writes it:
+/// `transition-duration`, `--x`)
+pub fn set_style_property(node: &Value, name: &str, value: Option<&str>) {
+    let v = match value { Some(t) => s(t), None => value_to_js(&Value::null()) };
+    unsafe { set_style(js(node), v, s(name)) }
+}
+/// `el.getBoundingClientRect()` as `[x, y, width, height]` (`None`: not an element)
+pub fn bounding_rect(node: &Value) -> Option<[f64; 4]> {
+    let a = value_from_js(unsafe { bounding(js(node)) });
+    let o = Object::from_value(&a)?;
+    let at = |i: u32| o.get(&port::PropertyKey::index(i)).map(|v| v.to_number()).unwrap_or(f64::NAN);
+    Some([at(0), at(1), at(2), at(3)])
+}
+/// `requestAnimationFrame(f)`: its id
+pub fn request_animation_frame(f: impl FnOnce() + 'static) -> f64 {
+    let f = std::cell::RefCell::new(Some(f));
+    unsafe { raf(js_fn(move |_| { if let Some(f) = f.borrow_mut().take() { f() } Ok(()) })) }
+}
+/// `cancelAnimationFrame(id)`
+pub fn cancel_animation_frame(id: f64) { unsafe { caf(id) } }
+/// `document.body.offsetHeight`: the layout brought up to date (a style written before is in it)
+pub fn force_layout() { unsafe { reflow() } }
 /// removes an element's children (a server-rendered page's content, before the app renders)
 pub fn clear(node: &Value) { unsafe { clear_el(js(node)) } }
 /// A template's root node, parsed once from its HTML (`view!`'s static structure)

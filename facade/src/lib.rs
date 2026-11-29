@@ -11,6 +11,7 @@ pub use lazuli_macros::{component, is_platform, on, platform, view, Props};
 extern crate self as lazuli;
 
 pub mod data;
+pub mod dom;
 pub mod flow;
 pub mod install;
 pub mod platform;

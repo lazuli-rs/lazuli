@@ -285,6 +285,28 @@ pub fn mount(host: &Host, code: impl Fn() -> R<Value> + 'static) -> R<lazuli_sig
 }
 
 /// `element.focus()`: the node becomes the document's focused node (text fields take typing)
+/// `el.style.setProperty(name, value)` (`None`: `removeProperty`) for a node of this renderer
+pub fn set_style(node: &Value, name: &str, value: Option<&str>) {
+    if !node.is::<BNode>() { return }
+    let b = node.get::<BNode>();
+    let Some(inner) = b.0.host.upgrade() else { return };
+    let mut doc = inner.doc.borrow_mut();
+    let mut m = doc.mutate();
+    match value { Some(v) => m.set_style_property(b.id(), name, v), None => m.remove_style_property(b.id(), name) }
+}
+/// `el.getBoundingClientRect()` as `[x, y, width, height]`: the layout resolved first, as a browser does when asked
+pub fn bounding_rect(node: &Value) -> Option<[f64; 4]> {
+    if !node.is::<BNode>() { return None }
+    let b = node.get::<BNode>();
+    let inner = b.0.host.upgrade()?;
+    let mut doc = inner.doc.borrow_mut();
+    doc.resolve(0.0);
+    let r = doc.get_client_bounding_rect(b.id())?;
+    Some([r.x, r.y, r.width, r.height])
+}
+/// The layout brought up to date, for every host of this thread's nodes (`document.body.offsetHeight`): a node's
+/// host resolves when its box is read (`bounding_rect`), so this has nothing more to do
+pub fn force_layout() {}
 pub fn focus(node: &Value) {
     if !node.is::<BNode>() { return }
     let b = node.get::<BNode>();

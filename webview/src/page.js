@@ -119,7 +119,7 @@
       case "r": at(o[1])?.remove(); break;
       case "f": at(o[1])?.focus(); break;
       // (a measure: the element's box, sent back without waiting, for an effect's next step: a popup's placement)
-      case "m": { const n = at(o[1]); post(["rect", o[2], n && n.getBoundingClientRect ? box(n) : null]); break; }
+      case "m": { const n = at(o[1]); post(["rect", o[2], n && n.getBoundingClientRect ? box(n) : null, o[1]]); break; }
       case "d": nodes.delete(o[1]); break;
     }
   };

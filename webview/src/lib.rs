@@ -66,6 +66,8 @@ struct Page {
     /// measures asked of the page ([`measure`]), by number
     measures: RefCell<HashMap<u64, Box<dyn FnOnce(Option<Rect>)>>>,
     next_measure: Cell<u64>,
+    /// each element's box as the page last reported it (a measure's answer, an event's `rect`)
+    boxes: RefCell<HashMap<u32, Rect>>,
 }
 impl Page {
     fn op(&self, o: J) { self.ops.borrow_mut().push(o) }
@@ -356,6 +358,18 @@ pub fn focus(node: &Value) {
     PAGE.with(|p| if let Some(p) = p.borrow().as_ref() { p.op(json!(["f", id])) });
 }
 
+/// `el.style.setProperty(name, value)` (`None`: `removeProperty`) for a node of this renderer, with the page's
+/// other changes
+pub fn set_style(node: &Value, name: &str, value: Option<&str>) {
+    let Some(id) = node_id(node) else { return };
+    PAGE.with(|p| if let Some(p) = p.borrow().as_ref() { p.op(json!(["s", id, name, value])) });
+}
+/// The element's box as the page last reported it (a [`measure`]'s answer, or the box an event's listener had):
+/// the page is another process, so a box read now is the last one known (`None`: none yet). [`measure`] asks again.
+pub fn last_rect(node: &Value) -> Option<Rect> {
+    let id = node_id(node)?;
+    PAGE.with(|p| p.borrow().as_ref().and_then(|p| p.boxes.borrow().get(&id).copied()))
+}
 /// An element's box on the page (`getBoundingClientRect()`), in CSS pixels
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Rect { pub x: f64, pub y: f64, pub width: f64, pub height: f64 }
@@ -411,6 +425,7 @@ fn deliver(page: &Rc<Page>, msg: &J) -> (bool, bool) {
     let active = data.get("active").and_then(J::as_u64).map(|a| a as u32).filter(|a| page.nodes.borrow().contains_key(a));
     set("activeElement", opt(page, active));
     if let Some(r) = data.get("rect").and_then(rect_of) {
+        page.boxes.borrow_mut().insert(node as u32, r);
         let b = Object::new();
         for (k, v) in [("x", r.x), ("y", r.y), ("width", r.width), ("height", r.height)] { let _ = b.set(&PropertyKey::str(k), Value::with_eq(v)); }
         set("rect", b.to_value());
@@ -451,7 +466,7 @@ pub fn launch(app: fn() -> R<Value>, set_renderer: fn(&Renderer), css: &'static 
     { let proxy = proxy.clone(); port::set_waker(move || { let _ = proxy.send_event(Msg::Wake); }); }
     let page = Rc::new(Page {
         nodes: RefCell::new(HashMap::new()), next: Cell::new(1), ops: RefCell::new(vec![]), listeners: RefCell::new(HashMap::new()), handles: RefCell::new(HashMap::new()),
-        root_listeners: RefCell::new(vec![]), next_root: Cell::new(0), seq: Cell::new(0), unacked: RefCell::new(vec![]), measures: RefCell::new(HashMap::new()), next_measure: Cell::new(0),
+        root_listeners: RefCell::new(vec![]), next_root: Cell::new(0), seq: Cell::new(0), unacked: RefCell::new(vec![]), measures: RefCell::new(HashMap::new()), next_measure: Cell::new(0), boxes: RefCell::new(HashMap::new()),
     });
     page.nodes.borrow_mut().insert(0, N::default());
     PAGE.with(|p| *p.borrow_mut() = Some(page.clone()));
@@ -524,7 +539,9 @@ pub fn launch(app: fn() -> R<Value>, set_renderer: fn(&Renderer), css: &'static 
                     Some("ack") => if let Some(s) = msg.get(1).and_then(J::as_u64) { page.acked(s) },
                     Some("rect") => {
                         let f = msg.get(1).and_then(J::as_u64).and_then(|n| page.measures.borrow_mut().remove(&n));
-                        if let Some(f) = f { f(msg.get(2).and_then(rect_of)) }
+                        let r = msg.get(2).and_then(rect_of);
+                        if let (Some(id), Some(r)) = (msg.get(3).and_then(J::as_u64), r) { page.boxes.borrow_mut().insert(id as u32, r); }
+                        if let Some(f) = f { f(r) }
                     }
                     Some("done") => {
                         println!("lazuli-test: {}", msg.get(1).and_then(J::as_str).unwrap_or_default());

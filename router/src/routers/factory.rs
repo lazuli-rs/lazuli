@@ -3,7 +3,9 @@
 //! Not here yet: single-flight data (`setupFlightDataConsumer`, the data layer's, phase 3). `defineRoutes`/
 //! `defineRoute` are TypeScript's typing devices (identity functions).
 use super::components::{provide, Root, Routes};
-use super::history::{memoryHistory, RouterHistory};
+use super::history::RouterHistory;
+#[cfg(not(limonite))]
+use super::history::memoryHistory;
 use crate::routing::{createBranches, createRouterContext, getRouteMatches, resolveLocationWrite, RouterContext, RouterContextObj, RouterContextOptions};
 use crate::types::{Branch, HistoryValue, LocationChange, LocationWrite, Params, RouteComponent, RouteDefinition, RoutePreload, RouterIntegration, RouterUtilsPartial};
 use crate::utils::{isServer, mockBase};

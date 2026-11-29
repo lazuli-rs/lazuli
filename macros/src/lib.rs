@@ -32,6 +32,7 @@ type El = NodeElement<rstml::Infallible>;
 
 mod component;
 mod platform;
+mod routes;
 
 /// `#[platform("desktop | android")]` on an item (a function, a struct, an impl, a `mod`): it is compiled only for those
 /// platforms (`platform.rs`: names, `|`, `&`, `!`, `cfg(..)`, the app's own names)
@@ -422,3 +423,8 @@ impl Gen {
         })
     }
 }
+
+/// `routes! { .. }`: an app's route tree, as Solid 2.0's `createRouter({ routes })` config, giving `routes()`, the
+/// `Router` component and a typed `paths` module (`routes.rs`; lazuli-router re-exports it)
+#[proc_macro]
+pub fn routes(input: TokenStream) -> TokenStream { routes::routes(input.into()).unwrap_or_else(|e| e.to_compile_error()).into() }

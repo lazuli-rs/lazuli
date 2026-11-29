@@ -71,6 +71,9 @@ macro_rules! text_views { ($($t:ty)*) => { $( impl IntoView for $t { fn into_vie
 text_views!(i8 i16 i32 i64 i128 isize u8 u16 u32 u64 u128 usize f32 f64 bool char);
 impl IntoView for Children { fn into_view(self) -> R<Value> { (self)() } }
 impl IntoView for Option<Children> { fn into_view(self) -> R<Value> { match self { Some(c) => c(), None => Ok(Value::undefined()) } } }
+/// a reactive part as a function value (the router's `props.children`, the matched route's outlet): read where it
+/// is inserted
+impl IntoView for Func<dyn Fn() -> R<Value>> { fn into_view(self) -> R<Value> { Ok(Value::new::<Accessor>(self)) } }
 /// a fragment's parts as one value (`view!` with several roots, or a component's children)
 pub fn fragment(parts: Vec<Value>) -> Value { let a = Array::new(); for p in parts { a.push(p) } Value::new(a) }
 

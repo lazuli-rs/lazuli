@@ -1548,6 +1548,7 @@ dependencies = [
  "blitz-dom",
  "gcmodule",
  "lazuli",
+ "lazuli-macros",
  "limonite-port",
 ]
 

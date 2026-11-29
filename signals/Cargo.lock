@@ -155,9 +155,9 @@ dependencies = [
 
 [[package]]
 name = "limonite-port"
-version = "0.1.3"
+version = "0.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8bd4ae5bcc4cfcba220d3a96a2c675da6e7da726988ec83a38edb28212ae8a9b"
+checksum = "a8310b1552f4feaa16a7c74678d8e9e2ce96030ae968cb67a16d43ee7b576305"
 dependencies = [
  "gcmodule",
  "regress",

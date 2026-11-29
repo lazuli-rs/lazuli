@@ -10,7 +10,7 @@ publish = false
 # (no default features: an app or a server picks blitz or ssr through its own lazuli dependency)
 lazuli = { path = "../facade", default-features = false }
 # (the port of Solid Router 2.0: JS's built-ins, as lazuli-signals uses them)
-limonite-port = "0.1"
+limonite-port = "0.1.4"
 # (`routes!`)
 lazuli-macros = { path = "../macros" }
 

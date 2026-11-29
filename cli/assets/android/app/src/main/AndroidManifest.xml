@@ -17,6 +17,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+            <!-- the links that open the app ([package.metadata.lazuli.deep-links]) -->
+{{deep_links}}        </activity>
     </application>
 </manifest>

@@ -296,7 +296,8 @@ fn package(t: &Target, tools: &Tools, abi: Abi, lib: &Path, id: &str) -> Result<
         .replace("{{min_sdk}}", &MIN_SDK.to_string())
         .replace("{{version}}", &version)
         .replace("{{abis}}", &format!("\"{}\"", abi.name))
-        .replace("{{permissions}}", &t.permissions.android_xml());
+        .replace("{{permissions}}", &t.permissions.android_xml())
+        .replace("{{deep_links}}", &t.deep_links.android_xml());
     for (path, contents) in PROJECT {
         let contents = match std::str::from_utf8(contents) {
             Ok(text) if text.contains("{{") => fill(text).into_bytes(),

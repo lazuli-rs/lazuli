@@ -28,7 +28,26 @@
 	<string>{{min_os}}</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
-{{permissions}}	<!-- an empty launch screen: the app gets the whole screen (without one iOS letterboxes it) and needs no storyboard -->
+{{permissions}}	<!-- the scene lifecycle (tao's scene delegate): iOS hands a scene-based app the links that open it
+	     (scene:openURLContexts:), and iOS 26 expects it -->
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+		<key>UISceneConfigurations</key>
+		<dict>
+			<key>UIWindowSceneSessionRoleApplication</key>
+			<array>
+				<dict>
+					<key>UISceneConfigurationName</key>
+					<string>Default Configuration</string>
+					<key>UISceneDelegateClassName</key>
+					<string>TaoSceneDelegate</string>
+				</dict>
+			</array>
+		</dict>
+	</dict>
+	<!-- an empty launch screen: the app gets the whole screen (without one iOS letterboxes it) and needs no storyboard -->
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UIDeviceFamily</key>

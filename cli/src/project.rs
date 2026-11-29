@@ -28,6 +28,8 @@ pub struct Project {
     pub static_routes: Vec<String>,
     /// what the app may ask the user for (`[package.metadata.lazuli.permissions]`, permissions.rs)
     pub permissions: crate::permissions::Permissions,
+    /// the links that open the app (`[package.metadata.lazuli.deep-links]`, deep_links.rs)
+    pub deep_links: crate::deep_links::DeepLinks,
 }
 
 pub fn load(dir: &Path) -> Result<Project, String> {
@@ -53,8 +55,9 @@ pub fn load(dir: &Path) -> Result<Project, String> {
         .filter_map(|p| p["manifest_path"].as_str().and_then(|m| Path::new(m).parent().map(Path::to_path_buf))).collect();
     let css = crate::css::config(&meta, pkg)?;
     let permissions = crate::permissions::Permissions::from_metadata(pkg)?;
+    let deep_links = crate::deep_links::DeepLinks::from_metadata(pkg)?;
     let static_routes = pkg["metadata"]["lazuli"]["static"]["routes"].as_array().map(|a| a.iter().filter_map(|r| r.as_str().map(String::from)).collect()).unwrap_or_default();
-    Ok(Project { name, dir: dir.to_path_buf(), target: PathBuf::from(meta["target_directory"].as_str().unwrap_or("target")), client_bin, server_bin, wasm, hydrates, sources, css, static_routes, permissions })
+    Ok(Project { name, dir: dir.to_path_buf(), target: PathBuf::from(meta["target_directory"].as_str().unwrap_or("target")), client_bin, server_bin, wasm, hydrates, sources, css, static_routes, permissions, deep_links })
 }
 
 /// what a feature turns on, all the way down (`default` -> `app` -> `lazuli/hydrate`)

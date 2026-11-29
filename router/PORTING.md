@@ -73,7 +73,13 @@ check posts it, loads `/`, and the page hydrates showing the submission. **Phase
 data-only requests (decided with the user: later, ROADMAP) and `liveQuery`.
 
 **Phase 4 begun:** links out of the app open in the system browser natively (`blitz/tests/links.rs`; the webview
-checked hidden). Next: deep links and Android's back button.
+checked hidden). Deep links and Android's back button: `[package.metadata.lazuli.deep-links]` (Dioxus's keys)
+into Info.plist and AndroidManifest.xml; a host reports a URL the app was opened with, and the back button, through
+`lazuli_universal::claims` (`app_opened`, `app_back`), and Lazuli's runtime (`app.rs`) navigates its in-app history
+(`deep_link_path`: `myapp://todos/3` is `/todos/3`). Checked on macOS hidden (`LAZULI_OPENED_URL`: opened at the
+link's page, back goes home, back at the root leaves); in the iOS simulator the scheme is registered (iOS asks "Open
+in …?" for it, which a headless run can't answer); on Android blocked by Android's 128 thread-local keys, which
+Lazuli's statics now exceed (a port request to Limonite: one key for all of them).
 
 Lazuli's router was its own (about 200 lines, in Solid Router 0.8's shape: `<Routes>`, `<Route>`, `<A>`). This plan
 replaced it with a port of **`@solidjs/router` 2.0.1** (github.com/solidjs/solid-router at

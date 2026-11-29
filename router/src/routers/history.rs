@@ -251,6 +251,8 @@ pub struct MemoryHistoryAdapter {
     pub forward: Func<dyn Fn() -> R<()>>,
     /// `listen(listener)`: and the function that stops it
     pub listen: Func<dyn Fn(Func<dyn Fn(&str) -> R<()>>) -> Func<dyn Fn() -> R<()>>>,
+    /// (Lazuli's) whether there is an entry before this one: what Android's back button asks
+    pub canGoBack: Func<dyn Fn() -> bool>,
 }
 
 /// `memoryHistory(initial = "/")`
@@ -319,12 +321,13 @@ pub fn memoryHistory(initial: &str) -> MemoryHistoryAdapter {
         },
         utils: Some(RouterUtilsPartial { go: Some(go.clone()), ..Default::default() }),
     };
-    let (gb, gf) = (go.clone(), go.clone());
+    let (gb, gf, mc) = (go.clone(), go.clone(), m.clone());
     MemoryHistoryAdapter {
         history,
         go,
         back: Func::from_rc(Rc::new(move || gb(-1.0))),
         forward: Func::from_rc(Rc::new(move || gf(1.0))),
         listen,
+        canGoBack: Func::from_rc(Rc::new(move || mc.borrow().index > 0)),
     }
 }

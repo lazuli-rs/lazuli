@@ -96,6 +96,23 @@ pub fn instance(config: impl FnOnce() -> RouterConfig, routes: fn() -> Vec<Route
     c.routes = routes();
     // (an app's forms post to its server functions' own paths: every POST form is the router's to look up)
     if c.actionBase.is_none() { c.actionBase = Some("/".into()) }
+    // natively, an in-app history the platform's events reach: a deep link navigates to its path, the back button
+    // goes back while there is somewhere to go (else the host leaves the app)
+    #[cfg(not(limonite))]
+    if c.history.is_none() && !crate::utils::isServer() {
+        let h = crate::routers::history::memoryHistory("/");
+        c.history = Some(h.history.clone());
+        let (set, back, can, can2) = (h.history.set.clone(), h.back.clone(), h.canGoBack.clone(), h.canGoBack.clone());
+        lazuli::universal::claims::set_app_events(lazuli::universal::claims::AppEvents {
+            opened: Some(Rc::new(move |url: &str| {
+                let Some(path) = deep_link_path(url) else { return port::console::error(&format!("lazuli-router: the app was opened with {url}, which is no path in it"), &[]) };
+                let change = crate::types::LocationChange { value: path, ..Default::default() };
+                if let Err(e) = set(&change) { port::console::error("lazuli-router: a deep link's navigation failed:", &[Value::new(e)]) }
+            })),
+            back: Some(Rc::new(move || { if !can() { return false } back().is_ok() })),
+            can_go_back: Some(Rc::new(move || can2())),
+        });
+    }
     let i = createRouter(c)?;
     ROUTER.with(|r| *r.borrow_mut() = Some(i.clone()));
     Ok(i)
@@ -107,6 +124,22 @@ pub fn mount(config: impl FnOnce() -> RouterConfig, routes: fn() -> Vec<RouteDef
 }
 /// The paths root of the app's router (before one is made: no base, no `renderPath`)
 pub fn paths_root() -> Path { ROUTER.with(|r| r.borrow().as_ref().map(|i| i.paths.clone())).unwrap_or_else(|| createPathsProxy(None, "")) }
+
+/// The path in the app a deep link names: an app link's (`https://example.com/todos/3`) is its path; a custom
+/// scheme's (`myapp://todos/3`) its host and path together, `/todos/3`; with the search and hash either way
+pub fn deep_link_path(url: &str) -> Option<String> {
+    let u = port::URL::new(url, None).ok()?;
+    let tail = u.search() + &u.hash();
+    match u.protocol().as_str() {
+        "http:" | "https:" => Some(u.pathname() + &tail),
+        _ => {
+            let host = u.hostname();
+            let path = u.pathname();
+            let joined = if host.is_empty() { path } else { format!("/{host}{}", if path == "/" { "" } else { path.as_str() }) };
+            Some((if joined.is_empty() { "/".to_string() } else if joined.starts_with('/') { joined } else { format!("/{joined}") }) + &tail)
+        }
+    }
+}
 
 /// (a server rendering a request) the URL the app's router renders: `render_to_string` after it gives that page. A
 /// new request: the query cache starts empty (the TS keeps it on the request event).

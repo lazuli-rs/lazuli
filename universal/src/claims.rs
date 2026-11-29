@@ -159,3 +159,35 @@ pub fn outside_link(href: &str, base: &str) -> Option<String> {
         _ => None,
     }
 }
+
+// ---- the app's platform events (natively): a URL the app was opened with (a deep link), the back button
+
+/// What a host's platform events go to: the router's app runtime installs them (`lazuli_router::app`)
+#[derive(Clone, Default)]
+pub struct AppEvents {
+    /// the app was opened with this URL (a deep link, while it runs or to start it)
+    pub opened: Option<Rc<dyn Fn(&str)>>,
+    /// the back button: whether the app went back (else the host leaves the app, as Android's back does at the root)
+    pub back: Option<Rc<dyn Fn() -> bool>>,
+    /// whether back has somewhere to go in the app (a host that must know ahead, Android's page, asks)
+    pub can_go_back: Option<Rc<dyn Fn() -> bool>>,
+}
+thread_local! {
+    static APP_EVENTS: RefCell<AppEvents> = RefCell::new(AppEvents::default());
+    /// URLs the app was opened with before anything took them (a launch's: the host has it before the router exists)
+    static OPENED: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+}
+/// (the router) where the app's platform events go; a URL that came before is delivered now
+pub fn set_app_events(e: AppEvents) {
+    let opened = e.opened.clone();
+    APP_EVENTS.with(|a| *a.borrow_mut() = e);
+    if let Some(f) = opened { for u in OPENED.with(|o| std::mem::take(&mut *o.borrow_mut())) { f(&u) } }
+}
+/// (a host) the app was opened with `url`: the router navigates to it (kept until there is one)
+pub fn app_opened(url: &str) {
+    match APP_EVENTS.with(|a| a.borrow().opened.clone()) { Some(f) => f(url), None => OPENED.with(|o| o.borrow_mut().push(url.to_string())) }
+}
+/// (a host) the back button: whether the app went back; `false`: the host leaves the app
+pub fn app_back() -> bool { APP_EVENTS.with(|a| a.borrow().back.clone()).is_some_and(|f| f()) }
+/// (a host) whether back has somewhere to go in the app
+pub fn app_can_go_back() -> bool { APP_EVENTS.with(|a| a.borrow().can_go_back.clone()).is_some_and(|f| f()) }

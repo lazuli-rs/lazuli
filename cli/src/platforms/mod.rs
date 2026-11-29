@@ -30,6 +30,8 @@ pub struct Target<'a> {
     pub css: Option<&'a Path>,
     /// what the app may ask the user for (permissions.rs): written into the package's manifest
     pub permissions: &'a crate::permissions::Permissions,
+    /// the links that open the app (deep_links.rs): written into the package's manifest
+    pub deep_links: &'a crate::deep_links::DeepLinks,
 }
 
 /// The environment of the app's native build: its stylesheet (lazuli's build.rs reads `LAZULI_CSS`; empty: none)
@@ -45,6 +47,13 @@ pub fn rustflags(platform: &str, renderer: &str) -> String {
 
 pub fn run(platform: &str, t: &Target) -> Result<(), String> {
     if !matches!(t.renderer, "webview" | "blitz") { return Err(format!("no renderer `{}` (there are: webview, blitz)", t.renderer)) }
+    let links = !t.deep_links.schemes.is_empty() || !t.deep_links.hosts.is_empty();
+    if links && t.renderer == "blitz" && platform != "macos" {
+        return Err("[package.metadata.lazuli.deep-links]: a link that opens the app reaches it through the webview renderer for now (Blitz's window reports no opened URLs): run with `--renderer webview`".into());
+    }
+    if links && platform == "macos" {
+        eprintln!("lazuli: deep links aren't registered on macOS yet: `lazuli run --platform macos` runs the binary unbundled, with no Info.plist (ROADMAP)");
+    }
     match platform {
         "macos" => macos::run(t),
         "ios" => ios::run(t),

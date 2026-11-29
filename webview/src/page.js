@@ -49,6 +49,11 @@
     try { for (const [k, v] of new FormData(form, e.submitter ?? undefined)) { if (typeof v === "string") fields.push([k, v]); else files = true; } } catch { files = true; }
     post(["dev", "submit", pathOf(e), { ...i, submitter: e.submitter?.__lid ?? null, fields, files }, true, listened]);
   });
+  // The platform's events that reach the page (Android's activity calls these): a deep link while the app runs, and
+  // the back button, which the app takes only when it has somewhere to go back to (else the activity leaves the app)
+  window.__lazuliCanGoBack = false;
+  window.__lazuliOpened = (url) => post(["opened", String(url)]);
+  window.__lazuliBack = () => { if (!window.__lazuliCanGoBack) return false; post(["back"]); return true; };
   const rootListen = (type, on) => {
     if (type === "click" || type === "submit") { roots[type] = on; return; }
     if (roots[type]) document.removeEventListener(type, roots[type]);

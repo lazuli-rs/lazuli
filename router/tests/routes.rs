@@ -66,3 +66,14 @@ fn params_and_status() {
     assert_eq!(status_of("/nowhere").unwrap(), 404);
     assert_eq!(status_of("/todos/x").unwrap(), 404);
 }
+
+#[test]
+fn deep_link_paths() {
+    use lazuli_router::app::deep_link_path;
+    assert_eq!(deep_link_path("myapp://todos/3").as_deref(), Some("/todos/3"));
+    assert_eq!(deep_link_path("myapp://about").as_deref(), Some("/about"));
+    assert_eq!(deep_link_path("myapp://").as_deref(), Some("/"));
+    assert_eq!(deep_link_path("myapp:/todos/3?x=1#h").as_deref(), Some("/todos/3?x=1#h"));
+    assert_eq!(deep_link_path("https://example.com/todos/3?x=1").as_deref(), Some("/todos/3?x=1"));
+    assert_eq!(deep_link_path("not a url"), None);
+}

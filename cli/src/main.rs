@@ -8,6 +8,7 @@ mod css;
 mod jobs;
 mod install;
 mod minify;
+mod deep_links;
 mod permissions;
 mod platforms;
 mod project;
@@ -86,7 +87,7 @@ fn main() {
             let renderer = args.iter().position(|a| a == "--renderer").and_then(|i| args.get(i + 1)).cloned().unwrap_or_else(|| "webview".into());
             // the app's stylesheet for this platform (css.rs), compiled into the build
             let css = platform_css(&p, &platform, release);
-            let t = platforms::Target { dir: &p.dir, name: &p.name, bin: &p.client_bin, target: &p.target, release, renderer: &renderer, css: css.as_deref(), permissions: &p.permissions };
+            let t = platforms::Target { dir: &p.dir, name: &p.name, bin: &p.client_bin, target: &p.target, release, renderer: &renderer, css: css.as_deref(), permissions: &p.permissions, deep_links: &p.deep_links };
             platforms::run(&platform, &t).unwrap_or_else(|e| fail(&e))
         }
         "css" => {

@@ -386,6 +386,7 @@ pub fn launch(app: fn() -> R<Value>, set_renderer: fn(&Renderer), css: &'static 
     std::mem::forget(dispose);
     let ready = Cell::new(false);
     let tested = Cell::new(false);
+    let can_go_back = Cell::new(false);
 
     // the page has what was recorded (once it is ready for it)
     let send = |page: &Rc<Page>, webview: &wry::WebView| {
@@ -413,7 +414,15 @@ pub fn launch(app: fn() -> R<Value>, set_renderer: fn(&Renderer), css: &'static 
             Event::UserEvent(Msg::Ipc(body)) => {
                 let Ok(msg) = serde_json::from_str::<J>(&body) else { return };
                 match msg.get(0).and_then(J::as_str) {
-                    Some("ready") => ready.set(true),
+                    Some("ready") => {
+                        ready.set(true);
+                        // (the URL the app was started with: Android's activity passes its intent's this way)
+                        if let Ok(url) = std::env::var("LAZULI_OPENED_URL") { lazuli_universal::claims::app_opened(&url) }
+                    }
+                    // a deep link while the app runs (Android's activity: a new intent), and the back button (Android's
+                    // activity sends it only when back has somewhere to go: the page's `__lazuliCanGoBack`)
+                    Some("opened") => if let Some(url) = msg.get(1).and_then(J::as_str) { lazuli_universal::claims::app_opened(url) },
+                    Some("back") => { lazuli_universal::claims::app_back(); }
                     Some("ev") => deliver(&page, &msg),
                     Some("dev") => deliver_root(&page, &msg),
                     Some("done") => {
@@ -430,12 +439,17 @@ pub fn launch(app: fn() -> R<Value>, set_renderer: fn(&Renderer), css: &'static 
                 }
             }
             Event::UserEvent(Msg::Wake) => {}
+            // a deep link (macOS and iOS: the system opened the app with it)
+            Event::Opened { urls } => for u in urls { lazuli_universal::claims::app_opened(u.as_str()) },
             _ => {}
         }
         // port's ready work (Lazuli's flushes), then what it changed to the page
         let next = port::run_ready();
         if let (true, Some((_, webview))) = (ready.get(), &held) {
             send(&page, webview);
+            // whether back has somewhere to go in the app, for a page that must know ahead (Android's back)
+            let can = lazuli_universal::claims::app_can_go_back();
+            if can_go_back.replace(can) != can { let _ = webview.evaluate_script(&format!("window.__lazuliCanGoBack = {can};")); }
             if let (Some(t), false) = (&test, tested.get()) {
                 tested.set(true);
                 let _ = webview.evaluate_script(&format!("window.__lazuliTestDone = (t) => window.ipc.postMessage(JSON.stringify([\"done\", String(t)])); (async () => {{ {t} }})().catch((e) => __lazuliTestDone(\"error: \" + e));"));

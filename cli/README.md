@@ -89,6 +89,29 @@ Keys: `location`, `camera`, `microphone`, `notifications`, `photos`, `bluetooth`
 The names are the ones `lazuli::platform::Capability` uses (`supports(Capability::Bluetooth)`), so a permission and the
 capability it's for read the same. `src/permissions.rs` has the whole mapping. `examples/install` asks for Bluetooth.
 
+## Deep links
+
+The links that open the app go in its Cargo.toml, with the keys of Dioxus's `[deep_links]`:
+
+```toml
+[package.metadata.lazuli.deep-links]
+schemes = ["myapp"]            # myapp://todos/3 opens /todos/3
+hosts = ["example.com"]        # https://example.com/.. (Android's app links)
+paths = ["/todos/*"]           # which of the hosts' paths (a prefix with `*`); all of them otherwise
+```
+
+* `lazuli run --platform ios` writes the schemes into Info.plist (`CFBundleURLTypes`). Universal links (`hosts`) need
+  the app signed with a team's provisioning profile, which it doesn't do yet: it says so.
+* `lazuli run --platform android` writes an intent filter for the schemes, and a verified one (`autoVerify`) for the
+  hosts and paths; Android verifies the hosts against the site's `/.well-known/assetlinks.json`.
+* On macOS the binary runs unbundled, so its schemes aren't registered yet (`lazuli run` says so).
+
+The app's router navigates to the path a link names: an app link's path, a scheme's host and path together
+(`lazuli_router::app::deep_link_path`), whether the link starts the app or arrives while it runs. With the webview
+renderer only, for now: Blitz's window reports no opened URLs. `LAZULI_OPENED_URL=myapp://todos/3` starts the app as
+that link would, on any platform (a check's). The Android back button goes back in the app's history, and leaves the
+app at its root.
+
 ## Styles: Tailwind CSS
 
 An app asks for Tailwind in its Cargo.toml (or its workspace's, `[workspace.metadata.lazuli.css]`, for all its apps):

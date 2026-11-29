@@ -93,7 +93,7 @@ fn bundle(t: &Target, exe: &Path, id: &str) -> Result<PathBuf, String> {
         .replace("{{version}}", &xml_escape(&version(t.dir)))
         .replace("{{platform}}", "iPhoneSimulator")
         .replace("{{min_os}}", MIN_OS)
-        .replace("{{permissions}}", &t.permissions.plist_xml(crate::permissions::Apple::Ios));
+        .replace("{{permissions}}", &(t.permissions.plist_xml(crate::permissions::Apple::Ios) + &t.deep_links.plist_xml(id)?));
     std::fs::write(app.join("Info.plist"), plist).map_err(|e| io("cannot write Info.plist in", e))?;
     let out = Command::new("codesign").args(["--force", "--sign", "-"]).arg(&app).output().map_err(|e| format!("cannot run codesign: {e}"))?;
     if !out.status.success() { return Err(format!("ios: codesign failed:\n{}", String::from_utf8_lossy(&out.stderr))) }

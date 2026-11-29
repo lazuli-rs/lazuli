@@ -31,7 +31,7 @@ fn links_carry_state_and_a_click_navigates() {
     let routes = vec![route("/", page(&r, "home")), route("/about", page(&r, "about"))];
     let inst = createRouter(RouterConfig {
         routes, base: None, history: Some(memoryHistory("/").history), preload: None, singleFlight: None,
-        transformUrl: None, explicitLinks: false, links: None, preloadLinks: vec![], scrollRestoration: None,
+        transformUrl: None, explicitLinks: false, actionBase: None, links: None, preloadLinks: vec![], scrollRestoration: None,
     }).unwrap();
 
     // the root layout: <nav><a href="/">Home</a><a href="/about">About</a>{props.children}</nav>

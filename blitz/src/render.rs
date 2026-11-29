@@ -127,11 +127,19 @@ impl lazuli_universal::claims::ElementHost for Elements {
 }
 
 /// An event as the document's listeners see it
-pub(crate) struct RootEv { pub(crate) host: Host, pub(crate) chain: Vec<NodeId>, pub(crate) dom: blitz_traits::events::DomEvent, pub(crate) prevented: Rc<std::cell::Cell<bool>> }
+/// A document event as the router hears it: Blitz's (a click, a key), or a form's submit, which the host makes from
+/// Blitz's submission (`submit`: the submitter, and the fields Blitz read from the form)
+pub(crate) struct RootEv {
+    pub(crate) host: Host,
+    pub(crate) chain: Vec<NodeId>,
+    pub(crate) dom: Option<blitz_traits::events::DomEvent>,
+    pub(crate) prevented: Rc<std::cell::Cell<bool>>,
+    pub(crate) submit: Option<crate::Submit>,
+}
 impl RootEv {
     fn pointer(&self) -> Option<&blitz_traits::events::BlitzPointerEvent> {
         use blitz_traits::events::DomEventData as D;
-        match &self.dom.data {
+        match &self.dom.as_ref()?.data {
             D::Click(p) | D::DoubleClick(p) | D::ContextMenu(p) | D::PointerDown(p) | D::PointerUp(p) | D::PointerMove(p)
             | D::MouseDown(p) | D::MouseUp(p) | D::MouseMove(p) | D::TouchStart(p) => Some(p),
             _ => None,
@@ -147,6 +155,14 @@ impl lazuli_universal::claims::RootEvent for RootEv {
     }
     fn path(&self) -> Vec<Value> { self.chain.iter().map(|id| node_value(&self.host, *id)).collect() }
     fn prevent_default(&self) { self.prevented.set(true) }
+    fn submitter(&self) -> Option<Value> { self.submit.as_ref()?.submitter.map(|id| node_value(&self.host, id)) }
+    fn form_data(&self) -> R<port::FormData> {
+        let Some(s) = &self.submit else { return Err(port::Thrown::new(port::TypeError("lazuli-blitz: this event isn't a form's submit".into()))) };
+        if s.files { return Err(port::Thrown::new(port::TypeError("lazuli-blitz: this form has a file field, and a form's files don't reach the app yet".into()))) }
+        let d = port::FormData::new();
+        for (k, v) in &s.fields { d.append(k, v) }
+        Ok(d)
+    }
 }
 
 /// The document's events, for the router: listeners after bubbling, the document's element answers. Blitz has no

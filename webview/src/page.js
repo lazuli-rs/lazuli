@@ -37,8 +37,20 @@
     e.preventDefault();
     post(["dev", "click", pathOf(e), i, true, listened]);
   });
+  // Submits likewise: a form inside the app never posts the page away; its fields go to the host with the submit
+  // (the browser's own FormData, its string values), and the host decides (an action submits it; a form nothing
+  // handles says it can't submit from the app yet).
+  document.addEventListener("submit", (e) => {
+    const form = e.target;
+    if (!form || !app.contains(form)) return;
+    const i = info(e), listened = e.composedPath().some((n) => n && n.__lz && n.__lz.submit);
+    e.preventDefault();
+    let fields = [], files = false;
+    try { for (const [k, v] of new FormData(form, e.submitter ?? undefined)) { if (typeof v === "string") fields.push([k, v]); else files = true; } } catch { files = true; }
+    post(["dev", "submit", pathOf(e), { ...i, submitter: e.submitter?.__lid ?? null, fields, files }, true, listened]);
+  });
   const rootListen = (type, on) => {
-    if (type === "click") { roots.click = on; return; }
+    if (type === "click" || type === "submit") { roots[type] = on; return; }
     if (roots[type]) document.removeEventListener(type, roots[type]);
     delete roots[type];
     if (!on) return;

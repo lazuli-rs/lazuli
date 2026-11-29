@@ -42,8 +42,10 @@ client navigation), form submits delegated through the renderer's root events (`
 `action-commit-release` 14/16 (left out: a mutation's `Response`, its redirect or body, 3c's); `data/action.spec`'s
 core natively in `tests/action.rs`. Lazuli's typed actions are lazuli-server's (`action(name, mutate)`: a form's
 fields read with serde as the input, `call`, `submissions`, `<form action={add}>`); `examples/data`'s home page
-adds a todo with one (Chrome: the form busy until it is done, the list loading again). Next in 3b: forms in Blitz and
-the webview.
+adds a todo with one (Chrome: the form busy until it is done, the list loading again). Forms submit in Blitz and the
+webview too: Blitz submits a form itself through its navigation provider, whose POST the host delivers as the
+document's `submit` (`blitz/tests/form.rs`: the form busy, the action's result shown); the webview's page stops every
+submit inside the app and sends its fields (checked hidden, `LAZULI_WEBVIEW_TEST`). **3b done.** Next: 3c.
 
 Lazuli's router was its own (about 200 lines, in Solid Router 0.8's shape: `<Routes>`, `<Route>`, `<A>`). This plan
 replaced it with a port of **`@solidjs/router` 2.0.1** (github.com/solidjs/solid-router at
@@ -290,7 +292,9 @@ As `signals/PORTING.md`'s: what differs from the TypeScript, and why.
 * **A throwing `onSettled` hook** is rethrown on its own microtask, as the TS (`utils::rethrowLater`: on the web a JS
   throw there; natively the port's uncaught, a panic).
 * **Forms need the renderer to read their fields** (`RootEvent::form_data`): the DOM's `new FormData(form,
-  submitter)` on the web; Blitz and the webview don't yet, and say so where a form submits to an action.
+  submitter)` on the web; in Blitz the fields Blitz read for its own submission (its navigation provider's POST), the
+  form the one the event's target is in; in the webview the page's `FormData`, sent with the submit (decided as for
+  links: the page stops every submit inside the app, and the host decides). A file field fails fast in both.
 * **A form posted to a server function with no action in the graph** (`createServerFormAction`, `submitServerForm`,
   the TS's lazy server-forms fallback) is 3c's; so is a mutation's response (`readResponse`'s `Response` and
   envelope: here a value is the data). `data/action.spec`'s tests of them are left out of `tests/action.rs`.

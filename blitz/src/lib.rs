@@ -6,6 +6,9 @@
 //!   not run listeners there, because a listener writes signals and its effects mutate the document the driver is
 //!   holding; it records the dispatch, and once the driver has let the document go the listeners run in bubbling order,
 //!   with `stop_propagation`. (Not yet: `prevent_default` of the driver's default actions, capture listeners.)
+//! * Forms: Blitz submits a form itself (its fields read as the HTML standard reads them) through the document's
+//!   navigation provider; the host's keeps a POST and delivers it, once Blitz is done with the event, as the
+//!   document's `submit` (the router's actions take it). A form nothing handles says so.
 //! * The event loop: the window's `poll` runs port's ready microtasks and due timers (`port::run_ready`), which is
 //!   where Lazuli's reactive flushes happen; queued work wakes the window (`port::set_waker`), and a pending timer
 //!   wakes it when due.
@@ -62,12 +65,40 @@ pub(crate) struct HostInner {
     /// the document's own listeners (`document.addEventListener`): after bubbling, as in a browser
     pub(crate) root_listeners: RefCell<Vec<(u64, String, lazuli_universal::claims::RootListener)>>,
     pub(crate) next_root: Cell<u64>,
+    /// the forms Blitz submitted while it handled an event (its navigation provider's), delivered after it as
+    /// `submit` events
+    pub(crate) submitted: std::sync::Arc<std::sync::Mutex<Vec<FormPost>>>,
+}
+
+/// A form Blitz submitted (a POST: its navigation provider got the action and the fields it read from the form)
+pub(crate) struct FormPost { fields: Vec<(String, String)>, files: bool }
+/// A form's submit as the router hears it: the button that submitted it, and its fields
+pub(crate) struct Submit { pub(crate) submitter: Option<NodeId>, pub(crate) fields: Vec<(String, String)>, pub(crate) files: bool }
+
+/// The document's navigation provider: Blitz follows a link or submits a form through it. A link is the router's (its
+/// click is a document event); a form's POST is kept, to be delivered as its `submit` once Blitz is done with the
+/// event. (A GET form, a navigation with its fields in the URL, isn't an action's: nothing to do.)
+struct Navigations(std::sync::Arc<std::sync::Mutex<Vec<FormPost>>>);
+impl blitz_traits::navigation::NavigationProvider for Navigations {
+    fn navigate_to(&self, options: blitz_traits::navigation::NavigationOptions) {
+        use blitz_traits::net::{Body, EntryValue};
+        if let Body::Form(form) = options.document_resource {
+            let mut files = false;
+            let fields = form.0.into_iter().filter_map(|e| match e.value { EntryValue::String(v) => Some((e.name, v)), _ => { files = true; None } }).collect();
+            if let Ok(mut s) = self.0.lock() { s.push(FormPost { fields, files }) }
+        }
+    }
 }
 impl Default for Host { fn default() -> Self { Host::new() } }
 impl Host {
     /// An empty document with Blitz's default user-agent stylesheet
     pub fn new() -> Host {
-        let mut doc = BaseDocument::new(DocumentConfig { ua_stylesheets: vec![UserAgentStylesheet::default_sheet(), UserAgentStylesheet::parse(BROWSER_PARITY_CSS)], ..Default::default() });
+        let submitted = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let mut doc = BaseDocument::new(DocumentConfig {
+            ua_stylesheets: vec![UserAgentStylesheet::default_sheet(), UserAgentStylesheet::parse(BROWSER_PARITY_CSS)],
+            navigation_provider: Some(std::sync::Arc::new(Navigations(submitted.clone()))),
+            ..Default::default()
+        });
         // an HTML document's shape, so CSS sees what it sees in a browser (`html`, `body`, a root element that is not
         // the app: `margin: auto` centres in the body's width)
         let body = {
@@ -80,7 +111,7 @@ impl Host {
             m.append_children(root, &[html]);
             body
         };
-        Host(Rc::new(HostInner { doc: RefCell::new(doc), listeners: RefCell::default(), handles: RefCell::default(), body, root_listeners: RefCell::default(), next_root: Cell::new(0) }))
+        Host(Rc::new(HostInner { doc: RefCell::new(doc), listeners: RefCell::default(), handles: RefCell::default(), body, root_listeners: RefCell::default(), next_root: Cell::new(0), submitted }))
     }
     /// Adds an author stylesheet (the app's: lazuli-cli's Tailwind build), as a `<style>` in the document's `<head>`,
     /// made fit for Blitz first ([`for_blitz`])
@@ -131,7 +162,7 @@ impl Host {
             if stopped { continue }
             let roots: Vec<lazuli_universal::claims::RootListener> = self.0.root_listeners.borrow().iter().filter(|(_, n, _)| n == name).map(|(_, _, f)| f.clone()).collect();
             if roots.is_empty() { continue }
-            let ev = render::RootEv { host: self.clone(), chain: chain.clone(), dom: dom.clone(), prevented: prevented.clone() };
+            let ev = render::RootEv { host: self.clone(), chain: chain.clone(), dom: Some(dom.clone()), prevented: prevented.clone(), submit: None };
             for f in roots { if let Err(e) = f(&ev) { port::console::error("lazuli-blitz: a document listener threw:", &[port::Value::new(e)]) } }
         }
     }
@@ -144,7 +175,31 @@ impl Host {
             EventDriver::new(&mut *doc, Recorder(recorded.clone())).handle_ui_event(event);
         }
         let r = recorded.take();
+        let chains: Vec<Vec<NodeId>> = r.iter().map(|(c, _)| c.clone()).collect();
         self.deliver(r);
+        self.deliver_submits(&chains);
+    }
+
+    /// The forms Blitz submitted while handling an event, as `submit` events: the form is the one the event's target
+    /// is in, the submitter the target when it is a button. A form nothing in the app handles says so (a native window
+    /// has one document: a form can't post it away).
+    fn deliver_submits(&self, chains: &[Vec<NodeId>]) {
+        let posts: Vec<FormPost> = self.0.submitted.lock().map(|mut s| std::mem::take(&mut *s)).unwrap_or_default();
+        for post in posts {
+            let tag = |id: NodeId| self.0.doc.borrow().get_node(id).and_then(|n| n.element_data().map(|e| e.name.local.to_string())).unwrap_or_default();
+            let Some((chain, at)) = chains.iter().rev().find_map(|c| c.iter().position(|&id| tag(id) == "form").map(|i| (c, i))) else {
+                port::console::error("lazuli-blitz: a form was submitted, but not from an element inside it (a control linked by `form=`): it can't reach the app yet", &[]);
+                continue;
+            };
+            let submitter = chain.first().copied().filter(|&id| matches!(tag(id).as_str(), "button" | "input") && at > 0);
+            let prevented = Rc::new(Cell::new(false));
+            let ev = render::RootEv { host: self.clone(), chain: chain[at..].to_vec(), dom: None, prevented: prevented.clone(), submit: Some(Submit { submitter, fields: post.fields, files: post.files }) };
+            let roots: Vec<lazuli_universal::claims::RootListener> = self.0.root_listeners.borrow().iter().filter(|(_, n, _)| n == "submit").map(|(_, _, f)| f.clone()).collect();
+            for f in roots { if let Err(e) = f(&ev) { port::console::error("lazuli-blitz: a document listener threw:", &[port::Value::new(e)]) } }
+            if !prevented.get() {
+                port::console::error("lazuli-blitz: this form can't submit from the app yet (no action handles it, and the window has one document: bind it to an action)", &[]);
+            }
+        }
     }
     /// Dispatches events Blitz queued (focus, resize observers, ...), then runs port's ready work. Returns whether
     /// anything may have changed, and when the next timer is due.
@@ -158,7 +213,9 @@ impl Host {
         };
         let r = recorded.take();
         let ran_listeners = !r.is_empty();
+        let chains: Vec<Vec<NodeId>> = r.iter().map(|(c, _)| c.clone()).collect();
         self.deliver(r);
+        self.deliver_submits(&chains);
         let worked = QUEUED.with(|q| q.replace(false));
         let next = port::run_ready();
         (had_events || ran_listeners || worked, next)

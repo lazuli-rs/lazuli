@@ -160,8 +160,8 @@ crates (`dioxus-cli-opt` for asset optimization when a 0.8 release exists; it wa
   Blitz and the webview), and the router gives them `aria-current`/`data-active` and handles their clicks through
   the renderer's root events. The History API on the web (deep links), an in-app history natively; scroll
   restoration and link preloading (intent, tap, viewport, eager) on the web. `examples/router` checked in Chrome and
-  Blitz. The data layer: `query` (phase 3a) and actions (3b), Solid's own tests for them passing on the port. Not yet:
-  forms in Blitz and the webview (3b), a server's responses to queries and actions (redirects, revalidation headers, the flash cookie: 3c), the platforms'
+  Blitz. The data layer: `query` (phase 3a) and actions (3b), Solid's own tests for them passing on the port; forms
+  submit to actions on the web, in Blitz and in the webview. Not yet: a server's responses to queries and actions (redirects, revalidation headers, the flash cookie: 3c), the platforms'
   histories (Android's back, deep links: phase 4).
 * Code splitting: `lazy!(Page)` is a component whose code loads on the web when it is first shown: `Page` and what
   only it reaches are a module of their own (`port::split!`, which the backend splits at; `router.Page.js` beside

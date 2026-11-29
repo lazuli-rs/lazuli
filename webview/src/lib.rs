@@ -174,13 +174,21 @@ impl lazuli_universal::claims::ElementHost for Elements {
 
 /// An event as the document's listeners see it: after the page's event is over (a link click inside the app the page
 /// has already stopped)
-struct RootEv { page: Rc<Page>, path: Vec<u32>, button: i32, modified: bool, prevented: Cell<bool> }
+struct RootEv { page: Rc<Page>, path: Vec<u32>, button: i32, modified: bool, prevented: Cell<bool>, submitter: Option<u32>, fields: Option<(Vec<(String, String)>, bool)> }
 impl lazuli_universal::claims::RootEvent for RootEv {
     fn default_prevented(&self) -> bool { self.prevented.get() }
     fn button(&self) -> i32 { self.button }
     fn modified(&self) -> bool { self.modified }
     fn path(&self) -> Vec<Value> { self.path.iter().map(|id| node_value(&self.page, *id)).collect() }
     fn prevent_default(&self) { self.prevented.set(true) }
+    fn submitter(&self) -> Option<Value> { self.submitter.filter(|id| self.page.nodes.borrow().contains_key(id)).map(|id| node_value(&self.page, id)) }
+    fn form_data(&self) -> R<port::FormData> {
+        let Some((fields, files)) = &self.fields else { return Err(port::Thrown::new(port::TypeError("lazuli-webview: this event isn't a form's submit".into()))) };
+        if *files { return Err(port::Thrown::new(port::TypeError("lazuli-webview: this form has a file field, and a form's files don't cross to the app yet".into()))) }
+        let d = port::FormData::new();
+        for (k, v) in fields { d.append(k, v) }
+        Ok(d)
+    }
 }
 
 /// The page's document events, for the router. No viewport observer or idle callback crosses the bridge yet (the
@@ -216,12 +224,18 @@ fn deliver_root(page: &Rc<Page>, msg: &J) {
         button: info.get("button").and_then(J::as_i64).unwrap_or(0) as i32,
         modified: info.get("mods").and_then(J::as_bool).unwrap_or(false),
         prevented: Cell::new(info.get("prevented").and_then(J::as_bool).unwrap_or(false)),
+        submitter: info.get("submitter").and_then(J::as_u64).map(|i| i as u32),
+        fields: info.get("fields").and_then(J::as_array).map(|a| (a.iter().filter_map(|p| Some((p.get(0)?.as_str()?.to_string(), p.get(1)?.as_str()?.to_string()))).collect(), info.get("files").and_then(J::as_bool).unwrap_or(false))),
     };
     let ls: Vec<lazuli_universal::claims::RootListener> = page.root_listeners.borrow().iter().filter(|(_, k, _)| k == kind).map(|(_, _, f)| f.clone()).collect();
     for f in ls { if let Err(e) = f(&ev) { port::console::error("lazuli-webview: a document listener threw:", &[Value::new(e)]) } }
     let (link, listened) = (msg.get(4).and_then(J::as_bool).unwrap_or(false), msg.get(5).and_then(J::as_bool).unwrap_or(false));
     if link && !listened && !ev.prevented.get() {
-        port::console::error("lazuli-webview: this link can't open from the app yet (an external URL, a `target` or a `download`, or no router to navigate: the app's page is its only page)", &[]);
+        if kind == "submit" {
+            port::console::error("lazuli-webview: this form can't submit from the app yet (no action handles it, and the app's page is its only page: bind it to an action, or handle on:submit)", &[]);
+        } else {
+            port::console::error("lazuli-webview: this link can't open from the app yet (an external URL, a `target` or a `download`, or no router to navigate: the app's page is its only page)", &[]);
+        }
     }
 }
 

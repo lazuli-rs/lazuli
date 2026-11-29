@@ -34,6 +34,7 @@ fn change_of(c: &JsValue) -> LocationChange {
         state: if state.is_undefined() { None } else { Some(val(&state)) },
         rawPath: if raw.is_undefined() { None } else { Some(unsafe { to_string(&raw) }) },
         _navigation: nav.as_f64(),
+        _id: None,
     }
 }
 fn value_js(v: &HistoryValue) -> JsValue {

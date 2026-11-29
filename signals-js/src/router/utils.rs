@@ -131,6 +131,19 @@ pub fn create_memo_object(f: JsValue) -> JsValue {
     out(&o.to_value())
 }
 
+/// A JS `SetSearchParams` object (each value as `String(v)`)
+pub(super) fn set_search_params_of(params: &JsValue) -> SetSearchParams {
+    let mut set: SetSearchParams = vec![];
+    for key in strings(&unsafe { keys(params) }) {
+        let v = prop(params, &key);
+        let value = if v.is_undefined() || v.is_null() { SetSearchValue::None }
+            else if unsafe { is_array(&v) } { SetSearchValue::Many(strings(&v)) }
+            else { SetSearchValue::One(unsafe { to_string(&v) }) };
+        set.push((key, value));
+    }
+    set
+}
+
 #[wasm_bindgen(js_name = mergeSearchString)]
 pub fn merge_search_string(search: JsValue, params: JsValue) -> JsValue {
     let mut set: SetSearchParams = vec![];

@@ -221,7 +221,7 @@ fn opt_str(v: &JsValue) -> Option<String> { if v.is_undefined() || v.is_null() {
 fn change_of(c: &JsValue) -> LocationChange {
     let state = prop(c, "state");
     let b = |k: &str| { let v = prop(c, k); if v.is_undefined() { None } else { Some(unsafe { crate::web::truthy(&v) }) } };
-    LocationChange { value: unsafe { to_string(&prop(c, "value")) }, replace: b("replace"), scroll: b("scroll"), state: if state.is_undefined() { None } else { Some(val(&state)) }, rawPath: opt_str(&prop(c, "rawPath")), _navigation: prop(c, "_navigation").as_f64() }
+    LocationChange { value: unsafe { to_string(&prop(c, "value")) }, replace: b("replace"), scroll: b("scroll"), state: if state.is_undefined() { None } else { Some(val(&state)) }, rawPath: opt_str(&prop(c, "rawPath")), _navigation: prop(c, "_navigation").as_f64(), _id: None }
 }
 fn change_js(c: &LocationChange) -> JsValue {
     let o = unsafe { new_object() };
@@ -238,7 +238,7 @@ fn write_js(w: &LocationWrite) -> JsValue {
         WriteValue::Path(p) => JsValue::from_str(p),
         WriteValue::Compose(f) => { let f = f.clone(); js_fn1(move |headed| Ok(match f(&change_of(&headed))? { Some(s) => JsValue::from_str(&s), None => JsValue::undefined() })) }
     };
-    let o = change_js(&LocationChange { value: String::new(), replace: w.replace, scroll: w.scroll, state: w.state.clone(), rawPath: w.rawPath.clone(), _navigation: w._navigation });
+    let o = change_js(&LocationChange { value: String::new(), replace: w.replace, scroll: w.scroll, state: w.state.clone(), rawPath: w.rawPath.clone(), _navigation: w._navigation, _id: None });
     set(&o, "value", &value);
     o
 }
@@ -358,4 +358,11 @@ pub fn routing_state(router: JsValue) -> Result<JsValue, JsValue> {
     let r = rethrow(router_of(&router))?;
     let read = rethrow(lazuli_router::pending::routingState(&r))?;
     Ok(f0(move || Ok(JsValue::from_bool(read()?))))
+}
+
+/// A JS route definition, or an array of them, as definitions (objects only, as the TS's `def && typeof def ===
+/// "object"`); a definition with no path gets `path = ""` written back, as `createBranches` does
+pub(super) fn definition_list(d: &JsValue) -> R<Vec<RouteDefinition>> {
+    if unsafe { is_array(d) } { items(d).iter().filter(|x| unsafe { is_object(x) }).map(|x| definition_of(x, true)).collect() }
+    else if unsafe { is_object(d) } { Ok(vec![definition_of(d, true)?]) } else { Ok(vec![]) }
 }

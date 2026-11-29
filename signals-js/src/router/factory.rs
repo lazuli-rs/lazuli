@@ -1,0 +1,208 @@
+//! `src/routers/factory.tsx`'s exports (`createRouter`) and the hooks of `routing.ts` that need a rendered router
+//! (`useNavigate`, `useParams`, `useLocation`, ...). A router's component is a JS function, as the TS's is; its route
+//! components and preloads, JS functions, get the TS's JS props through the conversions installed here.
+#![allow(improper_ctypes, clashing_extern_declarations)]
+use super::lifecycle::{options_of, to_of};
+use super::routing::{definition_list, location_js, route_context_js, router_js};
+use crate::web::{call0, call1, func, js_fn0, js_fn1, js_fn_args, out, prop, rethrow, truthy, val};
+use lazuli_router::routers::factory::{createRouter, RouterConfig, RouterProps};
+use lazuli_router::routers::history::RouterHistory;
+use lazuli_router::routing as r;
+use lazuli_router::types::{set_js_conversions, HistoryValue, JsConversions, LocationChange, RouteComponent, RoutePreload, RoutePreloadArgs, RouteSectionProps, RouterUtilsPartial};
+use port::{Func, Value};
+use std::rc::Rc;
+use wasm_bindgen::prelude::*;
+
+unsafe extern "C" {
+    #[link_name = "js:= String($0)"]
+    fn to_string(v: &JsValue) -> String;
+    #[link_name = "js:= typeof $0 === \"string\""]
+    fn is_string(v: &JsValue) -> bool;
+    #[link_name = "js:= typeof $0 === \"function\""]
+    fn is_function(v: &JsValue) -> bool;
+    #[link_name = "js:= ({})"]
+    fn new_object() -> JsValue;
+    #[link_name = "js:= ($0[$1] = $2, undefined)"]
+    fn set_(o: &JsValue, k: &str, v: &JsValue);
+    #[link_name = "js:= $0[$1]"]
+    fn at(a: &JsValue, i: f64) -> JsValue;
+    #[link_name = "js:= ({ params: $0, location: $1, data: $2, get children() { return $3(); } })"]
+    fn props_obj(params: &JsValue, location: &JsValue, data: &JsValue, children: &JsValue) -> JsValue;
+    #[link_name = "js:= ({ params: $0, location: $1, intent: $2 })"]
+    fn preload_obj(params: &JsValue, location: &JsValue, intent: &str) -> JsValue;
+    #[link_name = "js:= Object.assign($0, { match: $1, config: $2, routes: $3 })"]
+    fn instance(component: &JsValue, m: &JsValue, config: &JsValue, routes: &JsValue) -> JsValue;
+}
+
+fn install() {
+    set_js_conversions(JsConversions {
+        props: Rc::new(|p: &RouteSectionProps| {
+            let c = p.children.clone();
+            val(&unsafe { props_obj(&out(&p.params.to_value()), &location_js(&p.location), &out(&p.data), &js_fn0(move || Ok(out(&c()?)))) })
+        }),
+        preloadArgs: Rc::new(|a: &RoutePreloadArgs| val(&unsafe { preload_obj(&out(&a.params.to_value()), &location_js(&a.location), a.intent.name()) })),
+        location: Rc::new(|l| val(&location_js(l))),
+    });
+}
+
+fn opt_bool(v: JsValue) -> Option<bool> { if v.is_undefined() { None } else { Some(unsafe { truthy(&v) }) } }
+fn change_of(c: &JsValue) -> LocationChange {
+    let state = prop(c, "state");
+    LocationChange { value: unsafe { to_string(&prop(c, "value")) }, replace: opt_bool(prop(c, "replace")), scroll: opt_bool(prop(c, "scroll")), state: if state.is_undefined() { None } else { Some(val(&state)) }, rawPath: None, _navigation: prop(c, "_navigation").as_f64(), _id: None }
+}
+fn change_js(c: &LocationChange) -> JsValue {
+    let o = unsafe { new_object() };
+    unsafe { set_(&o, "value", &JsValue::from_str(&c.value)) };
+    if let Some(v) = c.replace { unsafe { set_(&o, "replace", &JsValue::from_bool(v)) } }
+    if let Some(v) = c.scroll { unsafe { set_(&o, "scroll", &JsValue::from_bool(v)) } }
+    if let Some(v) = &c.state { unsafe { set_(&o, "state", &out(v)) } }
+    if let Some(v) = c._navigation { unsafe { set_(&o, "_navigation", &JsValue::from_f64(v)) } }
+    o
+}
+
+/// A JS history adapter (`{ get, set, init?, utils? }`) as a Rust one
+fn history_of(h: &JsValue) -> RouterHistory {
+    let (get, set) = (func(&prop(h, "get")), func(&prop(h, "set")));
+    let init = prop(h, "init");
+    let utils = prop(h, "utils");
+    let has = |k: &str| !utils.is_undefined() && !prop(&utils, k).is_undefined();
+    RouterHistory {
+        get: Func::from_rc(Rc::new(move || { let v = out(&call0(&get)?); Ok(if unsafe { is_string(&v) } { HistoryValue::Path(unsafe { to_string(&v) }) } else { HistoryValue::Change(change_of(&v)) }) })),
+        set: Func::from_rc(Rc::new(move |c: &LocationChange| call1(&set, &change_js(c)).map(|_| ()))),
+        init: if unsafe { is_function(&init) } {
+            let f = func(&init);
+            Some(Func::from_rc(Rc::new(move |notify: lazuli_router::types::HistoryNotify| {
+                let n = js_fn_args(move |args| {
+                    let v = unsafe { at(&args, 0.0) };
+                    notify(if v.is_undefined() { None } else if unsafe { is_string(&v) } { Some(HistoryValue::Path(unsafe { to_string(&v) })) } else { Some(HistoryValue::Change(change_of(&v))) })?;
+                    Ok(JsValue::undefined())
+                });
+                let stop = func(&out(&call1(&f, &n)?));
+                { let g: Func<dyn Fn() -> lazuli_signals::core::R<()>> = Func::from_rc(Rc::new(move || call0(&stop).map(|_| ()))); Ok(g) }
+            })))
+        } else { None },
+        utils: if utils.is_undefined() { None } else { Some(RouterUtilsPartial {
+            go: if has("go") { let f = func(&prop(&utils, "go")); Some(Func::from_rc(Rc::new(move |d: f64| call1(&f, &JsValue::from_f64(d)).map(|_| ())))) } else { None },
+            renderPath: if has("renderPath") { let f = func(&prop(&utils, "renderPath")); Some(Func::from_rc(Rc::new(move |p: &str| call1(&f, &JsValue::from_str(p)).map(|v| unsafe { to_string(&out(&v)) }).unwrap_or_default()))) } else { None },
+            parsePath: if has("parsePath") { let f = func(&prop(&utils, "parsePath")); Some(Func::from_rc(Rc::new(move |p: &str| call1(&f, &JsValue::from_str(p)).map(|v| unsafe { to_string(&out(&v)) })))) } else { None },
+            beforeLeave: None,
+        }) },
+    }
+}
+
+#[wasm_bindgen(js_name = createRouter)]
+pub fn create_router(config: JsValue) -> Result<JsValue, JsValue> {
+    install();
+    let routes = prop(&config, "routes");
+    let history = prop(&config, "history");
+    let preload = prop(&config, "preload");
+    let base = prop(&config, "base");
+    let tu = prop(&config, "transformUrl");
+    let cfg = RouterConfig {
+        routes: rethrow(definition_list(&routes))?,
+        base: if base.is_undefined() { None } else { Some(unsafe { to_string(&base) }) },
+        history: if history.is_undefined() { None } else { Some(history_of(&history)) },
+        preload: if preload.is_undefined() { None } else { Some(RoutePreload::Value(val(&preload))) },
+        singleFlight: opt_bool(prop(&config, "singleFlight")),
+        transformUrl: if tu.is_undefined() { None } else { let f = func(&tu); let g: Func<dyn Fn(&str) -> String> = Func::from_rc(Rc::new(move |p: &str| call1(&f, &JsValue::from_str(p)).map(|v| unsafe { to_string(&out(&v)) }).unwrap_or_default())); Some(g) },
+    };
+    let inst = rethrow(createRouter(cfg))?;
+    let c = inst.component.clone();
+    let component = js_fn1(move |props| {
+        let children = if props.is_undefined() || props.is_null() { JsValue::undefined() } else { prop(&props, "children") };
+        let url = if props.is_undefined() || props.is_null() { JsValue::undefined() } else { prop(&props, "url") };
+        let v = c(RouterProps {
+            children: if unsafe { is_function(&children) } { Some(RouteComponent::Value(val(&children))) } else { None },
+            url: if url.is_undefined() { None } else { Some(unsafe { to_string(&url) }) },
+        })?;
+        Ok(out(&v))
+    });
+    let m = inst.r#match.clone();
+    let match_fn = js_fn1(move |url| {
+        let a = unsafe { crate::web::new_array() };
+        for x in m(&unsafe { to_string(&url) })? {
+            let o = unsafe { new_object() };
+            let params = unsafe { new_object() };
+            x.params.for_each(|k, v| unsafe { set_(&params, &k, &JsValue::from_str(&v)) });
+            unsafe { set_(&o, "path", &JsValue::from_str(&x.path)); set_(&o, "pattern", &JsValue::from_str(&x.pattern)); set_(&o, "match", &JsValue::from_str(&x.r#match)); set_(&o, "params", &params); set_(&o, "info", &x.info.as_ref().map(out).unwrap_or(JsValue::undefined())); crate::web::push(&a, &o) }
+        }
+        Ok(a)
+    });
+    Ok(unsafe { instance(&component, &match_fn, &config, &routes) })
+}
+
+fn navigator_js(n: lazuli_router::types::Navigator) -> JsValue {
+    js_fn_args(move |args| {
+        let (to, options) = (unsafe { at(&args, 0.0) }, unsafe { at(&args, 1.0) });
+        n(to_of(&to), options_of(&options))?;
+        Ok(JsValue::undefined())
+    })
+}
+
+#[wasm_bindgen(js_name = useRouter)]
+pub fn use_router() -> Result<JsValue, JsValue> { Ok(router_js(&rethrow(r::useRouter())?)) }
+#[wasm_bindgen(js_name = useInRouter)]
+pub fn use_in_router() -> Result<bool, JsValue> { rethrow(r::useInRouter()) }
+#[wasm_bindgen(js_name = useRoute)]
+pub fn use_route() -> Result<JsValue, JsValue> { Ok(route_context_js(&rethrow(r::useRoute())?)) }
+#[wasm_bindgen(js_name = useNavigate)]
+pub fn use_navigate() -> Result<JsValue, JsValue> { Ok(navigator_js(rethrow(r::useNavigate())?)) }
+#[wasm_bindgen(js_name = useLocation)]
+pub fn use_location() -> Result<JsValue, JsValue> { Ok(location_js(&rethrow(r::useLocation())?)) }
+#[wasm_bindgen(js_name = useParams)]
+pub fn use_params() -> Result<JsValue, JsValue> { Ok(out(&rethrow(r::useParams())?.to_value())) }
+#[wasm_bindgen(js_name = useIsRouting)]
+pub fn use_is_routing() -> Result<JsValue, JsValue> { let f = rethrow(r::useIsRouting())?; Ok(js_fn0(move || Ok(JsValue::from_bool(f()?)))) }
+#[wasm_bindgen(js_name = useRouteMatches)]
+pub fn use_route_matches() -> Result<JsValue, JsValue> {
+    let f = rethrow(r::useRouteMatches())?;
+    Ok(js_fn0(move || {
+        let a = unsafe { crate::web::new_array() };
+        for m in f()? {
+            let o = super::utils::path_match_js(Some(lazuli_router::types::PathMatch { params: m.params.clone(), path: m.path.clone() }));
+            let route = unsafe { new_object() };
+            unsafe { set_(&route, "key", &out(&m.route.key)); set_(&route, "pattern", &JsValue::from_str(&m.route.pattern)); set_(&route, "originalPath", &JsValue::from_str(&m.route.originalPath)); set_(&route, "info", &m.route.info.as_ref().map(out).unwrap_or(JsValue::undefined())); set_(&o, "route", &route); crate::web::push(&a, &o) }
+        }
+        Ok(a)
+    }))
+}
+fn accessor_of(f: &JsValue) -> lazuli_router::types::StringAccessor { let g = func(f); Func::from_rc(Rc::new(move || Ok(unsafe { to_string(&out(&call0(&g)?)) }))) }
+#[wasm_bindgen(js_name = useResolvedPath)]
+pub fn use_resolved_path(path: JsValue) -> Result<JsValue, JsValue> {
+    let f = rethrow(r::useResolvedPath(accessor_of(&path)))?;
+    Ok(js_fn0(move || Ok(f()?.map(|s| JsValue::from_str(&s)).unwrap_or(JsValue::undefined()))))
+}
+#[wasm_bindgen(js_name = useHref)]
+pub fn use_href(to: JsValue) -> Result<JsValue, JsValue> {
+    let g = func(&to);
+    let f = rethrow(r::useHref(Func::from_rc(Rc::new(move || { let v = out(&call0(&g)?); Ok(if v.is_undefined() { None } else { Some(unsafe { to_string(&v) }) }) }))))?;
+    Ok(js_fn0(move || Ok(f()?.map(|s| JsValue::from_str(&s)).unwrap_or(JsValue::undefined()))))
+}
+#[wasm_bindgen(js_name = useMatch)]
+pub fn use_match(path: JsValue, filters: JsValue) -> Result<JsValue, JsValue> {
+    let f = rethrow(r::useMatch(accessor_of(&path), rethrow(super::utils::filters_of(&filters))?))?;
+    Ok(js_fn0(move || Ok(match f()? { Some(m) => super::utils::path_match_js(Some(m)), None => JsValue::undefined() })))
+}
+#[wasm_bindgen(js_name = useLinkState)]
+pub fn use_link_state(href: JsValue, options: JsValue) -> Result<JsValue, JsValue> {
+    let end = if options.is_undefined() { None } else { opt_bool(prop(&options, "end")) };
+    let s = rethrow(r::useLinkState(accessor_of(&href), end))?;
+    let o = unsafe { new_object() };
+    let (a, c, p) = (s.active, s.current, s.pending);
+    unsafe { set_(&o, "active", &js_fn0(move || Ok(JsValue::from_bool(a()?)))); set_(&o, "current", &js_fn0(move || Ok(JsValue::from_bool(c()?)))); set_(&o, "pending", &js_fn0(move || Ok(JsValue::from_bool(p()?)))) };
+    Ok(o)
+}
+#[wasm_bindgen(js_name = getIntent)]
+pub fn get_intent() -> Result<JsValue, JsValue> { Ok(match rethrow(r::getIntent())? { Some(i) => JsValue::from_str(i.name()), None => JsValue::undefined() }) }
+#[wasm_bindgen(js_name = useSearchParams)]
+pub fn use_search_params() -> Result<JsValue, JsValue> {
+    let (q, set) = rethrow(r::useSearchParams())?;
+    let a = unsafe { crate::web::new_array() };
+    unsafe { crate::web::push(&a, &out(&q.to_value())) };
+    unsafe { crate::web::push(&a, &js_fn_args(move |args| {
+        let (params, options) = (unsafe { at(&args, 0.0) }, unsafe { at(&args, 1.0) });
+        set(super::utils::set_search_params_of(&params), options_of(&options))?;
+        Ok(JsValue::undefined())
+    })) };
+    Ok(a)
+}

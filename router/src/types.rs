@@ -176,6 +176,9 @@ pub struct LocationChange {
     pub rawPath: Option<String>,
     /// (internal) positive for programmatic navigation depth; `-1` for native history
     pub _navigation: Option<f64>,
+    /// (internal) which write this is: the TS tells writes apart by object identity (`read() !== next`, the settled
+    /// set); a Rust value has none, so the integration numbers its writes
+    pub _id: Option<u64>,
 }
 
 /// What a history's `get` gives: `string | LocationChange`

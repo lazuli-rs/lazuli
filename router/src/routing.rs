@@ -142,7 +142,7 @@ pub fn resolveLocationWrite(headed: &LocationChange, next: &LocationWrite) -> R<
     let Some(value) = value else { return Ok(None) };
     let same_state = match (&next.state, &headed.state) { (None, None) => true, (Some(a), Some(b)) => a.same(b), _ => false };
     if value == headed.value && same_state { return Ok(None) }
-    Ok(Some(LocationChange { value, replace: next.replace, scroll: next.scroll, state: next.state.clone(), rawPath: next.rawPath.clone(), _navigation: next._navigation }))
+    Ok(Some(LocationChange { value, replace: next.replace, scroll: next.scroll, state: next.state.clone(), rawPath: next.rawPath.clone(), _navigation: next._navigation, _id: None }))
 }
 
 thread_local! {

@@ -163,12 +163,19 @@ dependencies = [
 ]
 
 [[package]]
-name = "limonite-port"
-version = "0.1.4"
+name = "libc"
+version = "0.2.191"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a8310b1552f4feaa16a7c74678d8e9e2ce96030ae968cb67a16d43ee7b576305"
+checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
+
+[[package]]
+name = "limonite-port"
+version = "0.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c4c9d412e718541f1f31c3cddf9265162ec8cf4d26fff0d64af0b22d38c54225"
 dependencies = [
  "gcmodule",
+ "libc",
  "regress",
  "url",
 ]

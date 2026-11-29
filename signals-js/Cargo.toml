@@ -14,7 +14,7 @@ lazuli-signals = { path = "../signals", features = ["dev"] }
 lazuli-universal = { path = "../universal", features = ["dev"] }
 lazuli-router = { path = "../router", optional = true }
 lazuli-web = { path = "../web", optional = true }
-limonite-port = "0.1"
+limonite-port = "0.1.5"
 wasm-bindgen = "0.2"
 js-sys = "0.3"
 

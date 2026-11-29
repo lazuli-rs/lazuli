@@ -7,7 +7,7 @@ license = "MIT OR Apache-2.0"
 publish = false
 
 [dependencies]
-limonite-port = "0.1"
+limonite-port = "0.1.5"
 lazuli-signals = { path = "../signals" }
 lazuli-universal = { path = "../universal" }
 gcmodule = { version = "0.3", default-features = false, features = ["derive"] }

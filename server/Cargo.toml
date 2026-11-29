@@ -17,7 +17,7 @@ lazuli-server-macros = { path = "macros" }
 lazuli = { path = "../facade", default-features = false }
 # (query: typed queries over the router's query cache, Solid Router's `query`)
 lazuli-router = { path = "../router" }
-limonite-port = { version = "0.1", features = ["fetch"] }
+limonite-port = { version = "0.1.5", features = ["fetch"] }
 serde = { version = "1", features = ["derive"] }
 # `raw_value`: ErrorDetails is its JSON text (serde_json's RawValue protocol). `float_roundtrip`: floats read
 # exactly (the nearest double), as JS's `Number` reads them on the web, so both targets read the same values

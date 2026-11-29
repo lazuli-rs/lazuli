@@ -166,8 +166,50 @@ impl Event {
 
 /// An event prop's handler (`on:click={move |e| ..}`), called with the [`Event`]
 pub fn handler(r: &Renderer, node: &Value, name: &'static str, f: impl Fn(Event) + 'static) -> R<()> {
-    let h = Value::function(Func::from_rc(Rc::new(move |_this: &Value, args: &[Value]| { f(Event(args.first().cloned().unwrap_or_default())); Ok(Value::undefined()) })));
-    r.setProp(node, name, h, &Value::undefined()).map(|_| ())
+    r.setProp(node, name, handler_value(f), &Value::undefined()).map(|_| ())
+}
+fn handler_value(f: impl Fn(Event) + 'static) -> Value {
+    Value::function(Func::from_rc(Rc::new(move |_this: &Value, args: &[Value]| { f(Event(args.first().cloned().unwrap_or_default())); Ok(Value::undefined()) })))
+}
+
+// ---- spreads. An element with a spread (`<div class="a" {..rest} id={x}>`) is one `spread(el, [sources])`, as Solid's
+// compiler makes it (`spread(el, mergeProps({class: "a"}, rest, {get id() {..}}))`): its attributes and spreads in
+// the order written, a later source winning per key, a dynamic attribute a function source the spread's effect calls
+// (so it stays up to date), and the element's markup children, when it has any, instead of a spread's `children`.
+
+/// `{name: value}`
+fn one(name: &str, v: Value) -> Value {
+    let o = port::Object::new();
+    let _ = o.set(&port::PropertyKey::str(name), v);
+    o.to_value()
+}
+/// A function source: the spread's effect calls it, so what it reads keeps the spread up to date
+fn source_fn(f: impl Fn() -> Value + 'static) -> Value { Value::new::<Accessor>(Func::from_rc(Rc::new(move || Ok(f())))) }
+/// An attribute of an element with a spread, as one of its sources
+pub trait SpreadAttr { fn source(self, name: &'static str) -> Value; }
+impl SpreadAttr for &str { fn source(self, name: &'static str) -> Value { one(name, text(self.into())) } }
+impl SpreadAttr for String { fn source(self, name: &'static str) -> Value { one(name, text(self)) } }
+impl SpreadAttr for bool { fn source(self, name: &'static str) -> Value { one(name, Value::with_eq(self)) } }
+/// `None`: no attribute (an empty source: an earlier source's value for it stays)
+impl<T: AttrValue> SpreadAttr for Option<T> { fn source(self, name: &'static str) -> Value { match self { Some(v) => one(name, v.to_attr()), None => Value::null() } } }
+impl<T: SignalValue + AttrValue> SpreadAttr for Signal<T> { fn source(self, name: &'static str) -> Value { source_fn(move || one(name, self.get().to_attr())) } }
+impl<F: Fn() -> T + 'static, T: AttrValue> SpreadAttr for F { fn source(self, name: &'static str) -> Value { source_fn(move || one(name, self().to_attr())) } }
+pub fn spread_attr(name: &'static str, v: impl SpreadAttr) -> Value { v.source(name) }
+/// An event handler of an element with a spread, as one of its sources
+pub fn spread_handler(name: &'static str, f: impl Fn(Event) + 'static) -> Value { one(name, handler_value(f)) }
+/// What `{..rest}` spreads: a props object (a plain object, a `merge`/`omit` view, a store), or a function returning
+/// one (called by the spread's effect)
+pub trait Rest { fn rest_source(self) -> Value; }
+impl Rest for Value { fn rest_source(self) -> Value { self } }
+impl Rest for &Value { fn rest_source(self) -> Value { self.clone() } }
+impl Rest for port::Object { fn rest_source(self) -> Value { self.to_value() } }
+impl Rest for &port::Object { fn rest_source(self) -> Value { self.to_value() } }
+pub fn spread_rest(v: impl Rest) -> Value { v.rest_source() }
+/// The element's spread (`skip_children`: it has markup children of its own)
+pub fn spread(r: &Renderer, node: &Value, sources: Vec<Value>, skip_children: bool) -> R<()> {
+    let a: port::Array<Value> = port::Array::new();
+    for s in sources { a.push(s) }
+    r.spread(node, Value::new(a), skip_children, None).map(|_| ())
 }
 
 // ---- the web's template cloning (`view!` on the web): parse once per call site, clone per render, walk to the

@@ -22,7 +22,9 @@
 //!   anything else becomes a closure building them.
 //! * On the web, each element root (the view's, or each of a fragment's) is a template, parsed once and cloned per
 //!   render; when hydrating, the server's node for it is taken instead (`lazuli::view`).
-//! * Not yet: spreads.
+//! * Spreads on elements: `<div class="a" {..rest} id={x}>` is one `spread(el, [sources])`, the attributes and spreads
+//!   in the order written, a later one winning per key (Solid's `{...rest}`; `lazuli::view::spread`). Not yet: spreads
+//!   on components.
 use proc_macro::TokenStream;
 use proc_macro2::{Span, TokenStream as TS};
 use quote::{format_ident, quote};
@@ -171,6 +173,44 @@ fn method_call(method: &syn::Ident, args: TS, span: Span) -> TS {
     quote! { #dot #method #g }
 }
 
+/// `{..props}` in a tag: the expression spread (`None`: not a block; a block that isn't a spread is an error)
+fn spread_of(a: &NodeAttribute) -> Option<syn::Result<TS>> {
+    let NodeAttribute::Block(b) = a else { return None };
+    let tokens: Vec<proc_macro2::TokenTree> = match quote! { #b }.into_iter().next() {
+        Some(proc_macro2::TokenTree::Group(g)) if g.delimiter() == proc_macro2::Delimiter::Brace => g.stream().into_iter().collect(),
+        _ => return Some(Err(syn::Error::new_spanned(b, "view!: a block in a tag must be a spread: {..props}"))),
+    };
+    let dots = tokens.len() > 2 && tokens[..2].iter().all(|t| matches!(t, proc_macro2::TokenTree::Punct(p) if p.as_char() == '.'));
+    if !dots { return Some(Err(syn::Error::new_spanned(b, "view!: a block in a tag must be a spread: {..props}"))) }
+    Some(Ok(tokens[2..].iter().cloned().collect()))
+}
+fn has_spread(e: &El) -> bool { e.attributes().iter().any(|a| matches!(a, NodeAttribute::Block(_))) }
+/// An element with a spread: its attributes, handlers and spreads as one `spread(el, [sources])`, in the order written
+/// (a later source wins per key, as in Solid); its `ref` as usual. Its markup children, if any, take the place of a
+/// spread's `children`.
+fn spread_call(e: &El, var: &syn::Ident) -> syn::Result<TS> {
+    let (mut sources, mut refs) = (vec![], TS::new());
+    for a in e.attributes() {
+        if let Some(rest) = spread_of(a) { let rest = rest?; sources.push(quote! { ::lazuli::view::spread_rest(#rest) }); continue }
+        let NodeAttribute::Attribute(a) = a else { unreachable!() };
+        let key = a.key.to_string();
+        if key == "platform" { continue }
+        if key == "ref" {
+            let v = a.value().ok_or_else(|| syn::Error::new_spanned(&a.key, "view!: ref needs a function: ref={|el| ..}"))?;
+            refs.extend(quote! { ::lazuli::view::node_ref(&__lazuli_r, &#var, #v)?; });
+            continue;
+        }
+        sources.push(match (a.value(), is_event(&key)) {
+            (None, false) => quote! { ::lazuli::view::spread_attr(#key, true) },
+            (None, true) => return Err(syn::Error::new_spanned(&a.key, "view!: an event prop needs a handler: on:click={move |e| ..}")),
+            (Some(v), true) => quote! { ::lazuli::view::spread_handler(#key, #v) },
+            (Some(v), false) => quote! { ::lazuli::view::spread_attr(#key, #v) },
+        });
+    }
+    let skip = e.children.iter().any(|n| !matches!(n, Node::Comment(_)));
+    Ok(quote! { ::lazuli::view::spread(&__lazuli_r, &#var, vec![#(#sources),*], #skip)?; #refs })
+}
+
 fn is_component(e: &El) -> bool { e.name().to_string().rsplit("::").next().is_some_and(|s| s.starts_with(|c: char| c.is_ascii_uppercase())) }
 
 /// (`web`: the limonite build's code, with templates; else the renderer calls)
@@ -185,8 +225,9 @@ impl Gen {
         let mut out = quote! { let #var = __lazuli_r.createElement(#tag, None)?; };
         // a root: where the web build clones a template, so its key (a server's render writes it)
         if parent.is_none() { out.extend(quote! { ::lazuli::view::hydration_key(&__lazuli_r, &#var)?; }) }
-        for a in e.attributes() {
-            let NodeAttribute::Attribute(a) = a else { return Err(syn::Error::new_spanned(a, "view!: spread attributes are not supported yet")) };
+        if has_spread(e) { out.extend(spread_call(e, &var)?) }
+        for a in e.attributes().iter().filter(|_| !has_spread(e)) {
+            let NodeAttribute::Attribute(a) = a else { unreachable!() };
             let key = a.key.to_string();
             if key == "platform" { continue }
             let is_event = key.starts_with("on:") || key.len() > 2 && key.starts_with("on") && key[2..].starts_with(|c: char| c.is_ascii_uppercase());
@@ -308,8 +349,10 @@ impl Gen {
         let tag = e.name().to_string();
         html.push('<');
         html.push_str(&tag);
-        for a in e.attributes() {
-            let NodeAttribute::Attribute(a) = a else { return Err(syn::Error::new_spanned(a, "view!: spread attributes are not supported yet")) };
+        // (with a spread, no attribute is in the template: every key goes through the spread, in order)
+        if has_spread(e) { acts.extend(spread_call(e, var)?) }
+        for a in e.attributes().iter().filter(|_| !has_spread(e)) {
+            let NodeAttribute::Attribute(a) = a else { unreachable!() };
             let key = a.key.to_string();
             if key == "platform" { continue }
             if key == "ref" {

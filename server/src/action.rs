@@ -14,7 +14,7 @@
 //! from code; `submissions()` are its settled records (a result or an error), cleared by the next navigation.
 //! Inputs and results travel as JSON (this crate's codec), so `A` and `T` are serde types.
 use crate::json;
-use crate::query::{args_value, message, LoadFailed};
+use crate::query::{args_value, failure, message, settled, Failure};
 use lazuli::signals::core::r#async::Flight;
 use lazuli::signals::core::R;
 use lazuli_router::data::action::{self as a, ActionOptions, ActionThis, FormAction, FormDataValue, SearchParamsValue};
@@ -60,17 +60,16 @@ where
     A: Serialize + DeserializeOwned + 'static,
     T: Serialize + DeserializeOwned + 'static,
     F: Future<Output = Result<T, E>> + 'static,
-    E: Display,
+    E: Display + 'static,
 {
     let m: a::Mutation = Func::from_rc(Rc::new(move |args: &[Value]| {
         let fut = input_of::<A>(args.first()).map(&mutate);
         let (p, r) = Promise::<Value>::with_resolvers();
         port::spawn_local(async move {
-            let v = match fut { Ok(f) => f.await.map_err(|e| e.to_string()), Err(e) => Err(e) };
-            match v.and_then(|v| json::to_string(&v).map_err(|e| e.to_string())) {
-                Ok(text) => r.resolve(Value::with_eq(text)),
-                Err(e) => r.reject(Thrown::new(LoadFailed(e))),
-            }
+            let v = match fut { Ok(f) => f.await.map_err(failure), Err(e) => Err(Failure::Text(e)) };
+            let v = v.and_then(|v| json::to_string(&v).map_err(|e| Failure::Text(e.to_string())));
+            // (its response's keys: the action revalidates just those, rather than every query)
+            match settled(v, crate::client::take_revalidate()) { Ok(x) => r.resolve(x), Err(e) => r.reject(e) }
         });
         Ok(Value::new(Flight::Promise(p)))
     }));
@@ -94,6 +93,7 @@ impl<A: Serialize + 'static, T: DeserializeOwned + 'static> Action<A, T> {
         })();
         async move {
             let v = started?.await.map_err(|e| message(&e))?;
+            // (a response's envelope is the action's data: `undefined` after a redirect)
             json::from_str::<T>(&v.as_string().unwrap_or_else(|| "null".into())).map_err(|e| e.to_string())
         }
     }

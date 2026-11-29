@@ -8,7 +8,7 @@ use lazuli::{view, For, Item, Value, R};
 use lazuli_router::app::use_params;
 use lazuli_router::routes;
 use lazuli_router::types::RouteSectionProps;
-use lazuli_server::{action, resource, Loaded};
+use lazuli_server::{action, query, resource, Loaded};
 use serde::{Deserialize, Serialize};
 
 /// The add form's fields
@@ -16,8 +16,10 @@ use serde::{Deserialize, Serialize};
 struct NewTodo { title: String }
 
 fn Home() -> R<Value> {
-    let todos = resource(|| "todos".to_string(), |_| api::list_todos());
-    let rows = move || todos.get().ready().cloned().unwrap_or_default().into_iter().map(|t| t.title).collect::<Vec<String>>();
+    // (a query named `todos`: what `revalidate(["todos"])` names)
+    let list = query("todos", |_: ()| api::list_todos());
+    let todos = { let l = list.clone(); move || l.get(()) };
+    let rows = move || list.get(()).ready().cloned().unwrap_or_default().into_iter().map(|t| t.title).collect::<Vec<String>>();
     let add = action("add-todo", |t: NewTodo| api::add_todo(t.title));
     let added = add.submissions()?;
     view! {
@@ -25,7 +27,7 @@ fn Home() -> R<Value> {
             <h2>"Todos"</h2>
             <form class="add" action={add} method="post"><input name="title"/> <button type="submit">"Add"</button></form>
             <p class="added">{move || added().last().map(|s| match (&s.result, &s.error) { (Some(t), _) => ["added #", &t.id.to_string()].concat(), (_, Some(e)) => ["error: ", e].concat(), _ => String::new() }).unwrap_or_default()}</p>
-            <p class="state">{move || match todos.get() { Loaded::Loading => "loading".to_string(), Loaded::Ready(v) => [&v.len().to_string(), " todos"].concat(), Loaded::Failed(e) => e }}</p>
+            <p class="state">{move || match todos() { Loaded::Loading => "loading".to_string(), Loaded::Ready(v) => [&v.len().to_string(), " todos"].concat(), Loaded::Failed(e) => e }}</p>
             <ul><For each={rows}>{|t: Item<String>| view! { <li>{t}</li> }}</For></ul>
         </section>
     }
@@ -41,6 +43,12 @@ fn TodoPage() -> R<Value> {
             <p class="done">{move || match todo.get() { Loaded::Ready(t) => if t.done { "done" } else { "to do" }.to_string(), _ => String::new() }}</p>
         </section>
     }
+}
+
+/// A page whose data's server function redirects home
+fn Secret() -> R<Value> {
+    let secret = query("secret", |_: ()| api::secret());
+    view! { <section><h2 class="title">{move || match secret.get(()) { Loaded::Ready(s) => s, Loaded::Loading => "…".to_string(), Loaded::Failed(e) => e }}</h2></section> }
 }
 
 /// The install state, and a button for it (installed, a typed URL gets only its data from the server)
@@ -60,7 +68,7 @@ fn Layout(props: &RouteSectionProps) -> R<Value> {
     view! {
         <div class="app">
             {InstallBar()}
-            <nav><a href={paths::root()}>"Todos"</a> <a href={paths::todos(1)}>"One"</a> <a href={paths::todos(2)}>"Two"</a> <a href={paths::todos(3)}>"Three"</a> <a href={paths::todos(9)}>"Nine"</a></nav>
+            <nav><a href={paths::root()}>"Todos"</a> <a href={paths::todos(1)}>"One"</a> <a href={paths::todos(2)}>"Two"</a> <a href={paths::todos(3)}>"Three"</a> <a href={paths::todos(9)}>"Nine"</a> <a href={paths::secret()}>"Secret"</a></nav>
             <main>{page}</main>
         </div>
     }
@@ -70,17 +78,20 @@ routes! {
     Layout {
         "/" => Home,
         "/todos/:id" (id: int) => TodoPage,
+        "/secret" => Secret,
     }
 }
 
 pub fn app() -> R<Value> { view! { <Router/> } }
 
-/// (the server) The page for `path`, rendered with its data, and its status
+/// (the server) The page for `path`, rendered with its data, and its status; or where it redirects (its data's
+/// server function sent the app elsewhere): `302` and that `Location`
 #[cfg(feature = "server")]
-pub async fn page(path: &str) -> (u16, String) {
+pub async fn page(path: &str) -> (u16, String, Option<String>) {
     lazuli_router::app::set_request_url(path);
     let body = lazuli::render_to_string_async(app).await.unwrap_or_else(|e| format!("<pre>render failed: {e:?}</pre>"));
-    (lazuli_router::app::status_of(path).unwrap_or(500), shell(&body))
+    if let Some(to) = lazuli_router::app::redirect_of() { return (302, String::new(), Some(to)) }
+    (lazuli_router::app::status_of(path).unwrap_or(500), shell(&body), None)
 }
 /// (the server) The app's page around `body` (empty: what an installed app's service worker keeps)
 #[cfg(feature = "server")]

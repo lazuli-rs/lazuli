@@ -222,7 +222,7 @@ fn route_impl(method: &str, attr: TokenStream2, item: TokenStream2) -> syn::Resu
             #server_body_struct
             fn __router() -> #lz::MethodRouter {
                 #lz::method_router(#method_lit, |#(#extractors),*| async move {
-                    #lz::respond::<#ok_ty>(#name(#(#call_args),*).await)
+                    #lz::respond_with::<#ok_ty>(#name(#(#call_args),*)).await
                 })
             }
             #lz::inventory::submit! { #lz::ServerFunction::new(#method_lit, #axum_path, __router) }

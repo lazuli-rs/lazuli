@@ -9,7 +9,7 @@ publish = false
 # Without `server` (the browser, a native app): each server function is an HTTP call, through port's `fetch`.
 # With it: each is the function as written, registered for `router()`.
 [features]
-server = ["dep:axum", "dep:inventory"]
+server = ["dep:axum", "dep:inventory", "dep:tokio"]
 
 [dependencies]
 lazuli-server-macros = { path = "macros" }
@@ -25,6 +25,8 @@ serde_json = { version = "1", features = ["raw_value", "float_roundtrip"] }
 serde_urlencoded = "0.7"
 axum = { version = "0.8", optional = true, default-features = false, features = ["json", "query", "tokio", "http1"] }
 inventory = { version = "0.3", optional = true }
+# (a server function's declared response metadata, per request: tokio's task-local)
+tokio = { version = "1", optional = true, default-features = false, features = ["rt"] }
 
 # (natively only: tests/json.rs is the one test that also runs compiled to JS, `limonite test`)
 [target.'cfg(not(limonite))'.dev-dependencies]

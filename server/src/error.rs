@@ -39,7 +39,14 @@ pub enum ServerFnError {
     Args(String),
     MissingArg(String),
     Response(String),
+    /// the function redirects (`return Err(redirect("/login"))`): the client navigates there, as Solid's `redirect()`
+    Redirect { status: u16, location: String },
 }
+
+/// `redirect(location)`: what a server function returns to send the app elsewhere (`return Err(redirect("/login"))`,
+/// as Solid's `throw redirect("/login")`): a query or an action that gets it navigates there, in the app when it is
+/// one of its paths; a server rendering a page answers with the redirect
+pub fn redirect(location: impl Into<String>) -> ServerFnError { ServerFnError::Redirect { status: 302, location: location.into() } }
 
 impl ServerFnError {
     /// a server error (status 500) with a message
@@ -51,6 +58,7 @@ impl ServerFnError {
         match self {
             ServerFnError::ServerError { code, .. } => *code,
             ServerFnError::Request(RequestError::Status(_, code)) => *code,
+            ServerFnError::Redirect { status, .. } => *status,
             _ => 500,
         }
     }
@@ -70,6 +78,7 @@ impl fmt::Display for ServerFnError {
             ServerFnError::Args(s) => ("error deserializing server function arguments: ", s),
             ServerFnError::MissingArg(s) => ("missing argument ", s),
             ServerFnError::Response(s) => ("error creating response ", s),
+            ServerFnError::Redirect { location, .. } => ("redirect to ", location),
         };
         f.write_str(what)?;
         f.write_str(detail)

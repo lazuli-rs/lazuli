@@ -60,7 +60,7 @@ pub fn resource<T, F, E>(key: impl Fn() -> String + 'static, load: impl Fn(Strin
 where
     T: Serialize + DeserializeOwned + Clone + PartialEq + 'static,
     F: Future<Output = Result<T, E>> + 'static,
-    E: Display,
+    E: Display + 'static,
 {
     let q: Query<String, T> = query("", load);
     let read: Box<dyn Fn() -> Loaded<T>> = Box::new(move || q.get(key()));

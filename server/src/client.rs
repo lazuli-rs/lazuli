@@ -37,15 +37,34 @@ pub async fn call<T: DeserializeOwned>(method: &str, path: String, query: Option
     let (status, body) = request(method, path, query, body).await?;
     decode(status, &body)
 }
-/// (not generic: once for every function) the request, and the response's status and body
+
+thread_local! {
+    /// the keys the last response said to revalidate (`X-Revalidate`), for the query or action that called it
+    static REVALIDATE: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+}
+/// (a query or an action, just after its server function returned) the keys its response said to revalidate. The
+/// response's metadata is read as the call returns, and taken here in the same step: nothing else runs in between.
+pub fn take_revalidate() -> Option<String> { REVALIDATE.with(|r| r.borrow_mut().take()) }
+
+/// (not generic: once for every function) the request, and the response's status and body. A masked redirect
+/// (`X-Server-Function-Redirect: <status> <location>`) is the function's `Err(Redirect)`; its `X-Revalidate` keys
+/// are kept for [`take_revalidate`].
 async fn request(method: &str, path: String, query: Option<String>, body: Option<String>) -> Result<(u16, String), ServerFnError> {
+    let (status, body, headers) = fetch(method, path, query, body).await?;
+    REVALIDATE.with(|r| *r.borrow_mut() = headers.get("x-revalidate").map(str::to_string));
+    if let Some((code, location)) = headers.get("x-server-function-redirect").and_then(|h| h.split_once(' ')) {
+        return Err(ServerFnError::Redirect { status: code.parse().unwrap_or(302), location: location.to_string() });
+    }
+    Ok((status, body))
+}
+async fn fetch(method: &str, path: String, query: Option<String>, body: Option<String>) -> Result<(u16, String, port::Headers), ServerFnError> {
     let mut url = base_url()?;
     url.push_str(&path);
     if let Some(q) = query.filter(|q| !q.is_empty()) { url.push('?'); url.push_str(&q) }
     let mut req = port::Request::new(&url).method(method).header("accept", "application/json");
     if let Some(b) = body { req = req.header("content-type", "application/json").body(b) }
     match port::fetch(&req).await {
-        Ok(r) => Ok((r.status, r.body)),
+        Ok(r) => Ok((r.status, r.body, r.headers)),
         Err(e) => Err(ServerFnError::Request(RequestError::Request(e.js_message().unwrap_or_else(|| format!("{e:?}"))))),
     }
 }

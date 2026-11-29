@@ -30,14 +30,23 @@ mod server;
 pub use action::{action, Action, Submitted};
 pub use client::{base_url, set_base_url};
 pub use data::{resource, Loaded, Resource};
-pub use lazuli_router::data::query::revalidate;
 pub use query::{query, LoadFailed, Query};
-pub use error::{ErrorDetails, ErrorPayload, RequestError, ServerFnError, ServerFnResult};
+pub use error::{redirect, ErrorDetails, ErrorPayload, RequestError, ServerFnError, ServerFnResult};
 pub use lazuli_server_macros::{delete, get, patch, post, put};
 #[cfg(feature = "server")]
 pub use server::{router, server_functions, ServerFunction};
 #[cfg(feature = "server")]
 pub use axum;
+
+/// `revalidate(keys)`: the queries these keys name (a query's name, or an entry's key) load again. Inside a server
+/// function its response says so (`X-Revalidate`), and the query or action that called it revalidates just those
+/// (rather than every query, an action's default); anywhere else the router's cache revalidates them now.
+pub fn revalidate<I: IntoIterator<Item = S>, S: Into<String>>(keys: I) {
+    let keys: Vec<String> = keys.into_iter().map(Into::into).collect();
+    #[cfg(feature = "server")]
+    if server::declare_revalidate(&keys) { return }
+    let _ = lazuli_router::data::query::revalidate(Some(&keys), true);
+}
 
 /// What the macro's expansion uses
 #[doc(hidden)]
@@ -45,7 +54,7 @@ pub mod __private {
     pub use crate::client::{call, decode, json_body, push_segment, push_wildcard, query_string};
     pub use serde;
     #[cfg(feature = "server")]
-    pub use crate::server::{error_response, method_router, respond, Json, Path, Query, ServerFunction};
+    pub use crate::server::{error_response, method_router, respond, respond_with, Json, Path, Query, ServerFunction};
     #[cfg(feature = "server")]
     pub use axum::routing::MethodRouter;
     #[cfg(feature = "server")]

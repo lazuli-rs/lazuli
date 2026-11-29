@@ -24,6 +24,13 @@ async fn remove(path: String) -> Result<String, ServerFnError> { Ok(path) }
 // a second method on a path another function has
 #[post("/api/items/{id}")]
 async fn touch(id: u32) -> Result<u32, ServerFnError> { Ok(id + 1) }
+// what a response says besides its value: the keys to revalidate, a redirect
+#[post("/api/guarded")]
+async fn guarded(ok: bool) -> Result<u32, ServerFnError> {
+    lazuli_server::revalidate(["items", "search"]);
+    if !ok { return Err(lazuli_server::redirect("/login")) }
+    Ok(1)
+}
 
 fn serve() -> String {
     let (tx, rx) = std::sync::mpsc::channel();
@@ -48,7 +55,7 @@ async fn raw(base: &str, method: &str, path: &str, body: Option<&str>) -> (u16, 
 #[test]
 fn registered() {
     let got: Vec<_> = lazuli_server::server_functions().iter().map(|f| format!("{} {}", f.method(), f.path())).collect();
-    assert_eq!(got, ["DELETE /api/files/{*path}", "POST /api/items", "GET /api/items/{id}", "POST /api/items/{id}", "GET /api/search"]);
+    assert_eq!(got, ["DELETE /api/files/{*path}", "POST /api/guarded", "POST /api/items", "GET /api/items/{id}", "POST /api/items/{id}", "GET /api/search"]);
 }
 
 #[test]
@@ -88,4 +95,25 @@ fn arguments_and_errors() {
         // no such route: axum's plain 404, read as a status error
         assert_eq!(call::<String>("GET", "/api/nothing".into(), None, None).await, Err(ServerFnError::ServerError { message: "HTTP 404: ".into(), code: 404, details: None }));
     });
+}
+
+#[test]
+fn redirects_and_revalidation_on_the_wire() {
+    let base = serve();
+    port::test_async(async move {
+        let post = |body: &'static str| port::Request::new(&format!("{base}/api/guarded")).method("POST").header("content-type", "application/json").body(body);
+        // a value, and the keys its response says to revalidate
+        let r = port::fetch(&post(r#"{"ok":true}"#)).await.unwrap();
+        assert_eq!((r.status, r.body.as_str()), (200, "1"));
+        assert_eq!(r.headers.get("x-revalidate"), Some("items,search"));
+        assert_eq!(r.headers.get("x-server-function-redirect"), None);
+        // a redirect, masked to 200 for the client's transport, with what it revalidates
+        let r = port::fetch(&post(r#"{"ok":false}"#)).await.unwrap();
+        assert_eq!(r.status, 200);
+        assert_eq!(r.headers.get("x-server-function-redirect"), Some("302 /login"));
+        assert_eq!(r.headers.get("x-revalidate"), Some("items,search"));
+    });
+    // called on the server itself (a page's render): the redirect is the function's error
+    let v = tokio::runtime::Builder::new_current_thread().build().unwrap().block_on(guarded(false));
+    assert_eq!(v, Err(ServerFnError::Redirect { status: 302, location: "/login".into() }));
 }

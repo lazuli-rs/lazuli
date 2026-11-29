@@ -34,6 +34,32 @@ use std::rc::Rc;
 #[derive(Debug)]
 pub struct LoadFailed(pub String);
 
+/// a load's failure: its server function's redirect, or its error as text
+pub(crate) enum Failure { Redirect(u16, String), Text(String) }
+pub(crate) fn failure<E: Display + 'static>(e: E) -> Failure {
+    match (&e as &dyn std::any::Any).downcast_ref::<crate::ServerFnError>() {
+        Some(crate::ServerFnError::Redirect { status, location }) => Failure::Redirect(*status, location.clone()),
+        _ => Failure::Text(e.to_string()),
+    }
+}
+/// what a typed fetch settles with: its value's JSON text; or, when its server function's response said more (a
+/// redirect, keys to revalidate), a response the router applies (an envelope of the text)
+pub(crate) fn settled(json: Result<String, Failure>, keys: Option<String>) -> Result<Value, Thrown> {
+    let mut headers = vec![];
+    if let Some(k) = keys { headers.push((q::REVALIDATE_HEADER.to_string(), k)) }
+    let resp = |headers, envelope| Value::new(q::ServerResponse { status: 200, headers, envelope, hasBody: false, raw: Value::undefined() });
+    match json {
+        Ok(text) if headers.is_empty() => Ok(Value::with_eq(text)),
+        Ok(text) => Ok(resp(headers, Some(Value::with_eq(text)))),
+        Err(Failure::Redirect(status, location)) => { headers.push((q::REDIRECT_HEADER.to_string(), format!("{status} {location}"))); Ok(resp(headers, None)) }
+        Err(Failure::Text(e)) => Err(Thrown::new(LoadFailed(e))),
+    }
+}
+/// the text a fetch's value carries (a response's envelope); `None` for a response with none (a redirect)
+fn text_of(v: &Value) -> Option<String> {
+    match q::responseOf(v) { Some(r) => r.envelope.and_then(|e| e.as_string()), None => Some(v.as_string().unwrap_or_default()) }
+}
+
 /// A typed query: `get(args)` what it has for those arguments (see the module's documentation)
 pub struct Query<A, T> { cf: q::CachedFunction, _t: PhantomData<fn(A) -> T> }
 impl<A, T> Clone for Query<A, T> { fn clone(&self) -> Self { Query { cf: self.cf.clone(), _t: PhantomData } } }
@@ -68,6 +94,8 @@ fn install() {
         // (a server's page carries what its render waited for: `render_to_string_async`, lazuli's page data)
         write: Rc::new(|_, _, _| {}),
     }));
+    // a server function's masked redirect, `<status> <location>`
+    q::setRedirectDecoder(Some(Rc::new(|h: &str| h.split_once(' ').map(|(_, u)| u.to_string()))));
 }
 
 pub(crate) fn message(e: &Thrown) -> String {
@@ -85,7 +113,7 @@ where
     A: Serialize + DeserializeOwned + 'static,
     T: Serialize + DeserializeOwned + Clone + PartialEq + 'static,
     F: Future<Output = Result<T, E>> + 'static,
-    E: Display,
+    E: Display + 'static,
 {
     install();
     let name_ = name.to_string();
@@ -93,15 +121,21 @@ where
         let text = port::json::stringify(args.first().unwrap_or(&Value::null()))?.unwrap_or_else(|| "null".into());
         let fut = json::from_str::<A>(&text).map(&load).map_err(|e| e.to_string());
         let (p, r) = Promise::<Value>::with_resolvers();
+        let server = lazuli::data::for_server();
         let fetch = async move {
-            let v = match fut { Ok(f) => f.await.map_err(|e| e.to_string()), Err(e) => Err(e) };
-            let v = v.and_then(|v| json::to_string(&v).map_err(|e| e.to_string()));
-            match &v { Ok(text) => r.resolve(Value::with_eq(text.clone())), Err(e) => r.reject(Thrown::new(LoadFailed(e.clone()))) }
-            v
+            let v = match fut { Ok(f) => f.await.map_err(failure), Err(e) => Err(Failure::Text(e)) };
+            let v = v.and_then(|v| json::to_string(&v).map_err(|e| Failure::Text(e.to_string())));
+            // (the keys its response said to revalidate, read as the call returned: none in a server's render)
+            let keys = if server { None } else { crate::client::take_revalidate() };
+            // (a server's render: a redirect is the page's)
+            if server { if let Err(Failure::Redirect(_, to)) = &v { lazuli_router::app::record_redirect(to) } }
+            let text = match &v { Ok(t) => Ok(t.clone()), Err(Failure::Redirect(_, to)) => Err(["redirect to ", to].concat()), Err(Failure::Text(e)) => Err(e.clone()) };
+            match settled(v, keys) { Ok(x) => r.resolve(x), Err(e) => r.reject(e) }
+            text
         };
         // (a server's render awaits the load itself, `render_to_string_async`, and renders again with it; the
         // client's runs on port's event loop)
-        if lazuli::data::for_server() { lazuli::data::wait_for(&[name_.as_str(), &q::hashKey(args)?].concat(), fetch) }
+        if server { lazuli::data::wait_for(&[name_.as_str(), &q::hashKey(args)?].concat(), fetch) }
         else { port::spawn_local(async move { let _ = fetch.await; }) }
         Ok(Value::new(Flight::Promise(p)))
     }));
@@ -169,7 +203,7 @@ impl<A: Serialize + 'static, T: DeserializeOwned + 'static> Query<A, T> {
             r
         };
         let settled: Promise<Result<String, String>> = p.then(
-            { let l = landed_at.clone(); move |v: Value| Ok(port::Next::Value(l(Ok(v.as_string().unwrap_or_default())))) },
+            { let l = landed_at.clone(); move |v: Value| Ok(port::Next::Value(match text_of(&v) { Some(t) => l(Ok(t)), None => Err(String::new()) })) },
             move |e: Thrown| Ok(port::Next::Value(landed_at(Err(message(&e))))),
         );
         let _ = settled;

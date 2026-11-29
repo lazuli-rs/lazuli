@@ -331,6 +331,7 @@ pub struct ServerResponse {
     /// the response itself: what a read returns whole when nothing decodes it
     pub raw: Value,
 }
+impl std::fmt::Debug for ServerResponse { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { write!(f, "ServerResponse({})", self.status) } }
 #[cfg(not(limonite))]
 impl port::Trace for ServerResponse { fn trace(&self, t: &mut gcmodule::Tracer) { self.envelope.trace(t); self.raw.trace(t) } fn is_type_tracked() -> bool { true } }
 impl ServerResponse {

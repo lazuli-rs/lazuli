@@ -51,6 +51,11 @@ $("form.add").requestSubmit();
 const busy = $("form.add").getAttribute("aria-busy");
 await until(() => $(".state")?.textContent === "4 todos" && $(".added")?.textContent !== "");
 log.push("action add: busy " + busy + ", " + $(".state").textContent + ", last " + [...document.querySelectorAll("li")].at(-1).textContent + ", " + $(".added").textContent + ", busy after " + $("form.add").getAttribute("aria-busy"));
+// a page whose data's server function redirects: the app goes where it says, in the app
+link("Secret").click();
+await until(() => asked("/api/secret") > 0 && location.pathname === "/" && $(".state")?.textContent === "4 todos");
+await w(100);
+log.push("link /secret: redirected to " + location.pathname + ", " + $(".state").textContent);
 // installed: the service worker caches the app
 await navigator.serviceWorker.register("/sw.js");
 log.push("installed " + await until(() => !!navigator.serviceWorker.controller, 800));
@@ -94,6 +99,7 @@ const want = [
   "link /: 3 todos, Buy milk | Write <docs> & tests | Walk the dog, asked /api/todos 1",
   "link /todos/2: Write <docs> & tests, asked /api/todos/2 0",
   "action add: busy true, 4 todos, last Feed the cat, added #4, busy after null",
+  "link /secret: redirected to /, 4 todos",
   "installed true",
   "installed, typed /todos/3: Walk the dog, rendered here true, asked /api/todos/3 0, pages 1 data 1",
   "installed, typed /todos/9: error: error running server function: no todo #9, asked /api/todos/9 0, pages 1 data 2",

@@ -19,8 +19,14 @@ pub async fn get_todo(id: u32) -> Result<Todo, ServerFnError> {
 pub async fn add_todo(title: String) -> Result<Todo, ServerFnError> {
     let title = title.trim().to_string();
     if title.is_empty() { return Err(ServerFnError::status(400, "a todo needs a title")) }
+    // (only the list loads again after it: the todo pages showing are unchanged)
+    lazuli_server::revalidate(["todos"]);
     Ok(store::add(title))
 }
+
+/// A page nobody may see: it sends the app home (on the server's render, a 302; in the app, a navigation)
+#[get("/api/secret")]
+pub async fn secret() -> Result<String, ServerFnError> { Err(lazuli_server::redirect("/")) }
 
 #[cfg(feature = "server")]
 mod store {

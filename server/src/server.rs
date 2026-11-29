@@ -53,6 +53,37 @@ pub fn method_router<H: axum::handler::Handler<T, ()>, T: 'static>(method: &str,
     axum::routing::on(filter, h)
 }
 
+tokio::task_local! {
+    /// the keys the running server function said to revalidate (`revalidate(..)` inside it)
+    static REVALIDATE: std::cell::RefCell<Vec<String>>;
+}
+/// (inside a server function's handler) the keys its response tells the client to revalidate; `false` outside one
+pub(crate) fn declare_revalidate(keys: &[String]) -> bool { REVALIDATE.try_with(|r| r.borrow_mut().extend(keys.iter().cloned())).is_ok() }
+
+/// `@solidjs/web`'s `REDIRECT_HEADER`: a redirect, masked to 200 for the client's transport, as `<status> <location>`
+pub const REDIRECT_HEADER: &str = "x-server-function-redirect";
+/// `@solidjs/web`'s `REVALIDATE_HEADER`: the keys a response revalidates, comma-separated
+pub const REVALIDATE_HEADER: &str = "x-revalidate";
+
+/// (macro) runs the function and answers with its result and what it declared: a redirect masked to 200 with its
+/// target in `X-Server-Function-Redirect` (as Solid's transport masks one), the keys it revalidates in `X-Revalidate`
+pub async fn respond_with<T: Serialize>(f: impl std::future::Future<Output = Result<T, ServerFnError>> + Send) -> Response {
+    let (r, keys) = REVALIDATE.scope(std::cell::RefCell::new(Vec::new()), async {
+        let r = f.await;
+        (r, REVALIDATE.with(|k| k.borrow().clone()))
+    }).await;
+    let mut resp = match r {
+        Err(ServerFnError::Redirect { status, location }) => {
+            let mut resp = json(StatusCode::OK, "null".into());
+            if let Ok(v) = HeaderValue::from_str(&format!("{status} {location}")) { resp.headers_mut().insert(REDIRECT_HEADER, v); }
+            resp
+        }
+        r => respond(r),
+    };
+    if !keys.is_empty() { if let Ok(v) = HeaderValue::from_str(&keys.join(",")) { resp.headers_mut().insert(REVALIDATE_HEADER, v); } }
+    resp
+}
+
 /// (macro) the function's result as a response: `Ok` as JSON (200); `Err` with its status and an `ErrorPayload`
 pub fn respond<T: Serialize>(r: Result<T, ServerFnError>) -> Response {
     match r {

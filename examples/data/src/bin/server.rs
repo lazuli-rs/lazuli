@@ -49,7 +49,8 @@ async fn main() {
                 return (axum::http::StatusCode::from_u16(status).unwrap(), [(header::CONTENT_TYPE, "text/plain; charset=utf-8".to_string()), (header::HeaderName::from_static("x-lazuli-version"), version)], text).into_response();
             }
             PAGES.fetch_add(1, Ordering::SeqCst);
-            let (status, page) = tokio::task::spawn_blocking(move || handle.block_on(data::page(&path))).await.expect("server: the render panicked");
+            let (status, page, location) = tokio::task::spawn_blocking(move || handle.block_on(data::page(&path))).await.expect("server: the render panicked");
+            if let Some(to) = location { return Response::builder().status(status).header(header::LOCATION, to).body("".into()).unwrap() }
             let page = add(page);
             (axum::http::StatusCode::from_u16(status).unwrap(), [(header::CONTENT_TYPE, "text/html; charset=utf-8")], page).into_response()
         }

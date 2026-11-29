@@ -111,7 +111,18 @@ pub fn paths_root() -> Path { ROUTER.with(|r| r.borrow().as_ref().map(|i| i.path
 pub fn set_request_url(url: &str) {
     crate::routers::factory::set_request_url(Some(url.to_string()));
     crate::data::query::setRequestCache(true);
+    // (a navigation while rendering, a query's redirect: the response's redirect, for `redirect_of`)
+    REDIRECT.with(|r| *r.borrow_mut() = None);
+    crate::routing::set_server_redirect(Some(Rc::new(|href: &str| { record_redirect(href); Ok(()) })));
 }
+
+thread_local! { static REDIRECT: RefCell<Option<String>> = const { RefCell::new(None) }; }
+/// (a server rendering a request) the page redirects to `location` (a navigation while rendering, a query's
+/// server function returning `redirect(..)`): the first one wins
+pub fn record_redirect(location: &str) { REDIRECT.with(|r| { let mut r = r.borrow_mut(); if r.is_none() { *r = Some(location.to_string()) } }) }
+/// (a server, after rendering a request) where the page redirects, if it does: the server answers with it (302 and
+/// `Location`) instead of the page
+pub fn redirect_of() -> Option<String> { REDIRECT.with(|r| r.borrow().clone()) }
 
 /// The HTTP status of `url` (a server sends it with the page it rendered): 404 when no route matches it, or the one
 /// that does is the app's `#[not_found]` page; else 200. Before the app's router is made: 200.

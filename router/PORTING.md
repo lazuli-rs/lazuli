@@ -53,8 +53,16 @@ status's `Location`, resolved against the page), its `X-Revalidate` keys are swe
 body is the data; the transport's side is a seam (`setResponses`, `setRedirectDecoder`), `@solidjs/web`'s on the
 JS edge. Every test left out for it now passes: `query-redirect` 90/90, `redirect-retained` 6/6,
 `navigation-pending` 30/30, `preload-throw` 2/2, `full-path-base` 18/18, `optimistic-action-settle` 5/5,
-`action-commit-release` 16/16. Next in 3c: Lazuli's server functions speaking it (a redirect, revalidation, the
-headers a server render forwards), forms posted to server functions (no-JS, the flash cookie), single flight.
+`action-commit-release` 16/16.
+
+**Lazuli's server functions speak it** (decided with the user: a redirect is returned, revalidation called):
+`return Err(redirect("/login"))` ends a server function, and its handler answers as Solid's transport does (200,
+`X-Server-Function-Redirect: 302 /login`); `revalidate(["todos"])` inside one puts the keys in `X-Revalidate`
+(anywhere else it revalidates the cache now). The client's transport reads both, and a typed query or action hands
+the router a response (`ServerResponse`): a redirect navigates in the app, an action revalidates just the keys
+named. A server rendering a page records a redirect (`app::redirect_of`) and answers with it. `examples/data`: the
+add form's function revalidates `todos`; `/secret`'s data redirects home (Chrome: in the app; the server: 302).
+Next in 3c: forms posted to server functions without JS (the flash cookie).
 
 Lazuli's router was its own (about 200 lines, in Solid Router 0.8's shape: `<Routes>`, `<Route>`, `<A>`). This plan
 replaced it with a port of **`@solidjs/router` 2.0.1** (github.com/solidjs/solid-router at

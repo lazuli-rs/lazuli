@@ -147,6 +147,8 @@ crates (`dioxus-cli-opt` for asset optimization when a 0.8 release exists; it wa
   (lazuli-server's `action(name, mutate)`, Solid Router's `formAction`): `<form action={add} method="post">` submits
   through the router (its fields read with serde as the input), the form is `aria-busy` until the action's
   transition commits, and every query loads again when it is done; `submissions()` are its results and errors. A
+  server function redirects with `return Err(redirect("/login"))` and names what to revalidate with
+  `revalidate(["todos"])` (just those load again); a page whose data redirects is the server's 302. A
   server renders with `render_to_string_async`: render, wait for the loads the render started, render again with
   them; the page carries what it loaded, and the client hydrates with it (no second fetch); later loads happen in the
   background. Installed, a typed URL gets only its data (`render_data_async`): the service worker asks the server for

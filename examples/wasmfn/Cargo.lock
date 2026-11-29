@@ -2127,11 +2127,13 @@ dependencies = [
 
 [[package]]
 name = "limonite-port"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "65704fd2bfe3a2f8f266893c7eb8f8ea742d6abd8d248a58ab1c752e95284f45"
+checksum = "30d132a8288233e70e6498893e93447e17b83c0e419d46050ffcf3355e4e99bb"
 dependencies = [
  "gcmodule",
+ "regress",
+ "url",
 ]
 
 [[package]]
@@ -3207,6 +3209,15 @@ checksum = "60dc65c0ff1a7ae1294b0c67b9f14baf70b644404010370171787bfac1038fc0"
 dependencies = [
  "libredox",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "regress"
+version = "0.12.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "32eef8b209c3c1c15dbad02c1f30f9539f00dc7253e0cbcdaae442a50a09d7c1"
+dependencies = [
+ "memchr",
 ]
 
 [[package]]

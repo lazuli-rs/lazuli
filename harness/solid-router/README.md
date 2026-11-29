@@ -16,9 +16,8 @@ SOLID=1 harness/solid-router/run.sh <work folder>          # over Solid's own si
 `node harness/check.mjs failing <work folder>/results.json` lists the failing tests.
 
 On 2026-11-28 Solid's own signals pass 740 of 758 in production builds (the other 18 expect development builds), and
-Lazuli's 437. Most of the difference is a Limonite bug, reported to Limonite: on the web, an `Obj` of a one-field
-struct is compiled to its field, so every context made without a name has the same id. With each context named for a
-test, 693 pass. What else fails: `viewOf` isn't exported from signals-js (14), elements read as `null` (28), and six
-more (timeouts, comparisons).
+Lazuli's 693 with Limonite 0.1.1 (437 with 0.1.0, which gave every context made without a name the same id). Most of
+what still fails is in three files: `claims.spec.tsx` (32: links and forms the router claims), `action-commit-release`
+(16), and `observe-navigation` (12, the observe tier Lazuli doesn't port).
 
 Solid Router's files are its own: they are copied, never changed, and never committed here.

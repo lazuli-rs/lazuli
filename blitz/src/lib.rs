@@ -160,6 +160,9 @@ impl Host {
         for (chain, dom) in recorded {
             let Some(&target) = chain.first() else { continue };
             let name = dom.name();
+            // a browser dispatches no mouse event, `click` included, to a disabled form control or what is inside it
+            // (Blitz itself already takes no default action there): neither does the host
+            if matches!(name, "click" | "dblclick" | "auxclick" | "contextmenu" | "mousedown" | "mouseup") && self.in_disabled_control(&chain) { continue }
             let prevented = Rc::new(Cell::new(false));
             let mut stopped = false;
             for &node in &chain {
@@ -180,6 +183,13 @@ impl Host {
         }
     }
 
+    /// whether the event's path (target first) goes through a disabled `button`, `input`, `select` or `textarea`
+    fn in_disabled_control(&self, chain: &[NodeId]) -> bool {
+        let doc = self.0.doc.borrow();
+        chain.iter().any(|&id| doc.get_node(id).and_then(|n| n.element_data()).is_some_and(|e| {
+            matches!(&*e.name.local, "button" | "input" | "select" | "textarea") && e.attr(blitz_dom::local_name!("disabled")).is_some()
+        }))
+    }
     /// Feeds one UI event (pointer, key, ...) through Blitz's driver, then runs the listeners
     pub fn dispatch(&self, event: UiEvent) {
         let recorded = Rc::new(RefCell::new(Vec::new()));

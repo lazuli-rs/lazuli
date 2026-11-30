@@ -26,8 +26,10 @@ unsafe extern "C" {
     #[link_name = "js:= $0.parentNode ?? null"] fn parent_node(node: Js) -> Js;
     #[link_name = "js:= $0.firstChild ?? null"] fn first_child(node: Js) -> Js;
     #[link_name = "js:= $0.nextSibling ?? null"] fn next_sibling(node: Js) -> Js;
-    // one listener per event name, kept on the node so a new value replaces the old one
-    #[link_name = "js:= ((n, e, f) => { const m = n.__lazuliEvents ??= {}; if (m[e]) n.removeEventListener(e, m[e]); if (typeof f === \"function\") n.addEventListener(e, m[e] = f); else delete m[e]; })($0, $1, $2)"]
+    // one listener per event name, kept on the node so a new value replaces the old one. For the events Solid
+    // delegates, a disabled element's own handler doesn't run, as in Solid (@solidjs/web's eventHandler:
+    // `handler && !node.disabled`): a script's click on a disabled button reaches no handler of the button's
+    #[link_name = "js:= ((n, e, f) => { const D = globalThis.__lazuliDelegated ??= new Set([\"beforeinput\", \"click\", \"dblclick\", \"contextmenu\", \"focusin\", \"focusout\", \"input\", \"keydown\", \"keyup\", \"mousedown\", \"mousemove\", \"mouseout\", \"mouseover\", \"mouseup\", \"pointerdown\", \"pointermove\", \"pointerout\", \"pointerover\", \"pointerup\", \"touchend\", \"touchmove\", \"touchstart\"]); const m = n.__lazuliEvents ??= {}; if (m[e]) n.removeEventListener(e, m[e]); if (typeof f === \"function\") n.addEventListener(e, m[e] = D.has(e) ? (ev) => { if (!n.disabled) return f(ev); } : f); else delete m[e]; })($0, $1, $2)"]
     fn set_listener(node: Js, event: Js, f: Js);
     #[link_name = "js:= ($1 === null ? $0.removeAttribute($2) : $0.setAttribute($2, $1), undefined)"] fn set_attr(node: Js, text: Js, name: Js);
     #[link_name = "js:= ($0[$1] = $2, undefined)"] fn set_prop(node: Js, name: Js, value: Js);

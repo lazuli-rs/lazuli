@@ -39,9 +39,14 @@ pub fn get(props: &Value, key: &str) -> R<Value> {
 }
 /// `props[key]` as text (`None`: not a string)
 pub fn get_str(props: &Value, key: &str) -> R<Option<String>> { Ok(get(props, key)?.as_string()) }
-/// `merge(...sources)`: one live view, a later source winning per key (a function source is a memo of an object)
+/// `merge(...sources)`: one live view, a later source winning per key (a function source is a memo of an object:
+/// a function value, or a Rust accessor, `..Value::new::<Accessor>(dataset)` as Solid spreads `{...dataset()}`)
 pub fn merge(sources: Vec<Value>) -> R<Value> {
-    let s: Vec<PropsSource> = sources.into_iter().map(PropsSource::Value).collect();
+    let s: Vec<PropsSource> = sources.into_iter().map(|v| {
+        if v.is::<lazuli_signals::signals::Accessor>() { PropsSource::Fn(v.get::<lazuli_signals::signals::Accessor>()) }
+        else if v.is::<lazuli_signals::signals::SourceAccessor>() { PropsSource::Fn(v.get::<lazuli_signals::signals::SourceAccessor>().to_fn()) }
+        else { PropsSource::Value(v) }
+    }).collect();
     lazuli_signals::store::utils::merge(&s)
 }
 /// `omit(props, ...keys)`: a live view without those keys

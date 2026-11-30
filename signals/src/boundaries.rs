@@ -1060,12 +1060,33 @@ pub struct FlattenOptions {
     pub doNotUnwrap: bool,
 }
 
-/// `typeof x === "function" && !x.length`: a zero-argument function value (an `Accessor` or a `SourceAccessor`)
-fn isThunk(v: &Value) -> bool { v.is::<Accessor>() || v.is::<SourceAccessor>() }
+/// `typeof x === "function" && !x.length`: a zero-argument function value (an `Accessor` or a `SourceAccessor`; on
+/// the web also a JS function taking no arguments, as children made by Solid's own JSX are)
+fn isThunk(v: &Value) -> bool { v.is::<Accessor>() || v.is::<SourceAccessor>() || isJsThunk(v) }
+#[cfg(limonite)]
+fn isJsThunk(v: &Value) -> bool {
+    v.is::<port::web::JsAny>() && v.is_function() && port::Object::from_value(v).and_then(|o| o.get(&port::PropertyKey::str("length")).ok()).is_some_and(|l| l.to_number() == 0.0)
+}
+#[cfg(not(limonite))]
+fn isJsThunk(_: &Value) -> bool { false }
 /// `x()` for a thunk
-fn callThunk(v: &Value) -> R<Value> { if v.is::<SourceAccessor>() { v.get::<SourceAccessor>().get() } else { (v.get::<Accessor>())() } }
-/// `Array.isArray(x)`
-fn isArray(v: &Value) -> bool { v.is::<Array<Value>>() }
+fn callThunk(v: &Value) -> R<Value> {
+    if v.is::<SourceAccessor>() { v.get::<SourceAccessor>().get() } else if v.is::<Accessor>() { (v.get::<Accessor>())() } else { v.call(&Value::undefined(), &[]) }
+}
+/// `Array.isArray(x)` (on the web a JS array too: children made by Solid's own JSX)
+fn isArray(v: &Value) -> bool { v.is::<Array<Value>>() || isJsArray(v) }
+#[cfg(limonite)]
+fn isJsArray(v: &Value) -> bool { v.is::<port::web::JsAny>() && port::Object::from_value(v).is_some_and(|o| o.is_array()) }
+#[cfg(not(limonite))]
+fn isJsArray(_: &Value) -> bool { false }
+/// The array's items, as an `Array` (a JS array's copied: flatten only reads them)
+fn arrayItems(v: &Value) -> R<Array<Value>> {
+    if v.is::<Array<Value>>() { return Ok(v.get::<Array<Value>>()) }
+    let (o, out) = (port::Object::from_value(v).expect("an array"), Array::new());
+    let len = o.get(&port::PropertyKey::str("length"))?.to_number() as u32;
+    for i in 0..len { out.push(o.get(&port::PropertyKey::index(i))?) }
+    Ok(out)
+}
 /// `x == null || x === true || x === false || x === ""` (no `null` in this port: `undefined` stands for both)
 fn nonRendered(v: &Value) -> bool {
     v.is_undefined() || v.is::<bool>() || (v.is::<String>() && v.get::<String>().is_empty()) || (v.is::<&'static str>() && v.get::<&'static str>().is_empty())
@@ -1086,7 +1107,7 @@ pub fn flatten(children: Value, options: Option<FlattenOptions>) -> R<Value> {
 
     if isArray(&children) {
         let results: Array<Value> = Array::new();
-        if flattenArray(&children.get::<Array<Value>>(), &results, options)? {
+        if flattenArray(&arrayItems(&children)?, &results, options)? {
             let options = options.map(|o| FlattenOptions { doNotUnwrap: false, ..o }).unwrap_or_default();
             let f: Accessor = Func::from_rc(Rc::new(move || {
                 let nested: Array<Value> = Array::new();
@@ -1121,7 +1142,7 @@ fn flattenArray(children: &Array<Value>, results: &Array<Value>, options: Option
             if isArray(&child) {
                 // OR, don't overwrite: an accessor already pushed under doNotUnwrap still needs the resolving wrapper
                 // even when a later sibling fragment contains no functions (#3133).
-                needsUnwrap = flattenArray(&child.get::<Array<Value>>(), results, options)? || needsUnwrap;
+                needsUnwrap = flattenArray(&arrayItems(&child)?, results, options)? || needsUnwrap;
             } else if options.is_some_and(|o| o.skipNonRendered) && nonRendered(&child) {
                 // skip
             } else {

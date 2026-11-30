@@ -271,3 +271,40 @@ pub fn Dynamic(props: Value) -> R<Value> {
     let rest = lazuli_signals::store::utils::omit(&lazuli_signals::store::utils::PropsSource::Value(props), vec![port::PropertyKey::str("component")])?;
     lazuli_universal::createComponent(&comp, rest.to_value())
 }
+
+port::thread_local! { static UNIQUE: std::cell::Cell<u64> = const { std::cell::Cell::new(0) }; }
+/// `createUniqueId()` (solid-js 2.0.4): an id unique in the app. A server's render and the client hydrating it give
+/// the same one (the owner's next child id, as the server's and `getNextContextId` do), so an `aria-controls` written
+/// by the server still names its element; a client's own render counts (`cl-0`, `cl-1`..). (Lazuli has no
+/// `NoHydration` region, where Solid's hydrating client gives `undefined`.)
+pub fn createUniqueId() -> R<String> {
+    if crate::view::isServer() || crate::view::isHydrating() {
+        let o = lazuli_signals::core::owner::getOwner().ok_or_else(|| port::Thrown::new(port::TypeError("createUniqueId cannot be used outside of a reactive context".into())))?;
+        return lazuli_signals::core::owner::getNextChildId(&o);
+    }
+    Ok(UNIQUE.with(|c| { let n = c.get(); c.set(n + 1); format!("cl-{n}") }))
+}
+
+/// `<Context value={value}>{children}</Context>` (solid-js 2.0.4's `createContext` provider): `value` set on the owner
+/// of a lazy memo the children are made under, and a second (sync) memo reading it, which sets it on its own owner too
+/// (`p || setContext(provider, value)`: on the first run of each)
+pub fn provide(context: &lazuli_signals::core::context::Context, value: Value, children: impl Fn() -> R<Value> + 'static) -> R<Value> {
+    use lazuli_signals::core::context::setContext;
+    use lazuli_signals::core::owner::getOwner;
+    let (ctx, v, set) = (context.clone(), value.clone(), std::cell::Cell::new(false));
+    let c = createMemo(Func::from_rc(Rc::new(move |_: Option<Value>| {
+        if !set.replace(true) { setContext(&ctx, Some(v.clone()), getOwner())?; }
+        children()
+    })), Some(&lazuli_signals::signals::MemoOptions { lazy: true, ..Default::default() }))?;
+    let (ctx, set) = (context.clone(), std::cell::Cell::new(false));
+    let m = createMemo(Func::from_rc(Rc::new(move |_: Option<Value>| {
+        if !set.replace(true) { setContext(&ctx, Some(value.clone()), getOwner())?; }
+        c.get()
+    })), Some(&lazuli_signals::signals::MemoOptions { lazy: true, sync: true, ..Default::default() }))?;
+    Ok(Value::new::<Accessor>(m.to_fn()))
+}
+/// `useContext(context)`: its value where one is provided above, else its default (`ContextNotFoundError` with
+/// neither)
+pub fn useContext(context: &lazuli_signals::core::context::Context) -> R<Value> {
+    lazuli_signals::core::context::getContext(context, lazuli_signals::core::owner::getOwner())
+}

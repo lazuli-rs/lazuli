@@ -1,0 +1,17 @@
+[package]
+name = "lazuli-solid-primitives"
+version = "0.1.0"
+edition = "2021"
+description = "The Solid Primitives (solidjs-community/solid-primitives) Lazuli's ported libraries stand on, close to their source: a module per package"
+license = "MIT"
+publish = false
+
+[dependencies]
+lazuli = { path = "../../facade", default-features = false }
+lazuli-signals = { path = "../../signals" }
+limonite-port = "0.1.6"
+
+[lints.rust]
+unexpected_cfgs = { level = "allow", check-cfg = ["cfg(limonite)"] }
+
+[workspace]

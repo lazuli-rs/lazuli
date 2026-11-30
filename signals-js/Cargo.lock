@@ -1162,8 +1162,10 @@ dependencies = [
 name = "lazuli-kobalte"
 version = "0.1.0"
 dependencies = [
+ "gcmodule",
  "lazuli",
  "lazuli-signals",
+ "lazuli-solid-primitives",
  "limonite-port",
 ]
 
@@ -1209,6 +1211,15 @@ dependencies = [
  "lazuli-web",
  "limonite-port",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "lazuli-solid-primitives"
+version = "0.1.0"
+dependencies = [
+ "lazuli",
+ "lazuli-signals",
+ "limonite-port",
 ]
 
 [[package]]

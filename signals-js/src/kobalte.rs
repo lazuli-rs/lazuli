@@ -35,3 +35,11 @@ pub fn separator(props: JsValue) -> Result<JsValue, JsValue> { component(lazuli_
 pub fn button_root(props: JsValue) -> Result<JsValue, JsValue> { component(lazuli_kobalte::button::Root, props) }
 #[wasm_bindgen(js_name = kobalte_button_index_Button)]
 pub fn button(props: JsValue) -> Result<JsValue, JsValue> { component(lazuli_kobalte::button::Button, props) }
+
+// collapsible/index.tsx
+#[wasm_bindgen(js_name = kobalte_collapsible_index_Root)]
+pub fn collapsible_root(props: JsValue) -> Result<JsValue, JsValue> { component(lazuli_kobalte::collapsible::Root, props) }
+#[wasm_bindgen(js_name = kobalte_collapsible_index_Trigger)]
+pub fn collapsible_trigger(props: JsValue) -> Result<JsValue, JsValue> { component(lazuli_kobalte::collapsible::Trigger, props) }
+#[wasm_bindgen(js_name = kobalte_collapsible_index_Content)]
+pub fn collapsible_content(props: JsValue) -> Result<JsValue, JsValue> { component(lazuli_kobalte::collapsible::Content, props) }

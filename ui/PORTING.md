@@ -1,9 +1,11 @@
 # Porting Kobalte 2.0 to Rust: the plan
 
-Status (2026-11-29): **begun.** `polymorphic/`, `separator/` and `button/` are ported (`ui/kobalte`, crate
-`lazuli-kobalte`), with `primitives/create-tag-name`; Kobalte's own tests for them pass on the port's JS build:
-`polymorphic.test` 2/2, `separator.test` 8/8, `button.test` 15/15 (`node harness/check.mjs kobalte`), and natively in
-Blitz (`tests/`: Separator 8, Button 16).
+Status (2026-11-29): **begun.** `polymorphic/`, `separator/`, `button/` and `collapsible/` are ported (`ui/kobalte`,
+crate `lazuli-kobalte`), with `primitives/` `create-tag-name`, `create-disclosure-state`, `create-register-id` and
+`@kobalte/utils`' `callHandler`; the Solid Primitives they stand on in `ui/solid-primitives` (`controlled-signal`,
+`presence`, `props`' `combineStyle`, `utils`). Kobalte's own tests for them pass on the port's JS build:
+`polymorphic.test` 2/2, `separator.test` 8/8, `button.test` 15/15, `collapsible.test` 4/4 (`node harness/check.mjs
+kobalte`), and natively in Blitz (`tests/`: Separator 8, Button 16, Collapsible 4).
 
 ## What and why
 
@@ -46,9 +48,10 @@ changed, never committed here. LICENSE-KOBALTE.md is its license.
 
 Each step brings in one new piece of what Kobalte stands on:
 
-1. Separator and Button (done on the web): the polymorphic `as`, the element's tag and attributes read back
+1. Separator and Button (done): the polymorphic `as`, the element's tag and attributes read back
    (`lazuli::view::tag_name`, `get_attribute`).
-2. Collapsible: `@solid-primitives/presence` (staying mounted through a closing animation).
+2. Collapsible (done): `@solid-primitives/presence`, Solid's context provider and `createUniqueId`
+   (`lazuli::flow`), and the element's style and box (`lazuli::dom`, on every renderer).
 3. Tabs: selection and roving focus (`list/`, `selection/`).
 4. Dialog: the focus scope, the dismissable layer, scroll lock, portals.
 5. Popover: the popper, on floating-ui (async `computePosition`; its DOM platform behind a seam natively).
@@ -63,3 +66,15 @@ beside it as they're reached), `@internationalized/number`.
   components render natively as on the web.
 * **`Dynamic`'s unported parts:** server components' bindings and a component that is a promise fail clearly
   (lazuli-universal's `dynamicCore`). A spread's `children` go into any element, a void one too, as in Solid.
+* **Collapsible's size is read with `lazuli::dom::measure_then`** (`collapsible-content.tsx`), not
+  `el.getBoundingClientRect()`: in the webview the page is another process and answers later, so the size is applied
+  when it arrives (decided with the user after a demo: within a frame it looks the same as the browser's). On the web
+  and in Blitz it is read at once, as Kobalte does. The one change to Kobalte's code so far.
+* **`@solid-primitives/presence`'s `animations` option** (waiting on the element's running CSS animations,
+  `getAnimations`) is not ported and says so; durations work. Kobalte's Collapsible doesn't use it.
+* **Animation frames natively** are a frame's time (16 ms, `lazuli::dom::request_animation_frame`): Blitz and the
+  webview's host draw on demand, with no frame clock to ask.
+* **Found by the port, fixed in Lazuli** (each as Solid or browsers do it): lazuli-signals' `flatten` takes JS arrays
+  and JS functions on the web (children made by Solid's own JSX); the web renderer skips a disabled element's own
+  handler for Solid's delegated events (`!node.disabled`); Blitz's host delivers no mouse event to a disabled form
+  control, as browsers don't; `lazuli::props::merge` takes a Rust accessor as a function source.

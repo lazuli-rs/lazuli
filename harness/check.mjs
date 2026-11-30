@@ -221,6 +221,7 @@ const KOBALTE_TESTS = [
   ["polymorphic/polymorphic", "src/polymorphic/"],
   ["separator/index", "src/separator/"],
   ["button/index", "src/button/"],
+  ["collapsible/index", "src/collapsible/collapsible.test"],
 ];
 
 function kobalte() {

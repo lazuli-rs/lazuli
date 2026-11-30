@@ -6,9 +6,11 @@
 #![allow(non_snake_case)]
 
 pub mod button;
+pub mod collapsible;
 pub mod polymorphic;
 pub mod primitives;
 pub mod separator;
+pub mod utils;
 
 /// JS's `Error` (Kobalte throws plain errors), shown as JS shows one
 #[derive(Clone, PartialEq, Eq)]

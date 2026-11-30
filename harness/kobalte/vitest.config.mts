@@ -16,6 +16,7 @@ const EXPORTS: Record<string, string[]> = {
   "polymorphic/index": ["Polymorphic"],
   "separator/index": ["Root", "Separator"],
   "button/index": ["Root", "Button"],
+  "collapsible/index": ["Root", "Trigger", "Content"],
 };
 const PREFIX = "\0lazuli-kobalte:";
 const portedFiles: Plugin = {

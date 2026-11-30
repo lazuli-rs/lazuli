@@ -9,7 +9,11 @@ publish = false
 [dependencies]
 lazuli = { path = "../../facade", default-features = false }
 lazuli-signals = { path = "../../signals" }
+lazuli-solid-primitives = { path = "../solid-primitives" }
 limonite-port = "0.1.6"
+
+[target.'cfg(not(limonite))'.dependencies]
+gcmodule = { version = "0.3", default-features = false, features = ["derive"] }
 
 [dev-dependencies]
 lazuli = { path = "../../facade" }
